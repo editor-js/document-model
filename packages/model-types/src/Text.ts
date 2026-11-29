@@ -14,20 +14,16 @@ export interface InlineFragment {
   range: [start: number, end: number];
 }
 
-/**
- * Serialized text value with its formatting fragments
- * @todo Rename: the model no longer stores inline formatting as a tree (TextNode keeps runs), so "InlineTree" is misleading.
- *       It is a public type, so the rename is breaking and needs a major release
- */
-export interface InlineTreeNodeSerialized {
+/** Serialized formatted text: the text value with its formatting fragments */
+export interface FormattedTextSerialized {
   /** Text content */
   value: string;
   /** Formatting fragments applied to the text */
   fragments: InlineFragment[];
 }
 
-/** Text node data extending serialized inline tree with hidden type marker */
-export interface TextNodeSerialized extends InlineTreeNodeSerialized {
+/** Text node data extending serialized formatted text with hidden type marker */
+export interface TextNodeSerialized extends FormattedTextSerialized {
   /** Hidden property marking this node as a text child */
   [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text;
 }

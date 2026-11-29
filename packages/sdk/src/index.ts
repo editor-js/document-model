@@ -99,7 +99,7 @@ export type {
   PluginDataSerialized,
   TextRange,
   InlineFragment,
-  InlineTreeNodeSerialized,
+  FormattedTextSerialized,
   TextNodeSerialized,
   ValueSerialized,
   InlineToolName,
