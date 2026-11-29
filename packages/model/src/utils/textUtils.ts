@@ -1,4 +1,4 @@
-import type { InlineFragment, InlineTreeNodeSerialized, TextNodeSerialized } from '@editorjs/model-types';
+import type { InlineFragment, FormattedTextSerialized, TextNodeSerialized } from '@editorjs/model-types';
 
 /**
  * Returns the fragments that fall after a given character offset,
@@ -17,7 +17,7 @@ export function sliceFragments(fragments: InlineFragment[], offset: number): Inl
 }
 
 /**
- * Concatenates an array of text node entries into a single InlineTreeNodeSerialized,
+ * Concatenates an array of text node entries into a single FormattedTextSerialized,
  * adjusting fragment ranges so they are relative to the merged value.
  * Each entry's value is appended followed by a newline.
  * @param entries - [key, TextNodeSerialized] pairs to merge
@@ -26,10 +26,10 @@ export function sliceFragments(fragments: InlineFragment[], offset: number): Inl
  */
 export function mergeTextNodes(
   entries: [string, TextNodeSerialized][],
-  initial: InlineTreeNodeSerialized,
+  initial: FormattedTextSerialized,
   /* @todo do some realworld example test to understand which joiner should be here */
   joiner = '\n'
-): InlineTreeNodeSerialized {
+): FormattedTextSerialized {
   return entries.reduce((acc, [, content]) => {
     const currentLength = acc.value.length;
 

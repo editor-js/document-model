@@ -28,7 +28,7 @@ export type {
 export type {
   TextRange,
   InlineFragment,
-  InlineTreeNodeSerialized,
+  FormattedTextSerialized,
   TextNodeSerialized
 } from './Text.js';
 export type {
