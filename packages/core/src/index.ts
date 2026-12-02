@@ -1,4 +1,3 @@
-import { CollaborationManager } from '@editorjs/collaboration-manager';
 import { EditorJSModel } from '@editorjs/model';
 import type { Factory } from 'inversify';
 import { Container } from 'inversify';
@@ -13,31 +12,71 @@ import {
   PluginType,
   ToolType,
   type ToolStaticOptions,
-  type PluginId
+  type PluginId,
+  type EditorjsPlugin,
+  type EditorJSAdapterPlugin
 } from '@editorjs/sdk';
 import { composeDataFromVersion2 } from './utils/composeDataFromVersion2.js';
 import ToolsManager from './tools/ToolsManager.js';
-import type { CoreConfigValidated, CoreConfig, EditorjsPluginConstructor, BlockTuneConstructor, ToolConstructable, EditorjsAdapterPluginConstructor } from '@editorjs/sdk';
+import type { CoreConfigValidated, CoreConfig, EditorjsPluginConstructor, ToolConstructable, EditorjsAdapterPluginConstructor } from '@editorjs/sdk';
 import { EditorAPI } from './api/index.js';
 import { generateId } from './utils/uid.js';
-import { Paragraph } from '@editorjs/paragraph';
-import { BoldInlineTool } from '@editorjs/bold';
-import { ItalicInlineTool } from '@editorjs/italic';
-import { LinkInlineTool } from '@editorjs/inline-link';
-import { ShortcutsPlugin } from '@editorjs/shortcuts-plugin';
-import { DOMAdapters } from '@editorjs/dom-adapters';
 import { BlocksManager } from './components/BlockManager.js';
 import { BlockRenderer } from './components/BlockRenderer.js';
 import { SelectionManager } from './components/SelectionManager.js';
 import { TOKENS } from './tokens.js';
 import { UndoRedoManager } from './components/UndoRedoManager.js';
 import { PluginRegistry } from './components/PluginRegistry.js';
-import { ClipboardPlugin } from '@editorjs/clipboard-plugin';
 
 /**
  * If no holder is provided via config, the editor will be appended to the element with this id
  */
 const DEFAULT_HOLDER_ID = 'editorjs';
+
+/**
+ * Plugin instance created by Core, with the name its public API is registered under
+ */
+interface PluginInstance {
+  /**
+   * Plugin's static name
+   */
+  name: PluginId;
+
+  /**
+   * Plugin instance
+   */
+  instance: EditorjsPlugin;
+}
+
+/**
+ * Core services that hold listeners or resources and need teardown
+ */
+interface CoreServices {
+  /**
+   * Tracks the caret and applies inline tools
+   */
+  selectionManager?: SelectionManager;
+
+  /**
+   * Renders blocks and owns their tool instances
+   */
+  blockRenderer?: BlockRenderer;
+
+  /**
+   * Local undo/redo history
+   */
+  undoRedoManager?: UndoRedoManager;
+
+  /**
+   * Rendering adapter plugin
+   */
+  adapter?: EditorJSAdapterPlugin;
+
+  /**
+   * Owns the tool facades, and through them the shared inline tool instances
+   */
+  toolsManager?: ToolsManager;
+}
 
 /**
  * Editor entry point
@@ -66,6 +105,27 @@ export default class Core {
    * Inversion of Control container for loaded plugins
    */
   #plugins: Container;
+
+  /**
+   * Plugin instances in construction order, destroyed in reverse order
+   */
+  #pluginInstances: PluginInstance[] = [];
+
+  /**
+   * Core services resolved during initialization, destroyed by {@link destroy}.
+   * Kept here so teardown never resolves a service that initialization didn't reach
+   */
+  #services: CoreServices = {};
+
+  /**
+   * Releases Core's own listeners on destroy
+   */
+  readonly #controller = new AbortController();
+
+  /**
+   * Set by {@link destroy}. A destroyed core can't be used or initialized again
+   */
+  #destroyed = false;
 
   /**
    * @param config - Editor configuration
@@ -109,17 +169,8 @@ export default class Core {
     if (config.onModelUpdate !== undefined) {
       this.#model.addEventListener(EventType.Changed, () => {
         config.onModelUpdate?.(this.#model);
-      });
+      }, { signal: this.#controller.signal });
     }
-
-    this.use(Paragraph);
-    this.use(BoldInlineTool);
-    this.use(ItalicInlineTool);
-    this.use(LinkInlineTool);
-    this.use(ShortcutsPlugin);
-    this.use(CollaborationManager);
-    this.use(DOMAdapters);
-    this.use(ClipboardPlugin);
   }
 
   /**
@@ -146,12 +197,13 @@ export default class Core {
     pluginOrTool: ToolConstructable | EditorjsPluginConstructor | EditorjsAdapterPluginConstructor,
     options?: ToolStaticOptions
   ): Core {
+    this.#assertNotDestroyed();
+
     const pluginType = pluginOrTool.type;
 
     switch (pluginType) {
       case ToolType.Block:
       case ToolType.Inline:
-      case ToolType.Tune:
         this.#plugins.bind<[ToolConstructable, ToolStaticOptions | undefined]>(pluginType).toConstantValue([pluginOrTool as ToolConstructable, options]);
         break;
       case PluginType.Adapter:
@@ -172,37 +224,144 @@ export default class Core {
    * Initializes the core
    */
   public async initialize(): Promise<void> {
+    this.#assertNotDestroyed();
+    this.#validatePreconditions();
+
+    const { blocks } = composeDataFromVersion2(this.#config.data ?? { blocks: [] });
+
+    this.#initializeAdapter();
+
+    /**
+     * Need to initialize internal modules before plugins and tools
+     * @todo think of how to remove this?
+     * @todo add e2e initialization tests
+     * Currently only BlockRenderer would be enough, but that would be hard to debug. Easier just add every module here
+     */
+    this.#services.selectionManager = this.#iocContainer.get(SelectionManager);
+    this.#iocContainer.get(BlocksManager);
+    this.#services.blockRenderer = this.#iocContainer.get(BlockRenderer);
+    this.#services.adapter = this.#iocContainer.get<EditorJSAdapterPlugin>(TOKENS.Adapter);
+    this.#services.toolsManager = this.#iocContainer.get(ToolsManager);
+
+    this.#initializePlugins();
+    await this.#initializeTools();
+
+    /**
+     * destroy() was called while tools were being prepared: it already tore down what exists
+     */
+    this.#throwIfDestroyedDuringInitialization();
+
+    /**
+     * UndoRedoManager should go after plugins as it uses defaultPrevented on undo/redo events which can be set by plugins
+     * @todo Figure out how to make initialization less complex
+     */
+    this.#services.undoRedoManager = this.#iocContainer.get(UndoRedoManager);
+
+    this.#model.initializeDocument({ blocks });
+
+    /**
+     * The document's model events run integrator code synchronously (`onModelUpdate`), which may destroy the editor
+     */
+    this.#throwIfDestroyedDuringInitialization();
+
+    const eventBus = this.#iocContainer.get(EventBus);
+
+    eventBus.dispatchEvent(new CoreEventBase(CoreEventType.Ready, undefined));
+  }
+
+  /**
+   * Tears the editor down: plugins in reverse construction order, core services, rendered blocks, and the adapter.
+   * The document model is left untouched, so no removal reaches undo history or collaboration.
+   * Safe to call more than once and while {@link initialize} is pending. After it, `use()` and `initialize()` throw
+   */
+  public destroy(): void {
+    /**
+     * A second call, including one made from inside a teardown hook, finds the editor already being torn down
+     */
+    if (this.#destroyed) {
+      return;
+    }
+
+    this.#destroyed = true;
+    this.#controller.abort();
+
+    const registry = this.#iocContainer.get(PluginRegistry);
+
+    for (const { name, instance } of this.#pluginInstances.reverse()) {
+      this.#safely(`plugin "${name}"`, () => instance.destroy?.());
+      registry.unregister(name);
+    }
+
+    this.#pluginInstances = [];
+
+    const { undoRedoManager, selectionManager, blockRenderer, adapter, toolsManager } = this.#services;
+
+    this.#safely('UndoRedoManager', () => undoRedoManager?.destroy());
+    this.#safely('SelectionManager', () => selectionManager?.destroy());
+    this.#safely('BlockRenderer', () => blockRenderer?.destroy());
+    this.#safely('adapter', () => adapter?.destroy());
+
+    /**
+     * Last: the shared inline tool instances are used by the adapter and the UI until they're gone
+     */
+    this.#safely('ToolsManager', () => toolsManager?.destroy());
+
+    this.#services = {};
+  }
+
+  /**
+   * Runs one teardown step, logging its error so the remaining steps still run
+   * @param label - what is being destroyed, for the log
+   * @param step - teardown step
+   */
+  #safely(label: string, step: () => void): void {
     try {
-      const { blocks } = composeDataFromVersion2(this.#config.data ?? { blocks: [] });
-
-      this.#initializeAdapter();
-
-      /**
-       * Need to initialize internal modules before plugins and tools
-       * @todo think of how to remove this?
-       * @todo add e2e initialization tests
-       * Currently only BlockRenderer would be enough, but that would be hard to debug. Easier just add every module here
-       */
-      this.#iocContainer.get(SelectionManager);
-      this.#iocContainer.get(BlocksManager);
-      this.#iocContainer.get(BlockRenderer);
-
-      this.#initializePlugins();
-      await this.#initializeTools();
-
-      /**
-       * UndoRedoManager should go after plugins as it uses defaultPrevented on undo/redo events which can be set by plugins
-       * @todo Figure out how to make initialization less complex
-       */
-      this.#iocContainer.get(UndoRedoManager);
-
-      this.#model.initializeDocument({ blocks });
-
-      const eventBus = this.#iocContainer.get(EventBus);
-
-      eventBus.dispatchEvent(new CoreEventBase(CoreEventType.Ready, undefined));
+      step();
     } catch (error) {
-      console.error('Editor.js initialization failed', error);
+      console.error(`[Core] Failed to destroy ${label}`, error);
+    }
+  }
+
+  /**
+   * Rejects a pending {@link initialize} once {@link destroy} has torn the editor down
+   */
+  #throwIfDestroyedDuringInitialization(): void {
+    if (this.#destroyed) {
+      throw new DOMException('Editor was destroyed during initialization', 'AbortError');
+    }
+  }
+
+  /**
+   * Throws if {@link destroy} has been called
+   */
+  #assertNotDestroyed(): void {
+    if (this.#destroyed) {
+      throw new Error('Editor has been destroyed. Create a new instance instead');
+    }
+  }
+
+  /**
+   * Validates that the caller has registered everything the headless engine needs before booting.
+   * Throws with a clear message instead of failing deep inside module resolution.
+   */
+  #validatePreconditions(): void {
+    if (!this.#plugins.isBound(PluginType.Adapter)) {
+      throw new Error(
+        'No rendering adapter registered. Register one via `.use()` (e.g. DOMAdapters), or use the `@editorjs/editorjs` package which bundles it.'
+      );
+    }
+
+    const defaultBlock = this.#config.defaultBlock;
+    const blockToolNames = this.#plugins.isBound(ToolType.Block)
+      ? this.#plugins
+          .getAll<[BlockToolConstructor, ToolStaticOptions | undefined]>(ToolType.Block)
+          .map(([tool]) => tool.name)
+      : [];
+
+    if (!blockToolNames.includes(defaultBlock)) {
+      throw new Error(
+        `Default block tool "${defaultBlock}" is not registered. Register it via \`.use()\`, or set \`defaultBlock\` to a registered block tool.`
+      );
     }
   }
 
@@ -212,11 +371,10 @@ export default class Core {
   async #initializeTools(): Promise<void> {
     const blockTools = this.#plugins.getAll<[BlockToolConstructor, ToolStaticOptions | undefined]>(ToolType.Block);
     const inlineTools = this.#plugins.getAll<[InlineToolConstructor, ToolStaticOptions | undefined]>(ToolType.Inline);
-    const blockTunes = this.#plugins.getAll<[BlockTuneConstructor, ToolStaticOptions | undefined]>(ToolType.Tune);
 
     const toolsManager = this.#iocContainer.get(ToolsManager);
 
-    return toolsManager.prepareTools([...blockTools, ...inlineTools, ...blockTunes]);
+    return toolsManager.prepareTools([...blockTools, ...inlineTools]);
   }
 
   /**
@@ -245,6 +403,18 @@ export default class Core {
       api: apiFactory(),
       eventBus,
     });
+
+    /**
+     * The constructor destroyed the editor (say, through `onModelUpdate`). Teardown has already run
+     * without this instance, so release it here and construct nothing more
+     */
+    if (this.#destroyed) {
+      this.#safely(`plugin "${plugin.name}"`, () => instance.destroy?.());
+      this.#throwIfDestroyedDuringInitialization();
+    }
+
+    this.#pluginInstances.push({ name: plugin.name,
+      instance });
 
     if (instance.publicApi !== undefined) {
       this.#iocContainer.get(PluginRegistry).register(plugin.name, instance.publicApi);

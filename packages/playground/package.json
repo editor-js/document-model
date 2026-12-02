@@ -9,19 +9,17 @@
     "build": "yarn build:dependencies && vue-tsc && vite build",
     "build:declaration": "",
     "preview": "yarn build:dependencies && vite preview",
-    "build:dependencies": "yarn workspaces foreach -Rpt --from $npm_package_name --exclude $npm_package_name run build",
+    "build:dependencies": "yarn workspaces foreach -Rp --topological-dev --from $npm_package_name --exclude $npm_package_name run build",
     "dev:dependencies": "yarn workspaces foreach -Rp --from $npm_package_name --exclude $npm_package_name run dev",
     "lint": "eslint",
     "lint:ci": "yarn lint --max-warnings 0",
     "lint:fix": "yarn lint --fix"
   },
   "dependencies": {
-    "@editorjs/collaboration-manager": "workspace:^",
-    "@editorjs/core": "workspace:^",
-    "@editorjs/dom-adapters": "workspace:^",
+    "@editorjs/editorjs": "workspace:^",
+    "@editorjs/header": "workspace:^",
     "@editorjs/model": "workspace:^",
     "@editorjs/sdk": "workspace:^",
-    "@editorjs/ui": "workspace:*",
     "vue": "^3.3.4"
   },
   "devDependencies": {

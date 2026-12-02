@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "types": ["node", "jest"]
+  },
+  "extends": "./tsconfig.json",
+  "include": [
+    "src/**/*",
+    "eslint.config.mjs",
+    "**/*.spec.ts",
+    "jest.config.ts",
+    "playwright.config.ts",
+    "playwright.voiceover.config.ts",
+    "e2e/**/*"
+  ],
+  "exclude": [
+    "dist/**/*",
+    "node_modules/**/*"
+  ]
+}

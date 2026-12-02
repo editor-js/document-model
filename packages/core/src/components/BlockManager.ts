@@ -6,8 +6,10 @@ import {
   type BlockNodeInit,
   type DataKey,
   type EditorDocumentSerialized,
-  type InlineTreeNodeSerialized,
+  type FormattedTextSerialized,
   NODE_TYPE_HIDDEN_PROP,
+  createPluginDataName,
+  type PluginDataSerialized,
   renumberKeys,
   set,
   TextIndex
@@ -16,7 +18,7 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import ToolsManager from '../tools/ToolsManager.js';
-import { BlockToolData } from '@editorjs/editorjs';
+import type { BlockToolData } from 'editorjs-v2';
 import { CoreConfigValidated, EventBus } from '@editorjs/sdk';
 
 /**
@@ -36,6 +38,10 @@ interface InsertBlockParameters {
    */
   data?: BlockToolData;
   /**
+   * Initial per-plugin data for the block, keyed by plugin name
+   */
+  plugins?: Record<string, PluginDataSerialized>;
+  /**
    * Index to insert block at
    */
   index?: number;
@@ -49,7 +55,6 @@ interface InsertBlockParameters {
    * If true, moves caret to the new block
    */
   focus?: boolean;
-  // tunes?: {[name: string]: BlockTuneData};
   /**
    * User id to attribute the change to
    */
@@ -131,8 +136,8 @@ export class BlocksManager {
     index,
     focus = false,
     replace = false,
+    plugins,
     userId = this.#config.userId,
-    // tunes = {},
   }: InsertBlockParameters = {}): void {
     let newIndex = index;
 
@@ -145,9 +150,10 @@ export class BlocksManager {
     }
 
     this.#model.addBlock(userId, {
-      ...data,
       id,
       name: type,
+      data,
+      ...(plugins !== undefined && { plugins }),
     }, newIndex);
 
     if (focus) {
@@ -317,7 +323,7 @@ export class BlocksManager {
      * @todo on initialization validate defaultTool must have conversionConfig.import
      */
     if (!canBeSplit) {
-      const contentAfterAccInit: InlineTreeNodeSerialized = {
+      const contentAfterAccInit: FormattedTextSerialized = {
         value: textAfter,
         fragments: fragmentsAfter,
       };
@@ -426,7 +432,58 @@ export class BlocksManager {
     this.#model.addBlock(userId, {
       name: newType,
       data: finalData,
+      ...(block.plugins !== undefined && { plugins: block.plugins }),
     }, blockIndex);
+  }
+
+  /**
+   * Returns the name of the tool rendering the block at the given index, or undefined when the
+   * index names no block. Out of bounds reports rather than throws, matching `getIdByIndex`
+   * @param index - position of the block in the document
+   */
+  public getToolByIndex(index: number): string | undefined {
+    if (index < 0 || index >= this.blocksCount) {
+      return undefined;
+    }
+
+    return this.#model.getBlockSerialized(index).name;
+  }
+
+  /**
+   * Returns the per-block data stored by the given plugin, or undefined when it stores none
+   * @param blockIndexOrId - position of the block in the document, or its id
+   * @param pluginName - key the data is stored under, by convention the owning plugin's `name`
+   */
+  public getPluginData(blockIndexOrId: number | BlockId, pluginName: string): PluginDataSerialized | undefined {
+    const blockIndex = this.#model.resolveBlockIndex(blockIndexOrId);
+    const plugins = this.#model.getBlockSerialized(blockIndex).plugins;
+
+    /**
+     * Checked for an own entry rather than indexed directly: the serialized map is an ordinary
+     * object, so a plugin named `toString` or `constructor` that stores nothing here would
+     * otherwise read back as the inherited function instead of `undefined`
+     */
+    if (plugins === undefined || !Object.prototype.hasOwnProperty.call(plugins, pluginName)) {
+      return undefined;
+    }
+
+    return plugins[pluginName];
+  }
+
+  /**
+   * Merges the passed keys into the per-block data of the given plugin
+   * @param blockIndexOrId - position of the block in the document, or its id
+   * @param pluginName - key the data is stored under, by convention the owning plugin's `name`
+   * @param data - keys to merge in; a key set to undefined is removed
+   * @param userId - person the change is attributed to
+   */
+  public updatePluginData(
+    blockIndexOrId: number | BlockId,
+    pluginName: string,
+    data: Record<string, unknown>,
+    userId: string | number = this.#config.userId
+  ): void {
+    this.#model.updatePluginData(userId, blockIndexOrId, createPluginDataName(pluginName), data);
   }
 
   /**

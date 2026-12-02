@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // import CaretIndex from '@/components/CaretIndex.vue';
 import { EditorDocument, EditorJSModel } from '@editorjs/model';
-import Core from '@editorjs/core';
+import EditorJS from '@editorjs/editorjs';
 import { ref, onMounted } from 'vue';
 import { Node } from './components';
-import { EditorjsUI, BlocksUI, InlineToolbarUI, ToolboxUI, ToolbarUI } from '@editorjs/ui';
+import { Header } from '@editorjs/header';
 /**
  * Editor document for visualizing
  */
@@ -24,7 +24,7 @@ const userId = crypto.randomUUID();
  */
 
 onMounted(() => {
-  const core = new Core({
+  const editor = new EditorJS({
     holder: document.getElementById('editorjs') as HTMLElement,
     userId: userId,
     documentId: 'test',
@@ -50,7 +50,13 @@ onMounted(() => {
             text: '333',
           },
         },
-
+        ...([1, 2, 3, 4, 5, 6] as const).map(level => ({
+          type: 'header',
+          data: {
+            text: `Heading ${level}`,
+            level,
+          },
+        })),
       ],
     },
     onModelUpdate: (m: unknown) => {
@@ -59,15 +65,12 @@ onMounted(() => {
       editorDocument.value = (m as EditorJSModel).devModeGetDocument();
     },
 
+    tools: {
+      header: { class: Header, config: { levels: [1, 2, 3, 4, 5, 6], defaultLevel: 2 } },
+    },
   });
 
-  core
-    .use(EditorjsUI)
-    .use(BlocksUI)
-    .use(InlineToolbarUI)
-    .use(ToolbarUI)
-    .use(ToolboxUI)
-    .initialize();
+  editor.isReady.catch((error: unknown) => console.error('Editor.js failed to initialize', error));
 });
 
 /**
