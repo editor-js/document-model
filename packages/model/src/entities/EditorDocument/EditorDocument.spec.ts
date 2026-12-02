@@ -1331,9 +1331,11 @@ describe('EditorDocument', () => {
 
     it('should call .insertText() method if text index provided', () => {
       const spy = jest.spyOn(document, 'insertText');
-      const index = Index.text([{ blockIndex,
+      const index = Index.text([{
+        blockIndex,
         dataKey,
-        textRange: [0, 0] }]);
+        textRange: [0, 0],
+      }]);
 
       document.insertData(index, text);
 
@@ -1344,8 +1346,10 @@ describe('EditorDocument', () => {
     it('should call .createDatNode() if data key index is provided', () => {
       const spy = jest.spyOn(document, 'createDataNode');
       const index = Index.data(blockIndex, dataKey);
-      const value = { value: text,
-        $t: 't' };
+      const value = {
+        value: text,
+        $t: 't',
+      };
 
       document.insertData(index, value);
 
@@ -1397,9 +1401,11 @@ describe('EditorDocument', () => {
     it('should call .removeText() method if text index provided', () => {
       const spy = jest.spyOn(document, 'removeText');
       const rangeEnd = 5;
-      const index = Index.text([{ blockIndex,
+      const index = Index.text([{
+        blockIndex,
         dataKey,
-        textRange: [0, rangeEnd] }]);
+        textRange: [0, rangeEnd],
+      }]);
 
       document.removeData(index, 'hello');
 
@@ -1468,9 +1474,11 @@ describe('EditorDocument', () => {
     it('should call .format() method if text index and modified value provided', () => {
       const spy = jest.spyOn(document, 'format');
       const rangeEnd = 5;
-      const index = Index.text([{ blockIndex,
+      const index = Index.text([{
+        blockIndex,
         dataKey,
-        textRange: [0, rangeEnd] }]);
+        textRange: [0, rangeEnd],
+      }]);
 
       document.modifyData(index, {
         value: {
@@ -1486,9 +1494,11 @@ describe('EditorDocument', () => {
     it('should pass the modified value data to .format() method', () => {
       const spy = jest.spyOn(document, 'format');
       const rangeEnd = 5;
-      const index = Index.text([{ blockIndex,
+      const index = Index.text([{
+        blockIndex,
         dataKey,
-        textRange: [0, rangeEnd] }]);
+        textRange: [0, rangeEnd],
+      }]);
       const data = { href: 'https://example.com' } as unknown as InlineToolData;
 
       document.modifyData(index, {
@@ -1506,9 +1516,11 @@ describe('EditorDocument', () => {
     it('should call .unformat() method if text index and previous modified value provided', () => {
       const spy = jest.spyOn(document, 'unformat');
       const rangeEnd = 5;
-      const index = Index.text([{ blockIndex,
+      const index = Index.text([{
+        blockIndex,
         dataKey,
-        textRange: [0, rangeEnd] }]);
+        textRange: [0, rangeEnd],
+      }]);
 
       document.modifyData(index, {
         previous: {
@@ -1755,8 +1767,10 @@ describe('EditorDocument', () => {
 
       document.addEventListener(EventType.Changed, handler);
 
-      const partial = new PartialIndex({ pluginKey: 'value',
-        pluginName: 'anchors' as PluginDataName });
+      const partial = new PartialIndex({
+        pluginKey: 'value',
+        pluginName: 'anchors' as PluginDataName,
+      });
 
       blockNode.dispatchEvent(
         new PluginDataModifiedEvent(
@@ -1781,8 +1795,10 @@ describe('EditorDocument', () => {
 
       document.addEventListener(EventType.Changed, handler);
 
-      const partial = new PartialIndex({ pluginKey: 'value',
-        pluginName: 'anchors' as PluginDataName });
+      const partial = new PartialIndex({
+        pluginKey: 'value',
+        pluginName: 'anchors' as PluginDataName,
+      });
 
       blockNode.dispatchEvent(
         new PluginDataModifiedEvent(

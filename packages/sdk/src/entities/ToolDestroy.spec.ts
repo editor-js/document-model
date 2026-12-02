@@ -8,8 +8,10 @@ import type { InlineTool } from './InlineTool.js';
 function inlineToolBase(): Omit<InlineTool, 'destroy'> {
   return {
     isActive: () => false,
-    getFormattingOptions: () => ({ action: 'format',
-      range: [0, 0] }) as never,
+    getFormattingOptions: () => ({
+      action: 'format',
+      range: [0, 0],
+    }) as never,
     createWrapper: () => ({}) as HTMLElement,
     getToolbarConfig: () => ({}) as never,
   };

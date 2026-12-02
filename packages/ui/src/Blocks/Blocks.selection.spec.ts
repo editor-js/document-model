@@ -91,10 +91,12 @@ function setup(count: number): {
       blockElement.appendChild(document.createTextNode('Inserted'));
       ids.splice(index, 0, 'block-inserted');
 
-      eventBus.dispatchEvent(new BlockAddedCoreEvent({ tool: 'paragraph',
+      eventBus.dispatchEvent(new BlockAddedCoreEvent({
+        tool: 'paragraph',
         data: {},
         ui: blockElement,
-        index }));
+        index,
+      }));
     },
 
     /**
@@ -104,8 +106,10 @@ function setup(count: number): {
     removeBlockAt: (index: number): void => {
       ids.splice(index, 1);
 
-      eventBus.dispatchEvent(new BlockRemovedCoreEvent({ tool: 'paragraph',
-        index }));
+      eventBus.dispatchEvent(new BlockRemovedCoreEvent({
+        tool: 'paragraph',
+        index,
+      }));
     },
     eventBus,
     plugin,

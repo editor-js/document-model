@@ -48,9 +48,11 @@ jest.unstable_mockModule('@editorjs/ui-kit', () => ({
   PopoverDesktop: TestPopover,
   PopoverInline: TestPopover,
   PopoverEvent: { Closed: 'closed' },
-  PopoverItemType: { Default: 'default',
+  PopoverItemType: {
+    Default: 'default',
     Html: 'html',
-    Separator: 'separator' },
+    Separator: 'separator',
+  },
 }));
 
 const { BlocksUI, EditorjsUI, ToolbarUI, ToolboxUI, InlineToolbarUI } = await import('./index.js');
@@ -87,8 +89,10 @@ describe('UI plugin listener lifetime', () => {
     const block = document.createElement('div');
 
     Object.defineProperty(block, 'offsetTop', { value: top });
-    emit('ui:blocks:block-selected', { block,
-      index });
+    emit('ui:blocks:block-selected', {
+      block,
+      index,
+    });
 
     return block;
   }
@@ -102,23 +106,29 @@ describe('UI plugin listener lifetime', () => {
     range.setEnd(text, 2);
     // jsdom provides selection, but not layout measurement.
     Object.defineProperty(range, 'getBoundingClientRect', {
-      value: () => ({ x: 0,
+      value: () => ({
+        x: 0,
         y: 0,
         top: 0,
-        height: 10 }),
+        height: 10,
+      }),
     });
     window.getSelection()?.removeAllRanges();
     window.getSelection()?.addRange(range);
     emit(`core:${CoreEventType.SelectionChanged}`, {
-      index: new TextIndex([{ blockIndex: 0,
+      index: new TextIndex([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
-        textRange: [0, 2] }]),
+        textRange: [0, 2],
+      }]),
       fragments: [],
       availableInlineTools: availableInlineTools ?? [{
         name: 'bold',
         options: {},
-        create: () => ({ getToolbarConfig,
-          isActive: () => false }),
+        create: () => ({
+          getToolbarConfig,
+          isActive: () => false,
+        }),
       }],
     });
   }
@@ -136,9 +146,13 @@ describe('UI plugin listener lifetime', () => {
     params = {
       eventBus,
       config: { holder: host },
-      api: { blocks: { insert },
-        document: { undo: jest.fn(),
-          redo: jest.fn() } },
+      api: {
+        blocks: { insert },
+        document: {
+          undo: jest.fn(),
+          redo: jest.fn(),
+        },
+      },
     } as unknown as EditorjsPluginParams;
   });
 
@@ -155,13 +169,17 @@ describe('UI plugin listener lifetime', () => {
     const oldHolder = getHolder();
     const content = document.createElement('p');
 
-    eventBus.dispatchEvent(new BlockAddedCoreEvent({ tool: 'p',
+    eventBus.dispatchEvent(new BlockAddedCoreEvent({
+      tool: 'p',
       data: {},
       ui: content,
-      index: 0 }));
+      index: 0,
+    }));
     expect(oldHolder.contains(content)).toBe(true);
-    eventBus.dispatchEvent(new BlockRemovedCoreEvent({ tool: 'p',
-      index: 0 }));
+    eventBus.dispatchEvent(new BlockRemovedCoreEvent({
+      tool: 'p',
+      index: 0,
+    }));
     expect(oldHolder.contains(content)).toBe(false);
     old.destroy();
     old.destroy();
@@ -174,10 +192,12 @@ describe('UI plugin listener lifetime', () => {
     const replacement = getHolder();
     const replacementContent = document.createElement('p');
 
-    eventBus.dispatchEvent(new BlockAddedCoreEvent({ tool: 'p',
+    eventBus.dispatchEvent(new BlockAddedCoreEvent({
+      tool: 'p',
       data: {},
       ui: replacementContent,
-      index: 0 }));
+      index: 0,
+    }));
     expect(replacement.contains(replacementContent)).toBe(true);
     expect(oldHolder.querySelectorAll('.block')).toHaveLength(0);
     expect(oldHolder.children).toHaveLength(1); // Safari host span only.
@@ -191,8 +211,10 @@ describe('UI plugin listener lifetime', () => {
 
     window.addEventListener('error', onError);
     try {
-      eventBus.dispatchEvent(new BlockRemovedCoreEvent({ tool: 'p',
-        index: 0 }));
+      eventBus.dispatchEvent(new BlockRemovedCoreEvent({
+        tool: 'p',
+        index: 0,
+      }));
       expect(errors).toHaveLength(0);
       expect(replacement.contains(replacementContent)).toBe(false);
     } finally {
@@ -207,10 +229,12 @@ describe('UI plugin listener lifetime', () => {
     const listener = jest.fn();
 
     eventBus.addEventListener('ui:blocks:block-selected', listener);
-    eventBus.dispatchEvent(new BlockAddedCoreEvent({ tool: 'p',
+    eventBus.dispatchEvent(new BlockAddedCoreEvent({
+      tool: 'p',
       data: {},
       ui: content,
-      index: 0 }));
+      index: 0,
+    }));
 
     const wrapper = getHolder().lastElementChild as HTMLElement;
 
@@ -300,19 +324,23 @@ describe('UI plugin listener lifetime', () => {
     const toolbox = retain(new ToolboxUI(params));
     const popover = TestPopover.instances[0];
     const closed = jest.fn();
-    const tool = { name: 'paragraph',
+    const tool = {
+      name: 'paragraph',
       toolbox: [{}],
-      isBlock: () => true };
+      isBlock: () => true,
+    };
 
     eventBus.addEventListener('ui:toolbox:closed', closed);
     emit(`core:${CoreEventType.ToolLoaded}`, { tool });
     expect(popover.addItem).toHaveBeenCalledTimes(1);
     selected(2);
     popover.items[0].onActivate?.();
-    expect(insert).toHaveBeenLastCalledWith({ type: 'paragraph',
+    expect(insert).toHaveBeenLastCalledWith({
+      type: 'paragraph',
       data: {},
       index: 3,
-      focus: true });
+      focus: true,
+    });
     emit('ui:toolbox:open');
     expect(popover.show).toHaveBeenCalledTimes(1);
     popover.callbacks.get('closed')?.();
@@ -336,8 +364,10 @@ describe('UI plugin listener lifetime', () => {
   it('should render inline tools while active and dispose once on destruction', async () => {
     const getHolder = rendered('ui:inline-toolbar:rendered', 'toolbar');
     const toolbar = retain(new InlineToolbarUI(params));
-    const config = jest.fn(() => ({ type: 'default',
-      icon: 'B' }));
+    const config = jest.fn(() => ({
+      type: 'default',
+      icon: 'B',
+    }));
 
     selection(config);
     await flushRender();
@@ -365,10 +395,14 @@ describe('UI plugin listener lifetime', () => {
     const getHolder = rendered('ui:inline-toolbar:rendered', 'toolbar');
     const toolbar = retain(new InlineToolbarUI(params));
     const holder = getHolder();
-    let resolveConfig!: (value: { type: string;
-      icon: string; }) => void;
-    const pending = new Promise<{ type: string;
-      icon: string; }>((resolve) => {
+    let resolveConfig!: (value: {
+      type: string;
+      icon: string;
+    }) => void;
+    const pending = new Promise<{
+      type: string;
+      icon: string;
+    }>((resolve) => {
       resolveConfig = resolve;
     });
     const config = jest.fn(() => pending);
@@ -376,8 +410,10 @@ describe('UI plugin listener lifetime', () => {
     selection(config);
     expect(config).toHaveBeenCalledTimes(1);
     toolbar.destroy();
-    resolveConfig({ type: 'default',
-      icon: 'B' });
+    resolveConfig({
+      type: 'default',
+      icon: 'B',
+    });
     await flushRender();
     expect(TestPopover.instances).toHaveLength(0);
     // Only the toolbar's own live region remains, with nothing announced
@@ -419,9 +455,13 @@ describe('UI plugin listener lifetime', () => {
   it('should never destroy the shared inline tool instance it renders, through the real facade', async () => {
     const destroy = jest.fn();
     const constructed = jest.fn();
-    const config = (): { type: string;
-      icon: string; } => ({ type: 'default',
-      icon: 'B' });
+    const config = (): {
+      type: string;
+      icon: string;
+    } => ({
+      type: 'default',
+      icon: 'B',
+    });
 
     /**
      * Inline tool built by the real facade, which hands the same instance to every consumer
@@ -433,8 +473,10 @@ describe('UI plugin listener lifetime', () => {
         constructed();
       }
 
-      public getToolbarConfig(): { type: string;
-        icon: string; } {
+      public getToolbarConfig(): {
+        type: string;
+        icon: string;
+      } {
         return config();
       }
 
@@ -467,9 +509,11 @@ describe('UI plugin listener lifetime', () => {
     await flushRender();
 
     // Hide
-    emit(`core:${CoreEventType.SelectionChanged}`, { index: undefined,
+    emit(`core:${CoreEventType.SelectionChanged}`, {
+      index: undefined,
       fragments: [],
-      availableInlineTools: [] });
+      availableInlineTools: [],
+    });
 
     // A render superseded before it finishes
     jest.spyOn(SharedInlineTool.prototype, 'getToolbarConfig').mockImplementationOnce(() => pending.then(config) as never);

@@ -69,11 +69,15 @@ function setup(): {
      * @param index - its position in the document
      */
     select: (block: HTMLElement, index: number): void => {
-      selected = { block,
-        id: `block-${index}` as BlockId };
+      selected = {
+        block,
+        id: `block-${index}` as BlockId,
+      };
 
-      eventBus.dispatchEvent(new BlockSelectedUIEvent({ block,
-        index }));
+      eventBus.dispatchEvent(new BlockSelectedUIEvent({
+        block,
+        index,
+      }));
     },
     plugin,
     eventBus,

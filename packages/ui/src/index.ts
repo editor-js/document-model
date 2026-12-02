@@ -2,10 +2,12 @@ import '@codexteam/ui/styles/themes/pure';
 import '@codexteam/ui/styles/themes/sky';
 import '@codexteam/ui/styles';
 
-import type { EventBus,
+import type {
+  EventBus,
   CoreConfigValidated,
   EditorjsPlugin,
-  EditorjsPluginParams } from '@editorjs/sdk';
+  EditorjsPluginParams
+} from '@editorjs/sdk';
 import {
   UiComponentType
 } from '@editorjs/sdk';

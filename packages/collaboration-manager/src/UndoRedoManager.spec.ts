@@ -193,10 +193,12 @@ describe('UndoRedoManager', () => {
       const stacked = new Operation(
         OperationType.Insert,
         /* eslint-disable @typescript-eslint/no-magic-numbers */
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: createDataKey('text'),
           textRange: [2, 5],
-          documentId: doc }]),
+          documentId: doc,
+        }]),
         /* eslint-enable @typescript-eslint/no-magic-numbers */
         { payload: 'abc' },
         userId
@@ -206,10 +208,12 @@ describe('UndoRedoManager', () => {
 
       const remoteInsert = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: createDataKey('text'),
           textRange: [0, 0],
-          documentId: doc }]),
+          documentId: doc,
+        }]),
         { payload: 'xx' },
         'remote'
       );
@@ -235,16 +239,20 @@ describe('UndoRedoManager', () => {
       manager.put(new Operation(
         OperationType.Modify,
         index,
-        { payload: 'red',
-          prevPayload: undefined },
+        {
+          payload: 'red',
+          prevPayload: undefined,
+        },
         userId
       ));
 
       manager.transformStacks(new Operation(
         OperationType.Modify,
         index,
-        { payload: 'blue',
-          prevPayload: 'red' },
+        {
+          payload: 'blue',
+          prevPayload: 'red',
+        },
         'remote'
       ));
 
@@ -258,16 +266,20 @@ describe('UndoRedoManager', () => {
       manager.put(new Operation(
         OperationType.Modify,
         Index.pluginData(0, createPluginDataName('anchors'), 'color', doc),
-        { payload: 'red',
-          prevPayload: undefined },
+        {
+          payload: 'red',
+          prevPayload: undefined,
+        },
         userId
       ));
 
       manager.transformStacks(new Operation(
         OperationType.Modify,
         Index.pluginData(0, createPluginDataName('anchors'), 'label', doc),
-        { payload: 'blue',
-          prevPayload: undefined },
+        {
+          payload: 'blue',
+          prevPayload: undefined,
+        },
         'remote'
       ));
 

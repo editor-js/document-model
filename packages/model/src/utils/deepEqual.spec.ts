@@ -15,12 +15,18 @@ describe('deepEqual', () => {
   });
 
   it('should compare plain records by their keys', () => {
-    expect(deepEqual({ a: 1,
-      b: { c: 2 } }, { a: 1,
-      b: { c: 2 } })).toBe(true);
+    expect(deepEqual({
+      a: 1,
+      b: { c: 2 },
+    }, {
+      a: 1,
+      b: { c: 2 },
+    })).toBe(true);
     expect(deepEqual({ a: 1 }, { a: 2 })).toBe(false);
-    expect(deepEqual({ a: 1 }, { a: 1,
-      b: 2 })).toBe(false);
+    expect(deepEqual({ a: 1 }, {
+      a: 1,
+      b: 2,
+    })).toBe(false);
   });
 
   it('should compare arrays element by element', () => {
@@ -63,9 +69,13 @@ describe('deepEqual', () => {
    * comparing prototypes would call such a record exotic and report every write as a change
    */
   it('should compare a structuredClone of a record by its keys too', () => {
-    expect(deepEqual(structuredClone({ a: 1,
-      b: { c: 2 } }), { a: 1,
-      b: { c: 2 } })).toBe(true);
+    expect(deepEqual(structuredClone({
+      a: 1,
+      b: { c: 2 },
+    }), {
+      a: 1,
+      b: { c: 2 },
+    })).toBe(true);
   });
 
   /**

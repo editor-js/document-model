@@ -154,8 +154,10 @@ describe('PluginDataNode', () => {
      * removing it is a real change even though both sides of the comparison are `undefined`
      */
     it('should still emit when a key that explicitly holds undefined is removed', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { id: undefined } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: { id: undefined },
+      });
       const events: PluginDataModifiedEvent[] = [];
 
       pluginData.addEventListener(EventType.Changed, (event) => {
@@ -212,13 +214,17 @@ describe('PluginDataNode', () => {
     });
 
     it('should be false when the node holds a key', () => {
-      expect(new PluginDataNode({ name: pluginName,
-        data: { align: 'left' } }).isEmpty).toBe(false);
+      expect(new PluginDataNode({
+        name: pluginName,
+        data: { align: 'left' },
+      }).isEmpty).toBe(false);
     });
 
     it('should become true again once every key is removed', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { align: 'left' } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: { align: 'left' },
+      });
 
       pluginData.update('align', undefined);
 
@@ -262,8 +268,10 @@ describe('PluginDataNode', () => {
     });
 
     it('should not report inherited data for a key it was never given', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { id: 'one' } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: { id: 'one' },
+      });
 
       expect(pluginData.serialized.toString).toBeUndefined();
     });
@@ -286,15 +294,21 @@ describe('PluginDataNode', () => {
 
     it('should store a copy of nested values too', () => {
       const pluginData = new PluginDataNode({ name: pluginName });
-      const settings = { nested: { depth: 1 },
-        items: [{ id: 'one' }] };
+      const settings = {
+        nested: { depth: 1 },
+        items: [{ id: 'one' }],
+      };
 
       pluginData.update('settings', settings);
       settings.nested.depth = 2;
       settings.items[0].id = 'two';
 
-      expect(pluginData.serialized).toEqual({ settings: { nested: { depth: 1 },
-        items: [{ id: 'one' }] } });
+      expect(pluginData.serialized).toEqual({
+        settings: {
+          nested: { depth: 1 },
+          items: [{ id: 'one' }],
+        },
+      });
     });
 
     it('should emit when a value is mutated and written back', () => {
@@ -317,15 +331,23 @@ describe('PluginDataNode', () => {
        * it unchanged: no operation for collaborators, no step to undo, and two documents quietly diverged
        */
       expect(events).toHaveLength(1);
-      expect(events[0]?.detail.data).toEqual({ value: { align: 'center' },
-        previous: { align: 'left' } });
+      expect(events[0]?.detail.data).toEqual({
+        value: { align: 'center' },
+        previous: { align: 'left' },
+      });
       expect(pluginData.serialized).toEqual({ settings: { align: 'center' } });
     });
 
     it('should not emit when an equal object is written again', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { settings: { align: 'left',
-          nested: { depth: 1 } } } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: {
+          settings: {
+            align: 'left',
+            nested: { depth: 1 },
+          },
+        },
+      });
       const events: PluginDataModifiedEvent[] = [];
 
       pluginData.addEventListener(EventType.Changed, (event) => {
@@ -336,8 +358,10 @@ describe('PluginDataNode', () => {
        * A different object holding the same state. Plugins re-apply their current state routinely, and once stored
        * values are copies an identity check would never match one
        */
-      pluginData.update('settings', { align: 'left',
-        nested: { depth: 1 } });
+      pluginData.update('settings', {
+        align: 'left',
+        nested: { depth: 1 },
+      });
 
       expect(events).toHaveLength(0);
     });
@@ -362,8 +386,10 @@ describe('PluginDataNode', () => {
 
     it('should copy the data it is constructed with', () => {
       const data = { settings: { align: 'left' } };
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data,
+      });
 
       data.settings.align = 'center';
 
@@ -373,9 +399,13 @@ describe('PluginDataNode', () => {
 
   describe('.serialized', () => {
     it('should hand back a copy rather than the record it keeps', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { id: 'one',
-          nested: { depth: 1 } } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: {
+          id: 'one',
+          nested: { depth: 1 },
+        },
+      });
 
       const snapshot = pluginData.serialized as Record<string, unknown>;
 
@@ -386,13 +416,17 @@ describe('PluginDataNode', () => {
        * Handing out the live record makes read-modify-write silent data loss: the write-back
        * finds the value already changed and the no-op guard emits nothing
        */
-      expect(pluginData.serialized).toEqual({ id: 'one',
-        nested: { depth: 1 } });
+      expect(pluginData.serialized).toEqual({
+        id: 'one',
+        nested: { depth: 1 },
+      });
     });
 
     it('should still emit when a value read from it is written back changed', () => {
-      const pluginData = new PluginDataNode({ name: pluginName,
-        data: { id: 'one' } });
+      const pluginData = new PluginDataNode({
+        name: pluginName,
+        data: { id: 'one' },
+      });
       const events: PluginDataModifiedEvent[] = [];
 
       pluginData.addEventListener(EventType.Changed, (event) => {

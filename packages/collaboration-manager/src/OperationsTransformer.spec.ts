@@ -117,8 +117,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             Index.block(1, 'doc1' as DocumentId),
-            { payload: 'x',
-              prevPayload: null },
+            {
+              payload: 'x',
+              prevPayload: null,
+            },
             'user2',
             1
           );
@@ -141,10 +143,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [0, 1],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'a' },
             'user2',
             1
@@ -169,8 +173,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             dataIndex(1, createDataKey('valueA')),
-            { payload: { x: true },
-              prevPayload: null },
+            {
+              payload: { x: true },
+              prevPayload: null,
+            },
             'user2',
             undefined
           );
@@ -188,10 +194,12 @@ describe('OperationsTransformer', () => {
           const textKey = createDataKey('text');
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: textKey,
               textRange: [2, 5],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user1',
             4
@@ -200,8 +208,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             dataIndex(1, createDataKey('valueA')),
-            { payload: { x: true },
-              prevPayload: null },
+            {
+              payload: { x: true },
+              prevPayload: null,
+            },
             'user2',
             undefined
           );
@@ -216,10 +226,12 @@ describe('OperationsTransformer', () => {
         it('should shift right text range when Insert is before current operation', () => {
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [5, 8],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'test' },
             'user1',
             1
@@ -227,10 +239,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [2, 2],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user2',
             1
@@ -244,10 +258,12 @@ describe('OperationsTransformer', () => {
         it('should extend text range when Insert is inside current operation range', () => {
           const operation = new Operation(
             OperationType.Modify,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [2, 8],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'test' },
             'user1',
             1
@@ -255,10 +271,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [4, 4],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user2',
             1
@@ -274,10 +292,12 @@ describe('OperationsTransformer', () => {
         it('should shift text range left when Delete is before current operation', () => {
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [8, 10],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'test' },
             'user1',
             1
@@ -285,10 +305,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Delete,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [2, 5],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user2',
             1
@@ -302,10 +324,12 @@ describe('OperationsTransformer', () => {
         it('should return Neutral operation when Delete fully covers current operation', () => {
           const operation = new Operation(
             OperationType.Modify,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [3, 5],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'test' },
             'user1',
             1
@@ -313,10 +337,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Delete,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [2, 8],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abcdef' },
             'user2',
             1
@@ -330,10 +356,12 @@ describe('OperationsTransformer', () => {
         it('should apply Left intersection when delete removes the left part of the current range', () => {
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [8, 10],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'ab' },
             'user1',
             1
@@ -341,10 +369,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Delete,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [5, 9],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'xxxx' },
             'user2',
             1
@@ -358,10 +388,12 @@ describe('OperationsTransformer', () => {
         it('should apply Right intersection when delete removes the right part of the current range', () => {
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [5, 8],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user1',
             1
@@ -369,10 +401,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Delete,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [7, 11],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abcd' },
             'user2',
             1
@@ -387,10 +421,12 @@ describe('OperationsTransformer', () => {
         it('should shrink range when delete is strictly inside the current text range', () => {
           const operation = new Operation(
             OperationType.Modify,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [4, 14],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: { tool: 'bold' } },
             'user1',
             1
@@ -398,10 +434,12 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Delete,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [6, 9],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user2',
             1
@@ -417,10 +455,12 @@ describe('OperationsTransformer', () => {
         it('should leave text operation unchanged when against operation is Modify', () => {
           const operation = new Operation(
             OperationType.Insert,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [2, 5],
-              documentId: 'doc1' as DocumentId }]),
+              documentId: 'doc1' as DocumentId,
+            }]),
             { payload: 'abc' },
             'user1',
             1
@@ -428,12 +468,16 @@ describe('OperationsTransformer', () => {
 
           const againstOp = new Operation(
             OperationType.Modify,
-            Index.text([{ blockIndex: 1,
+            Index.text([{
+              blockIndex: 1,
               dataKey: createDataKey('text'),
               textRange: [3, 4],
-              documentId: 'doc1' as DocumentId }]),
-            { payload: { tool: 'bold' },
-              prevPayload: null },
+              documentId: 'doc1' as DocumentId,
+            }]),
+            {
+              payload: { tool: 'bold' },
+              prevPayload: null,
+            },
             'user2',
             1
           );
@@ -456,8 +500,10 @@ describe('OperationsTransformer', () => {
           const operation = new Operation(
             OperationType.Modify,
             dataIndex(2, dataKeyA),
-            { payload: { n: 1 },
-              prevPayload: null },
+            {
+              payload: { n: 1 },
+              prevPayload: null,
+            },
             'user1',
             3
           );
@@ -465,8 +511,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             dataIndex(1, dataKeyA),
-            { payload: { n: 2 },
-              prevPayload: null },
+            {
+              payload: { n: 2 },
+              prevPayload: null,
+            },
             'user2',
             undefined
           );
@@ -480,8 +528,10 @@ describe('OperationsTransformer', () => {
           const operation = new Operation(
             OperationType.Modify,
             dataIndex(1, dataKeyA),
-            { payload: { n: 1 },
-              prevPayload: null },
+            {
+              payload: { n: 1 },
+              prevPayload: null,
+            },
             'user1',
             3
           );
@@ -489,8 +539,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             dataIndex(1, dataKeyB),
-            { payload: { n: 2 },
-              prevPayload: null },
+            {
+              payload: { n: 2 },
+              prevPayload: null,
+            },
             'user2',
             undefined
           );
@@ -505,8 +557,10 @@ describe('OperationsTransformer', () => {
           const operation = new Operation(
             OperationType.Modify,
             index,
-            { payload: { n: 1 },
-              prevPayload: null },
+            {
+              payload: { n: 1 },
+              prevPayload: null,
+            },
             'user1',
             3
           );
@@ -514,8 +568,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             index,
-            { payload: { n: 2 },
-              prevPayload: null },
+            {
+              payload: { n: 2 },
+              prevPayload: null,
+            },
             'user2',
             undefined
           );
@@ -530,8 +586,10 @@ describe('OperationsTransformer', () => {
           const operation = new Operation(
             OperationType.Modify,
             index,
-            { payload: { n: 1 },
-              prevPayload: null },
+            {
+              payload: { n: 1 },
+              prevPayload: null,
+            },
             'user1',
             3
           );
@@ -539,8 +597,10 @@ describe('OperationsTransformer', () => {
           const againstOp = new Operation(
             OperationType.Modify,
             index,
-            { payload: { n: 2 },
-              prevPayload: null },
+            {
+              payload: { n: 2 },
+              prevPayload: null,
+            },
             'user2',
             3
           );
@@ -560,8 +620,10 @@ describe('OperationsTransformer', () => {
     const pluginOp = (blockIndex: number, key = 'id'): Operation<OperationType.Modify> => new Operation(
       OperationType.Modify,
       pluginIndex(blockIndex, key),
-      { payload: false,
-        prevPayload: true },
+      {
+        payload: false,
+        prevPayload: true,
+      },
       'user1',
       1
     );
@@ -605,8 +667,10 @@ describe('OperationsTransformer', () => {
       const unsentLocal = new Operation(
         OperationType.Modify,
         pluginIndex(2),
-        { payload: true,
-          prevPayload: false },
+        {
+          payload: true,
+          prevPayload: false,
+        },
         'user2'
       );
 
@@ -628,8 +692,10 @@ describe('OperationsTransformer', () => {
       const unsentLocal = new Operation(
         OperationType.Modify,
         pluginIndex(2, 'id'),
-        { payload: true,
-          prevPayload: false },
+        {
+          payload: true,
+          prevPayload: false,
+        },
         'user2'
       );
 
@@ -648,8 +714,10 @@ describe('OperationsTransformer', () => {
       const unsentLocal = new Operation(
         OperationType.Modify,
         Index.pluginData(2, createPluginDataName('spoiler'), 'id', 'doc1' as DocumentId),
-        { payload: true,
-          prevPayload: false },
+        {
+          payload: true,
+          prevPayload: false,
+        },
         'user2'
       );
 
@@ -668,8 +736,10 @@ describe('OperationsTransformer', () => {
       const unsentLocal = new Operation(
         OperationType.Modify,
         pluginIndex(3),
-        { payload: true,
-          prevPayload: false },
+        {
+          payload: true,
+          prevPayload: false,
+        },
         'user2'
       );
 
@@ -695,8 +765,10 @@ describe('OperationsTransformer', () => {
       const stackEntry = (key = 'id'): Operation<OperationType.Modify> => new Operation(
         OperationType.Modify,
         pluginIndex(2, key),
-        { payload: false,
-          prevPayload: true },
+        {
+          payload: false,
+          prevPayload: true,
+        },
         'user1'
       );
 
@@ -715,8 +787,10 @@ describe('OperationsTransformer', () => {
         const remote = new Operation(
           OperationType.Modify,
           pluginIndex(2),
-          { payload: true,
-            prevPayload: false },
+          {
+            payload: true,
+            prevPayload: false,
+          },
           'user2'
         );
 
@@ -735,10 +809,12 @@ describe('OperationsTransformer', () => {
     it('should transform a text operation against a plugin data operation without throwing', () => {
       const operation = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 1,
+        Index.text([{
+          blockIndex: 1,
           dataKey: createDataKey('text'),
           textRange: [0, 0],
-          documentId: 'doc1' as DocumentId }]),
+          documentId: 'doc1' as DocumentId,
+        }]),
         { payload: 'abc' },
         'user1',
         1
@@ -766,8 +842,10 @@ describe('OperationsTransformer', () => {
     it('should invert a plugin data operation by swapping the payloads', () => {
       const inverted = pluginOp(2).inverse();
 
-      expect(inverted.data).toEqual({ payload: true,
-        prevPayload: false });
+      expect(inverted.data).toEqual({
+        payload: true,
+        prevPayload: false,
+      });
     });
   });
 });

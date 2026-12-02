@@ -47,8 +47,10 @@ function createAdapter(): Harness {
   let onCaretUpdate: (event: unknown) => void = () => undefined;
   const api = {
     selection: {
-      createCaret: jest.fn(() => ({ index: null,
-        userId: 'user' })),
+      createCaret: jest.fn(() => ({
+        index: null,
+        userId: 'user',
+      })),
       onCaretUpdate: jest.fn((callback: (event: unknown) => void) => {
         onCaretUpdate = callback;
 
@@ -59,18 +61,22 @@ function createAdapter(): Harness {
   } as unknown as EditorAPI;
 
   const adapter = new CaretAdapter(
-    { holder: {} as HTMLElement,
-      userId: 'user' } as Required<CoreConfig>,
+    {
+      holder: {} as HTMLElement,
+      userId: 'user',
+    } as Required<CoreConfig>,
     api,
     new InputsRegistry()
   );
 
   created.push(adapter);
 
-  return { adapter,
+  return {
+    adapter,
     unsubscribeCaret,
     getIdByIndex,
-    emitCaretUpdate: event => onCaretUpdate(event) };
+    emitCaretUpdate: event => onCaretUpdate(event),
+  };
 }
 
 describe('CaretAdapter', () => {
@@ -84,9 +90,11 @@ describe('CaretAdapter', () => {
     emitCaretUpdate({
       detail: {
         userId: 'user',
-        index: Index.text([{ blockIndex: 0,
+        index: Index.text([{
+          blockIndex: 0,
           dataKey: 'text' as DataKey,
-          textRange: [0, 1] }]).serialize(),
+          textRange: [0, 1],
+        }]).serialize(),
       },
     });
 

@@ -72,8 +72,10 @@ describe('BlocksManager (unit, mocked deps)', () => {
     model,
     eventBus,
     toolsManager,
-    { defaultBlock,
-      userId: USER_ID } as CoreConfigValidated
+    {
+      defaultBlock,
+      userId: USER_ID
+    } as CoreConfigValidated
   );
 
   beforeEach(() => {
@@ -102,8 +104,10 @@ describe('BlocksManager (unit, mocked deps)', () => {
     });
 
     it('should nest the block data under a `data` key rather than spreading it', () => {
-      blocksManager.insert({ type: 'paragraph',
-        data: { text: 'Alpha' } });
+      blocksManager.insert({
+        type: 'paragraph',
+        data: { text: 'Alpha' }
+      });
 
       expect(model.addBlock).toHaveBeenCalledWith(
         USER_ID,
@@ -121,8 +125,10 @@ describe('BlocksManager (unit, mocked deps)', () => {
     });
 
     it('should forward the plugins map when one is passed', () => {
-      blocksManager.insert({ type: 'paragraph',
-        plugins: { anchors: { id: 'intro' } } });
+      blocksManager.insert({
+        type: 'paragraph',
+        plugins: { anchors: { id: 'intro' } }
+      });
 
       expect(model.addBlock).toHaveBeenCalledWith(
         USER_ID,
@@ -625,10 +631,12 @@ describe('BlocksManager (unit, mocked deps)', () => {
     });
 
     it('canBeSplit = false: should call importTextContent and insert a default block', () => {
-      const importMock = jest.fn(() => ({ text: {
-        value: 'World',
-        fragments: [],
-      } }));
+      const importMock = jest.fn(() => ({
+        text: {
+          value: 'World',
+          fragments: [],
+        }
+      }));
       const paragraphTool = {
         options: { canBeSplit: true },
         importTextContent: importMock,
@@ -666,9 +674,11 @@ describe('BlocksManager (unit, mocked deps)', () => {
     });
 
     it('canBeSplit = false: multiple inputs — should pass all entries after split to mergeTextNodes', () => {
-      model.getBlockSerialized = jest.fn(() => ({ name: 'header',
+      model.getBlockSerialized = jest.fn(() => ({
+        name: 'header',
         id: 'b1',
-        data: {} }));
+        data: {}
+      }));
       model.getBlockTextContent = jest.fn(() => ({
         title: {
           value: 'Hello',
