@@ -46,11 +46,13 @@ function createAdapter(): LifecycleHarness {
 
   const adapter = new FormattingAdapter(api, { findInput } as unknown as CaretAdapter, eventBus as EventBus);
 
-  return { adapter,
+  return {
+    adapter,
     eventBus,
     unsubscribeUpdates,
     findInput,
-    emitModelUpdate: event => onUpdate(event) };
+    emitModelUpdate: event => onUpdate(event),
+  };
 }
 
 /**
@@ -216,9 +218,11 @@ describe('FormattingAdapter', () => {
 
       loadInlineTool(eventBus, () => ({}));
       emitModelUpdate(new TextFormattedEvent(
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'text' as DataKey,
-          textRange: [0, 1] }]),
+          textRange: [0, 1],
+        }]),
         { tool: 'bold' as InlineToolName },
         'user'
       ));

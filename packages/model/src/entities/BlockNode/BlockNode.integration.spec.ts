@@ -280,8 +280,10 @@ describe('BlockNode integration tests', () => {
 
       blockNode.addEventListener(EventType.Changed, handler);
 
-      blockNode.updatePluginData(createPluginDataName('anchors'), { id: 'intro',
-        visible: true });
+      blockNode.updatePluginData(createPluginDataName('anchors'), {
+        id: 'intro',
+        visible: true,
+      });
 
       expect(handler)
         .toHaveBeenCalledTimes(2);
@@ -291,13 +293,19 @@ describe('BlockNode integration tests', () => {
       const blockNode = new BlockNode({ name: 'blockNode' });
       const pluginName = createPluginDataName('anchors');
 
-      blockNode.updatePluginData(pluginName, { id: 'intro',
-        visible: true });
+      blockNode.updatePluginData(pluginName, {
+        id: 'intro',
+        visible: true,
+      });
       blockNode.updatePluginData(pluginName, { visible: false });
 
       expect(blockNode.serialized.plugins)
-        .toEqual({ anchors: { id: 'intro',
-          visible: false } });
+        .toEqual({
+          anchors: {
+            id: 'intro',
+            visible: false,
+          },
+        });
     });
 
     it('should drop an entry from serialization once its last key is removed', () => {
@@ -318,15 +326,19 @@ describe('BlockNode integration tests', () => {
       blockNode.updatePluginData(createPluginDataName(TO_STRING_NAME), { id: 'other' });
 
       expect(blockNode.serialized.plugins)
-        .toEqual({ [PROTO_NAME]: { id: 'intro' },
-          [TO_STRING_NAME]: { id: 'other' } });
+        .toEqual({
+          [PROTO_NAME]: { id: 'intro' },
+          [TO_STRING_NAME]: { id: 'other' },
+        });
       expect(Object.prototype)
         .not.toHaveProperty('id');
     });
 
     it('should round-trip a plugin named like an object prototype member through initialization', () => {
-      const blockNode = new BlockNode({ name: 'blockNode',
-        plugins: { [PROTO_NAME]: { id: 'intro' } } });
+      const blockNode = new BlockNode({
+        name: 'blockNode',
+        plugins: { [PROTO_NAME]: { id: 'intro' } },
+      });
 
       expect(blockNode.serialized.plugins)
         .toEqual({ [PROTO_NAME]: { id: 'intro' } });

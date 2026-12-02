@@ -1,8 +1,10 @@
-import type { EventBus,
+import type {
+  EventBus,
   BlockAddedCoreEvent,
   BlockRemovedCoreEvent, CopyUIEventPayload,
   EditorjsPlugin,
-  EditorjsPluginParams, EditorAPI, BlockId } from '@editorjs/sdk';
+  EditorjsPluginParams, EditorAPI, BlockId
+} from '@editorjs/sdk';
 import {
   CoreEventType,
   CopyUIEvent,

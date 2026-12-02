@@ -414,8 +414,10 @@ describe('CollaborationManager', () => {
       const operation = transformSpy.mock.calls[0][0];
 
       expect(operation.type).toBe(OperationType.Modify);
-      expect(operation.data).toEqual({ payload: false,
-        prevPayload: undefined });
+      expect(operation.data).toEqual({
+        payload: false,
+        prevPayload: undefined,
+      });
       expect(operation.index.serialize()).toContain('"k":"plugin"');
 
       transformSpy.mockRestore();
@@ -429,8 +431,10 @@ describe('CollaborationManager', () => {
       manager.applyOperation(new Operation(
         OperationType.Modify,
         Index.pluginData(0, pluginName, 'visible'),
-        { payload: false,
-          prevPayload: undefined },
+        {
+          payload: false,
+          prevPayload: undefined,
+        },
         'remote-user'
       ));
 
@@ -1263,9 +1267,11 @@ describe('CollaborationManager', () => {
       for (let i = 0; i < localText.length; i++) {
         const char = localText[i];
 
-        const localIndex = Index.text([{ blockIndex: 0,
+        const localIndex = Index.text([{
+          blockIndex: 0,
           dataKey: createDataKey('text'),
-          textRange: [i, i] }]);
+          textRange: [i, i],
+        }]);
 
         const localOp = new Operation(OperationType.Insert, localIndex, {
           payload: char,

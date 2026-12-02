@@ -95,9 +95,11 @@ describe('Index', () => {
 
     describe('Index.text()', () => {
       it('creates a single-segment TextIndex', () => {
-        const idx = Index.text([{ blockIndex: 3,
+        const idx = Index.text([{
+          blockIndex: 3,
           dataKey: 'content' as DataKey,
-          textRange: [0, 5] }]);
+          textRange: [0, 5],
+        }]);
 
         expect(idx).toBeInstanceOf(TextIndex);
         expect(idx.kind).toBe(IndexKind.Text);
@@ -108,12 +110,16 @@ describe('Index', () => {
 
       it('creates a composite TextIndex when given multiple segments', () => {
         const idx = Index.text([
-          { blockIndex: 0,
+          {
+            blockIndex: 0,
             dataKey: 'key' as DataKey,
-            textRange: [0, 3] },
-          { blockIndex: 1,
+            textRange: [0, 3],
+          },
+          {
+            blockIndex: 1,
             dataKey: 'key' as DataKey,
-            textRange: [0, 5] },
+            textRange: [0, 5],
+          },
         ]);
 
         expect(idx.isComposite).toBe(true);
@@ -159,19 +165,25 @@ describe('Index', () => {
 
   describe('.isTextIndex', () => {
     it('is true for a single-segment TextIndex', () => {
-      expect(Index.text([{ blockIndex: 0,
+      expect(Index.text([{
+        blockIndex: 0,
         dataKey: 'key' as DataKey,
-        textRange: [0, 1] }]).isTextIndex).toBe(true);
+        textRange: [0, 1],
+      }]).isTextIndex).toBe(true);
     });
 
     it('is false for a composite TextIndex', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 1,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 2] },
+          textRange: [0, 2],
+        },
       ]);
 
       expect(composite.isTextIndex).toBe(false);
@@ -189,29 +201,37 @@ describe('Index', () => {
   describe('.isComposite', () => {
     it('is true for a multi-segment TextIndex', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 1,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 2] },
+          textRange: [0, 2],
+        },
       ]);
 
       expect(composite.isComposite).toBe(true);
     });
 
     it('is false for a single-segment TextIndex', () => {
-      expect(Index.text([{ blockIndex: 0,
+      expect(Index.text([{
+        blockIndex: 0,
         dataKey: 'key' as DataKey,
-        textRange: [0, 1] }]).isComposite).toBe(false);
+        textRange: [0, 1],
+      }]).isComposite).toBe(false);
     });
   });
 
   describe('.getTextSegments()', () => {
     it('returns a single-element array for a text index', () => {
-      const idx = Index.text([{ blockIndex: 3,
+      const idx = Index.text([{
+        blockIndex: 3,
         dataKey: 'key' as DataKey,
-        textRange: [0, 5] }]);
+        textRange: [0, 5],
+      }]);
       const segs = idx.getTextSegments();
 
       expect(segs).toHaveLength(1);
@@ -221,12 +241,16 @@ describe('Index', () => {
 
     it('returns individual single-segment TextIndex instances for a composite', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 1,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 2] },
+          textRange: [0, 2],
+        },
       ]);
       const segs = composite.getTextSegments();
 
@@ -239,12 +263,16 @@ describe('Index', () => {
 
   describe('Index.fromCompositeSegments()', () => {
     it('builds a composite TextIndex from multiple single-segment text indices', () => {
-      const a = Index.text([{ blockIndex: 0,
+      const a = Index.text([{
+        blockIndex: 0,
         dataKey: 'key' as DataKey,
-        textRange: [0, 1] }]);
-      const b = Index.text([{ blockIndex: 1,
+        textRange: [0, 1],
+      }]);
+      const b = Index.text([{
+        blockIndex: 1,
         dataKey: 'key' as DataKey,
-        textRange: [0, 2] }]);
+        textRange: [0, 2],
+      }]);
       const composite = Index.fromCompositeSegments([a, b]);
 
       expect(composite.isComposite).toBe(true);
@@ -252,9 +280,11 @@ describe('Index', () => {
     });
 
     it('returns a single-segment TextIndex when given one segment', () => {
-      const a = Index.text([{ blockIndex: 0,
+      const a = Index.text([{
+        blockIndex: 0,
         dataKey: 'key' as DataKey,
-        textRange: [0, 1] }]);
+        textRange: [0, 1],
+      }]);
       const result = Index.fromCompositeSegments([a]);
 
       expect(result.isComposite).toBe(false);
@@ -283,12 +313,16 @@ describe('Index', () => {
 
     it('deep-copies segments of a composite TextIndex', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 1,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 2] },
+          textRange: [0, 2],
+        },
       ]);
       const cloned = composite.clone();
 
@@ -309,12 +343,16 @@ describe('Index', () => {
 
     it('updates blockIndex across all segments of a composite TextIndex', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 0,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [2, 3] },
+          textRange: [2, 3],
+        },
       ]);
       const updated = composite.withBlockIndex(5);
 
@@ -324,9 +362,11 @@ describe('Index', () => {
 
   describe('.withTextRange()', () => {
     it('returns a new TextIndex with the updated range', () => {
-      const idx = Index.text([{ blockIndex: 3,
+      const idx = Index.text([{
+        blockIndex: 3,
         dataKey: 'key' as DataKey,
-        textRange: [0, 5] }]);
+        textRange: [0, 5],
+      }]);
       const updated = idx.withTextRange([2, 8]);
 
       expect(updated.textRange).toEqual([2, 8]);
@@ -335,12 +375,16 @@ describe('Index', () => {
 
     it('throws when called on a composite TextIndex', () => {
       const composite = Index.text([
-        { blockIndex: 0,
+        {
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [0, 1] },
-        { blockIndex: 1,
+          textRange: [0, 1],
+        },
+        {
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 2] },
+          textRange: [0, 2],
+        },
       ]);
 
       expect(() => composite.withTextRange([0, 1])).toThrow();
@@ -408,9 +452,11 @@ describe('Index', () => {
     });
 
     it('round-trips a single-segment TextIndex', () => {
-      const idx = Index.text([{ blockIndex: 3,
+      const idx = Index.text([{
+        blockIndex: 3,
         dataKey: 'content' as DataKey,
-        textRange: [0, 5] }]);
+        textRange: [0, 5],
+      }]);
       const parsed = Index.parse(idx.serialize()) as TextIndex;
 
       expect(parsed.blockIndex).toBe(3);
@@ -421,12 +467,16 @@ describe('Index', () => {
 
     it('round-trips a composite TextIndex', () => {
       const composite = Index.fromCompositeSegments([
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [1, 2] }]),
-        Index.text([{ blockIndex: 1,
+          textRange: [1, 2],
+        }]),
+        Index.text([{
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 5] }]),
+          textRange: [0, 5],
+        }]),
       ]);
       const parsed = Index.parse(composite.serialize()) as TextIndex;
 
@@ -439,52 +489,70 @@ describe('Index', () => {
     });
 
     it('emits the expected wire object for BlockIndex', () => {
-      expect(JSON.parse(Index.block(3, 'doc1' as DocumentId).serialize())).toEqual({ k: 'block',
+      expect(JSON.parse(Index.block(3, 'doc1' as DocumentId).serialize())).toEqual({
+        k: 'block',
         b: 3,
-        id: 'doc1' });
+        id: 'doc1',
+      });
     });
 
     it('emits the expected wire object for PluginDataIndex', () => {
-      expect(JSON.parse(Index.pluginData(3, 'anchors' as PluginDataName, 'id').serialize())).toEqual({ k: 'plugin',
+      expect(JSON.parse(Index.pluginData(3, 'anchors' as PluginDataName, 'id').serialize())).toEqual({
+        k: 'plugin',
         b: 3,
         plugin: 'anchors',
-        key: 'id' });
+        key: 'id',
+      });
     });
 
     it('emits the expected wire object for DataIndex', () => {
-      expect(JSON.parse(Index.data(3, 'content' as DataKey).serialize())).toEqual({ k: 'data',
+      expect(JSON.parse(Index.data(3, 'content' as DataKey).serialize())).toEqual({
+        k: 'data',
         b: 3,
-        data: 'content' });
+        data: 'content',
+      });
     });
 
     it('emits the expected wire object for single-segment TextIndex', () => {
-      expect(JSON.parse(Index.text([{ blockIndex: 3,
+      expect(JSON.parse(Index.text([{
+        blockIndex: 3,
         dataKey: 'key' as DataKey,
-        textRange: [0, 5] }]).serialize())).toEqual({ k: 'text',
+        textRange: [0, 5],
+      }]).serialize())).toEqual({
+        k: 'text',
         b: 3,
         data: 'key',
-        r: [0, 5] });
+        r: [0, 5],
+      });
     });
 
     it('emits the expected wire object for composite TextIndex', () => {
       const composite = Index.fromCompositeSegments([
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'key' as DataKey,
-          textRange: [1, 2] }]),
-        Index.text([{ blockIndex: 1,
+          textRange: [1, 2],
+        }]),
+        Index.text([{
+          blockIndex: 1,
           dataKey: 'key' as DataKey,
-          textRange: [0, 5] }]),
+          textRange: [0, 5],
+        }]),
       ]);
 
       expect(JSON.parse(composite.serialize())).toEqual({
         k: 'composite',
         segs: [
-          { b: 0,
+          {
+            b: 0,
             data: 'key',
-            r: [1, 2] },
-          { b: 1,
+            r: [1, 2],
+          },
+          {
+            b: 1,
             data: 'key',
-            r: [0, 5] },
+            r: [0, 5],
+          },
         ],
       });
     });
@@ -508,8 +576,10 @@ describe('Index', () => {
 
   describe('PartialIndex#resolve() for plugin data', () => {
     it('should resolve to a PluginDataIndex once block index is attached', () => {
-      const resolved = new PartialIndex({ pluginName: 'anchors' as PluginDataName,
-        pluginKey: 'id' })
+      const resolved = new PartialIndex({
+        pluginName: 'anchors' as PluginDataName,
+        pluginKey: 'id',
+      })
         .withBlockIndex(2)
         .resolve();
 
@@ -532,9 +602,11 @@ describe('Index', () => {
     });
 
     it('should throw when combined with a data key', () => {
-      expect(() => new PartialIndex({ dataKey: 'text' as DataKey,
+      expect(() => new PartialIndex({
+        dataKey: 'text' as DataKey,
         pluginName: 'anchors' as PluginDataName,
-        pluginKey: 'id' })
+        pluginKey: 'id',
+      })
         .withBlockIndex(2)
         .resolve()).toThrow('DataIndex cannot be combined with pluginName');
     });

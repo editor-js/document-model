@@ -20,12 +20,18 @@ interface StubBlock {
 }
 
 const defaultBlocks: StubBlock[] = [
-  { id: 'block-0',
-    name: 'paragraph' },
-  { id: 'block-1',
-    name: 'paragraph' },
-  { id: 'block-2',
-    name: 'image' },
+  {
+    id: 'block-0',
+    name: 'paragraph',
+  },
+  {
+    id: 'block-1',
+    name: 'paragraph',
+  },
+  {
+    id: 'block-2',
+    name: 'image',
+  },
 ];
 
 /**
@@ -147,11 +153,15 @@ function setup(blocks: StubBlock[] = defaultBlocks): {
     select: (index: number): void => {
       const block = document.createElement('div');
 
-      selected = { block,
-        id: blocks[index]?.id as BlockId };
+      selected = {
+        block,
+        id: blocks[index]?.id as BlockId,
+      };
 
-      eventBus.dispatchEvent(new BlockSelectedUIEvent({ block,
-        index }));
+      eventBus.dispatchEvent(new BlockSelectedUIEvent({
+        block,
+        index,
+      }));
     },
     plugin,
     eventBus,
@@ -194,8 +204,10 @@ function clickButton(button: HTMLButtonElement): void {
  * @param button - control to activate
  */
 function activateFromKeyboard(button: HTMLButtonElement): void {
-  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter',
-    bubbles: true }));
+  button.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Enter',
+    bubbles: true,
+  }));
   button.click();
 }
 
@@ -215,9 +227,11 @@ function activateFromKeyboardWithoutClick(button: HTMLButtonElement): void {
 
   document.addEventListener('keydown', claimTheKey, { capture: true });
 
-  button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter',
+  button.dispatchEvent(new KeyboardEvent('keydown', {
+    key: 'Enter',
     bubbles: true,
-    cancelable: true }));
+    cancelable: true,
+  }));
 
   document.removeEventListener('keydown', claimTheKey, { capture: true });
 }
@@ -292,8 +306,10 @@ describe('BlockSettingsUI', () => {
 
       await open(instance.eventBus, 2);
 
-      expect(provider).toHaveBeenCalledWith({ blockId: 'block-2',
-        blockIndex: 2 });
+      expect(provider).toHaveBeenCalledWith({
+        blockId: 'block-2',
+        blockIndex: 2,
+      });
     });
 
     it('should call providers again on every open, so items reflect current state', async () => {
@@ -602,12 +618,16 @@ describe('BlockSettingsUI', () => {
 
     it('should still honour an isActive callback that works', async () => {
       instance.plugin.publicApi.register(() => [
-        { title: 'Active',
+        {
+          title: 'Active',
           isActive: () => true,
-          onActivate: () => {} },
-        { title: 'Inactive',
+          onActivate: () => {},
+        },
+        {
+          title: 'Inactive',
           isActive: () => false,
-          onActivate: () => {} },
+          onActivate: () => {},
+        },
       ]);
 
       await open(instance.eventBus, 0);
@@ -645,8 +665,10 @@ describe('BlockSettingsUI', () => {
     it('should still invoke a handler that works', async () => {
       const onActivate = jest.fn();
 
-      instance.plugin.publicApi.register(() => ({ title: 'Anchor',
-        onActivate }));
+      instance.plugin.publicApi.register(() => ({
+        title: 'Anchor',
+        onActivate,
+      }));
 
       await open(instance.eventBus, 0);
       instance.element.querySelector<HTMLElement>('[role="menuitem"]')?.click();
@@ -716,8 +738,10 @@ describe('BlockSettingsUI', () => {
 
       try {
         instance.plugin.publicApi.register(
-          () => new Promise(resolve => setTimeout(() => resolve({ title: 'Slow',
-            onActivate: () => {} }), SLOW_PROVIDER_ASKED_FOR_MS)),
+          () => new Promise(resolve => setTimeout(() => resolve({
+            title: 'Slow',
+            onActivate: () => {},
+          }), SLOW_PROVIDER_ASKED_FOR_MS)),
           { timeout: SLOW_PROVIDER_ASKED_FOR_MS * 2 }
         );
 
@@ -738,12 +762,16 @@ describe('BlockSettingsUI', () => {
       try {
         // Comfortably inside the default, so only the budget it asked for can cut it off.
         instance.plugin.publicApi.register(
-          () => new Promise(resolve => setTimeout(() => resolve({ title: 'Slow',
-            onActivate: () => {} }), SLOW_PROVIDER_MS)),
+          () => new Promise(resolve => setTimeout(() => resolve({
+            title: 'Slow',
+            onActivate: () => {},
+          }), SLOW_PROVIDER_MS)),
           { timeout: 1 }
         );
-        instance.plugin.publicApi.register(() => ({ title: 'Healthy',
-          onActivate: () => {} }));
+        instance.plugin.publicApi.register(() => ({
+          title: 'Healthy',
+          onActivate: () => {},
+        }));
 
         instance.eventBus.dispatchEvent(new BlockSettingsOpenUIEvent({ index: 0 }));
 
@@ -866,8 +894,10 @@ describe('BlockSettingsUI', () => {
        * passing through `#close()`. Only that path invalidated a pending build, so a dismissed
        * menu came back as soon as the replacement's provider returned
        */
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape',
-        bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+      }));
 
       await new Promise(resolve => setTimeout(resolve, BOTH_REQUESTS_SETTLED_MS));
 
@@ -972,8 +1002,10 @@ describe('BlockSettingsUI', () => {
 
     it('should close the menu when activated again from the keyboard', async () => {
       const onClosed = jest.fn();
-      const provider = jest.fn(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      const provider = jest.fn(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       instance.plugin.publicApi.register(provider);
       instance.eventBus.addEventListener('ui:block-settings:closed', onClosed);
@@ -1005,8 +1037,10 @@ describe('BlockSettingsUI', () => {
      * otherwise produce, so the keydown is the only thing the button gets to act on
      */
     it('should close the menu from the keyboard when no click follows', async () => {
-      instance.plugin.publicApi.register(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      instance.plugin.publicApi.register(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       selectBlock(0);
       clickButton(instance.button);
@@ -1021,8 +1055,10 @@ describe('BlockSettingsUI', () => {
     });
 
     it('should not re-open the menu when a prevented key arrives with it closed', async () => {
-      const provider = jest.fn<BlockSettingsProvider>(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      const provider = jest.fn<BlockSettingsProvider>(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       instance.plugin.publicApi.register(provider);
 
@@ -1313,8 +1349,10 @@ describe('BlockSettingsUI', () => {
       const closed: unknown[] = [];
 
       instance.eventBus.addEventListener('ui:block-settings:closed', event => closed.push(event));
-      instance.plugin.publicApi.register(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      instance.plugin.publicApi.register(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       await open(instance.eventBus, 0);
       instance.plugin.publicApi.close();
@@ -1349,8 +1387,10 @@ describe('BlockSettingsUI', () => {
 
       select(target, 1);
 
-      blocks.unshift({ id: 'block-new',
-        name: 'paragraph' });
+      blocks.unshift({
+        id: 'block-new',
+        name: 'paragraph',
+      });
 
       clickButton(target.button);
       await flush();
@@ -1367,21 +1407,27 @@ describe('BlockSettingsUI', () => {
 
       select(target, 1);
 
-      blocks.unshift({ id: 'block-new',
-        name: 'paragraph' });
+      blocks.unshift({
+        id: 'block-new',
+        name: 'paragraph',
+      });
 
       clickButton(target.button);
       await flush();
 
-      expect(provider).toHaveBeenCalledWith(expect.objectContaining({ blockId: 'block-1',
-        blockIndex: 2 }));
+      expect(provider).toHaveBeenCalledWith(expect.objectContaining({
+        blockId: 'block-1',
+        blockIndex: 2,
+      }));
     });
 
     it('should not open when the selected block is gone', async () => {
       const blocks = [...defaultBlocks];
       const target = setup(blocks);
-      const provider = jest.fn<BlockSettingsProvider>(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      const provider = jest.fn<BlockSettingsProvider>(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       target.plugin.publicApi.register(provider);
 
@@ -1400,8 +1446,10 @@ describe('BlockSettingsUI', () => {
   describe('destroy', () => {
     it('should stop answering open requests', async () => {
       const destroyed = setup();
-      const provider = jest.fn(() => ({ title: 'Anchor',
-        onActivate: () => {} }));
+      const provider = jest.fn(() => ({
+        title: 'Anchor',
+        onActivate: () => {},
+      }));
 
       destroyed.plugin.publicApi.register(provider);
 

@@ -203,9 +203,13 @@ describe('Core', () => {
      */
     const createCore = (overrides: Partial<CoreConfig> = {}): Core => {
       const core = new Core(createConfig({
-        data: { blocks: [{ id: 'block-1',
-          type: 'paragraph',
-          data: {} }] },
+        data: {
+          blocks: [{
+            id: 'block-1',
+            type: 'paragraph',
+            data: {},
+          }],
+        },
         ...overrides,
       } as Partial<CoreConfig>));
 
@@ -472,8 +476,10 @@ describe('Core', () => {
       core.destroy();
       resolvePrepare();
 
-      await expect(initialization).rejects.toMatchObject({ name: 'AbortError',
-        message: 'Editor was destroyed during initialization' });
+      await expect(initialization).rejects.toMatchObject({
+        name: 'AbortError',
+        message: 'Editor was destroyed during initialization',
+      });
       await flush();
 
       expect(ready).not.toHaveBeenCalled();

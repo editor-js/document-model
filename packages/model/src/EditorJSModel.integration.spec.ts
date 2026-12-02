@@ -51,9 +51,11 @@ describe('[Integration tests] EditorJSModel', () => {
     it('should keep fragment data when re-applying a data-carrying tool', () => {
       model.format('user', blockIndex, dataKey, tool, ...range, linkData);
 
-      model.modifyData('user', Index.text([{ blockIndex,
+      model.modifyData('user', Index.text([{
+        blockIndex,
         dataKey,
-        textRange: range }]), {
+        textRange: range,
+      }]), {
         value: {
           tool,
           data: linkData,

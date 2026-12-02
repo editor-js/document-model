@@ -563,9 +563,11 @@ describe('BlockNode', () => {
     it('should create text node at a nested path within an object', () => {
       const blockNode = createBlockNodeWithData({});
       const key = createDataKey('meta.title');
-      const value = { [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+      const value = {
+        [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
         value: 'hello',
-        fragments: [] };
+        fragments: [],
+      };
 
       blockNode.createDataNode(key, value);
 
@@ -640,12 +642,16 @@ describe('BlockNode', () => {
     it('should splice a new node into an existing array at the given index', () => {
       const blockNode = createBlockNodeWithData({
         items: [
-          { [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+          {
+            [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
             value: 'first',
-            fragments: [] },
-          { [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+            fragments: [],
+          },
+          {
+            [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
             value: 'third',
-            fragments: [] },
+            fragments: [],
+          },
         ],
       });
 
@@ -665,9 +671,11 @@ describe('BlockNode', () => {
     it('should shift existing nodes right when splicing into an array', () => {
       const blockNode = createBlockNodeWithData({
         items: [
-          { [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+          {
+            [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
             value: 'second',
-            fragments: [] },
+            fragments: [],
+          },
         ],
       });
 
@@ -730,9 +738,11 @@ describe('BlockNode', () => {
       };
       const blockNode = createBlockNodeWithData({ [key]: value });
 
-      const serialized = { $t: 't' as const,
+      const serialized = {
+        $t: 't' as const,
         value: 'some text',
-        fragments: [] } as unknown as TextNodeSerialized;
+        fragments: [],
+      } as unknown as TextNodeSerialized;
 
       jest.spyOn(TextNode.prototype, 'serialized', 'get').mockReturnValueOnce(serialized);
 
@@ -806,8 +816,12 @@ describe('BlockNode', () => {
     });
 
     it('should not remove sibling properties when removing a nested key', () => {
-      const blockNode = createBlockNodeWithData({ meta: { url: 'editorjs.io',
-        title: 'Editor.js' } });
+      const blockNode = createBlockNodeWithData({
+        meta: {
+          url: 'editorjs.io',
+          title: 'Editor.js',
+        },
+      });
 
       blockNode.removeDataNode(createDataKey('meta.url'));
 
@@ -862,8 +876,12 @@ describe('BlockNode', () => {
     it('should apply every key of the initial plugin data through the node', () => {
       const spy = jest.spyOn(PluginDataNode.prototype, 'update');
 
-      createBlockNodeWithData({}, { anchors: { id: 'intro',
-        visible: true } });
+      createBlockNodeWithData({}, {
+        anchors: {
+          id: 'intro',
+          visible: true,
+        },
+      });
 
       expect(spy)
         .toHaveBeenCalledWith('id', 'intro');
