@@ -1,0 +1,63 @@
+## 0. Preconditions
+
+- [ ] 0.1 Check that `add-data-node-operations` (#211) is implemented on `main`: data node inserts, removes and value changes are operations and undoable, and `createDataNode` on a built block dispatches synchronously. Stop if it isn't
+
+## 1. Model: node identity
+
+- [ ] 1.1 Write failing `BlockNode` integration tests: text and value events of a node should carry its current key after inserts and removes before it in an array, including nested arrays; a removed node should dispatch no events
+- [ ] 1.2 Add parent links to `BlockNode` (a `WeakMap` from each container and node to its parent, with the key for object children only) and compute a node's key from them when its events are dispatched, instead of capturing it at creation
+- [ ] 1.3 Add the branded `NodeId` type to `model-types` and export it internally, not from `@editorjs/sdk`'s tool-facing types
+- [ ] 1.4 Write failing `BlockNode` tests:
+  - should assign a unique id to every text and value node, including nodes created with `createDataNode`, `insertText` and `updateValue` on missing keys
+  - should not include ids in `serialized` or in events
+  - should resolve a key to the id of the node at it, and return undefined when there is no node
+  - should resolve an id to the node's current key after inserts and removes before it, including in nested arrays
+  - should return undefined for the id of a removed node
+- [ ] 1.5 Generate ids per model instance (a counter) and keep `id ↔ node` maps in `BlockNode`
+- [ ] 1.6 Add per-block `id → key` and `key → id` caches, cleared before the event of every data node insert or remove, and when `insertText` or `updateValue` creates a node. Write tests that a cached key is not returned after a shift, and that a key cached as missing resolves once `insertText` creates its node
+- [ ] 1.7 Expose `resolveId(blockId, key)` and `resolveKey(blockId, id)` on `EditorDocument` and `EditorJSModel`
+
+## 2. SDK and core: node-identity service
+
+- [ ] 2.1 Add `NodeIdentityAPI` to the SDK and an adapter-plugin-only constructor parameter for it in `EditorjsAdapterPluginConstructor`
+- [ ] 2.2 Write a failing core test that the adapter plugin receives the service and block tools don't
+- [ ] 2.3 Pass the service from core to the adapter plugin, backed by `EditorJSModel.resolveId`/`resolveKey`
+- [ ] 2.4 Document in the adapter contract that model events must be handled synchronously
+
+## 3. DOM adapters: id-keyed registry
+
+- [ ] 3.1 Write failing `InputsRegistry` tests: should register, look up and unregister by `(blockId, nodeId)`; should look up an element's id; should keep and resolve pending bindings by key; should return an element's id, or its pending key when it is pending
+- [ ] 3.2 Rewrite `InputsRegistry` as `Map<BlockId, Map<NodeId, HTMLElement>>`, a per-block pending map, and a `WeakMap` from element to its node id or pending key
+- [ ] 3.3 `DOMBlockToolAdapter.setInput`: resolve the key to an id and register, or keep a pending binding when there is no node. Never create nodes
+- [ ] 3.4 Write failing `DOMBlockToolAdapter` tests: a text event should be rendered in the input of the node at the event's key after a shift; removing an item should unregister only its inputs, not the input of the item that now has its key
+- [ ] 3.5 Route model text events to the element by resolving the event's key to an id. On `DataNodeRemoved`, unregister the block's ids that no longer resolve to a key. Resolve pending bindings on `DataNodeAdded`/`TextAdded` by the event's key
+- [ ] 3.6 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
+- [ ] 3.7 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
+- [ ] 3.8 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection
+
+## 4. Model: carets anchored by id
+
+- [ ] 4.1 Write failing caret tests:
+  - the caret should keep its item after an insert or removal above it, for the current user's and for remote carets
+  - it should move with remote text inserted before it in a shifted item
+  - it should fall back to its block when its node is removed
+  - it should follow its block when a block is inserted or removed above it
+  - it should fall back to the previous block when its block is removed
+  - a caret update event should be dispatched when its computed index changes, after a data node or a block insert or remove
+- [ ] 4.2 Store an internal anchor in `Caret` for indexes with a block (`blockId`, plus `nodeId` and `textRange` for text indexes), compute `index` and `toJSON()` from it through a resolver `CaretManager` gets from `EditorJSModel`, and translate in `update(index)`
+- [ ] 4.3 In `EditorJSModel`, match remote text events to carets by resolving the event's key to an id, remove the block-index shift on `BlockAdded`/`BlockRemoved`, and dispatch caret updates for carets whose computed index changed after a data node or block insert or remove
+- [ ] 4.4 Fall back to a block index when the anchored node is removed, and to the previous block when the anchored block is removed
+
+## 5. End-to-end
+
+- [ ] 5.1 Add a test-only e2e fixture tool with one input per `items.N.content` and page controls to insert and remove items
+- [ ] 5.2 Write e2e tests with it: typing into an item after an item is inserted before it, and after one is removed before it, should change that item in both the DOM and the model; check they fail on `main`
+- [ ] 5.3 Add e2e tests: the caret stays in its item when an item is inserted above it remotely; typing into an item after a remote insert before it; typing into a pending input creates its node
+- [ ] 5.4 Run the full e2e suite in Chromium and WebKit
+
+## 6. Docs and wrap-up
+
+- [ ] 6.1 Update `docs/input-handling.md`, `docs/model.md` and `docs/diagrams/block-adapter-input-flow.mmd`: inputs are bound by internal node id, keys are translated at the boundaries
+- [ ] 6.2 Update `docs/diagrams/caret-selection-flow.mmd` and `docs/model.md`: carets are anchored by block and node id and fall back to their block, or the previous block, when the node or block is removed
+- [ ] 6.3 Run `yarn lint` and the tests of `model`, `model-types`, `sdk`, `core`, `dom-adapters`, `collaboration-manager`
+- [ ] 6.4 Run `openspec validate internal-node-ids --type change`, then check off this task
