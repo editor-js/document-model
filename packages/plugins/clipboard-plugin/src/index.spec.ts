@@ -75,18 +75,24 @@ describe('ClipboardPlugin', () => {
   });
 
   describe('CopyUIEvent listener', () => {
-    function dispatchCopyEvent(): { preventDefault: jest.Mock;
-      setData: jest.Mock; } {
+    function dispatchCopyEvent(): {
+      preventDefault: jest.Mock;
+      setData: jest.Mock;
+    } {
       const eventBus = pluginParamsMock.eventBus as unknown as FireableEventBus;
       const preventDefault = jest.fn();
       const setData = jest.fn();
-      const nativeEvent = { preventDefault,
-        clipboardData: { setData } } as unknown as ClipboardEvent;
+      const nativeEvent = {
+        preventDefault,
+        clipboardData: { setData },
+      } as unknown as ClipboardEvent;
 
       eventBus.__fire(`ui:${CopyUIEventName}`, { detail: { nativeEvent } } as unknown as Event);
 
-      return { preventDefault,
-        setData };
+      return {
+        preventDefault,
+        setData,
+      };
     }
 
     function setSelectedBlocks(blocks: unknown[]): void {
@@ -102,8 +108,10 @@ describe('ClipboardPlugin', () => {
     // `createElement` is itself a spy so tests can assert whether a template was built at all —
     // useful for the `rangeCount === 0` guard, whose "skip the loop" effect alone can't be observed
     // from the output (an empty loop already produces the same empty HTML as never running one).
-    function mockDOMSelection(plainText: string, rangeContents: string[]): { restore: () => void;
-      createElement: jest.Mock; } {
+    function mockDOMSelection(plainText: string, rangeContents: string[]): {
+      restore: () => void;
+      createElement: jest.Mock;
+    } {
       const appended: string[] = [];
       const selection = {
         rangeCount: rangeContents.length,
@@ -157,10 +165,14 @@ describe('ClipboardPlugin', () => {
 
       beforeEach(() => {
         setSelectedBlocks([
-          { id: 'b1',
-            type: 'paragraph' },
-          { id: 'b2',
-            type: 'header' },
+          {
+            id: 'b1',
+            type: 'paragraph',
+          },
+          {
+            id: 'b2',
+            type: 'header',
+          },
         ]);
         domMocks = mockDOMSelection('hello', ['<p>hello</p>']);
       });
@@ -232,10 +244,14 @@ describe('ClipboardPlugin', () => {
           'application/x-editor-js',
           JSON.stringify({
             blocks: [
-              { id: 'b1',
-                type: 'paragraph' },
-              { id: 'b2',
-                type: 'header' },
+              {
+                id: 'b1',
+                type: 'paragraph',
+              },
+              {
+                id: 'b2',
+                type: 'header',
+              },
             ],
           })
         );
@@ -246,8 +262,10 @@ describe('ClipboardPlugin', () => {
 
         const eventBus = pluginParamsMock.eventBus as unknown as FireableEventBus;
         const preventDefault = jest.fn();
-        const nativeEvent = { preventDefault,
-          clipboardData: undefined } as unknown as ClipboardEvent;
+        const nativeEvent = {
+          preventDefault,
+          clipboardData: undefined,
+        } as unknown as ClipboardEvent;
 
         eventBus.__fire(`ui:${CopyUIEventName}`, { detail: { nativeEvent } } as unknown as Event);
 

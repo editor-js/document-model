@@ -14,9 +14,11 @@ const createOperation = (
 ): Operation => {
   const index = Array.isArray(value)
     ? Index.block(startIndex)
-    : Index.text([{ blockIndex: 0,
+    : Index.text([{
+        blockIndex: 0,
         dataKey: 'text' as DataKey,
-        textRange: [startIndex, startIndex] }]);
+        textRange: [startIndex, startIndex],
+      }]);
 
   const data: InsertOrDeleteOperationData | ModifyOperationData = {
     payload: value as ArrayLike<never>,
@@ -36,10 +38,12 @@ describe('Operation', () => {
       const receivedOp = createOperation(OperationType.Insert, 0, 'abc');
       const localOp = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'text' as DataKey,
           textRange: [0, 0],
-          documentId: 'document2' as DocumentId }]),
+          documentId: 'document2' as DocumentId,
+        }]),
         { payload: 'def' },
         'user'
       );
@@ -52,9 +56,11 @@ describe('Operation', () => {
       const receivedOp = createOperation(OperationType.Insert, 0, 'abc');
       const localOp = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'dataKey2' as DataKey,
-          textRange: [0, 0] }]),
+          textRange: [0, 0],
+        }]),
         { payload: 'def' },
         'user'
       );
@@ -313,8 +319,10 @@ describe('Operation', () => {
       const op = createOperation(OperationType.Modify, 0, { bold: true }, { bold: false });
       const inverted = op.inverse();
 
-      expect(inverted.data).toEqual({ payload: { bold: false },
-        prevPayload: { bold: true } });
+      expect(inverted.data).toEqual({
+        payload: { bold: false },
+        prevPayload: { bold: true },
+      });
     });
 
     it('should throw an error if unsupported operation type is provided', () => {

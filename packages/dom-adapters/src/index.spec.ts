@@ -25,8 +25,10 @@ Object.assign(globalThis, {
 /**
  * Creates the plugin with stub API members the adapters subscribe through
  */
-function createPlugin(): { plugin: InstanceType<typeof DOMAdapters>;
-  eventBus: EventTarget; } {
+function createPlugin(): {
+  plugin: InstanceType<typeof DOMAdapters>;
+  eventBus: EventTarget;
+} {
   const eventBus = new EventTarget();
   const api = {
     selection: {
@@ -39,14 +41,18 @@ function createPlugin(): { plugin: InstanceType<typeof DOMAdapters>;
   } as unknown as EditorAPI;
 
   const plugin = new DOMAdapters({
-    config: { holder: {} as HTMLElement,
-      userId: 'user' },
+    config: {
+      holder: {} as HTMLElement,
+      userId: 'user',
+    },
     api,
     eventBus: eventBus as EventBus,
   } as unknown as EditorjsPluginParams);
 
-  return { plugin,
-    eventBus };
+  return {
+    plugin,
+    eventBus,
+  };
 }
 
 describe('DOMAdapters', () => {

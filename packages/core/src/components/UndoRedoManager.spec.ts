@@ -380,8 +380,10 @@ describe('UndoRedoManager', () => {
       const index = createIndex({ textRange: [0, 0] });
 
       // Fire event but do NOT advance timers – batch is still pending
-      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { index,
-        data: 'a' }));
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, {
+        index,
+        data: 'a',
+      }));
 
       // undo must flush the batch and then undo
       manager.undo();
@@ -392,8 +394,10 @@ describe('UndoRedoManager', () => {
     it('should push the inverse events to the redo stack after undoing', () => {
       const index = createIndex({ textRange: [0, 0] });
 
-      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { index,
-        data: 'a' }));
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, {
+        index,
+        data: 'a',
+      }));
       jest.runAllTimers();
 
       manager.undo();

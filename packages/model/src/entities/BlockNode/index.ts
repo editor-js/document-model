@@ -10,7 +10,7 @@ import type {
   ChildNode
 } from './types/index.js';
 import { ValueNode } from '../ValueNode/index.js';
-import { TextNode } from '../inline-fragments/index.js';
+import { TextNode } from '../inline-text/index.js';
 import type { InlineFragment, TextNodeSerialized, ValueSerialized } from '@editorjs/model-types';
 import {
   PartialIndex,
@@ -553,8 +553,10 @@ export class BlockNode extends EventBus {
 
         this.dispatchEvent(
           new (event.constructor as Constructor<TextNodeEvents>)(
-            new PartialIndex({ textRange: (event.detail.index as PartialIndex).textRange,
-              dataKey: key }),
+            new PartialIndex({
+              textRange: (event.detail.index as PartialIndex).textRange,
+              dataKey: key,
+            }),
             event.detail.data
           )
         );
@@ -630,8 +632,10 @@ export class BlockNode extends EventBus {
 
         this.dispatchEvent(
           new PluginDataModifiedEvent(
-            new PartialIndex({ pluginKey: (event.detail.index as PartialIndex).pluginKey,
-              pluginName: name }),
+            new PartialIndex({
+              pluginKey: (event.detail.index as PartialIndex).pluginKey,
+              pluginName: name,
+            }),
             event.detail.data,
             getContext<string | number>()!
           )

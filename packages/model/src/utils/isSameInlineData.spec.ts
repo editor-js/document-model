@@ -13,10 +13,14 @@ describe('isSameInlineData', () => {
 
   it('should return true for deeply equal data', () => {
     expect(isSameInlineData(
-      createInlineToolData({ href: 'https://a.com',
-        meta: { rel: 'nofollow' } }),
-      createInlineToolData({ href: 'https://a.com',
-        meta: { rel: 'nofollow' } })
+      createInlineToolData({
+        href: 'https://a.com',
+        meta: { rel: 'nofollow' },
+      }),
+      createInlineToolData({
+        href: 'https://a.com',
+        meta: { rel: 'nofollow' },
+      })
     )).toBe(true);
   });
 
@@ -29,18 +33,24 @@ describe('isSameInlineData', () => {
 
   it('should return false when a nested value differs', () => {
     expect(isSameInlineData(
-      createInlineToolData({ href: 'https://a.com',
-        meta: { rel: 'nofollow' } }),
-      createInlineToolData({ href: 'https://a.com',
-        meta: { rel: 'noopener' } })
+      createInlineToolData({
+        href: 'https://a.com',
+        meta: { rel: 'nofollow' },
+      }),
+      createInlineToolData({
+        href: 'https://a.com',
+        meta: { rel: 'noopener' },
+      })
     )).toBe(false);
   });
 
   it('should return false when the set of keys differs', () => {
     expect(isSameInlineData(
       createInlineToolData({ href: 'https://a.com' }),
-      createInlineToolData({ href: 'https://a.com',
-        title: 'Example' })
+      createInlineToolData({
+        href: 'https://a.com',
+        title: 'Example',
+      })
     )).toBe(false);
   });
 

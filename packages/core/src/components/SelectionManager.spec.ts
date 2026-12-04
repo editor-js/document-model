@@ -198,9 +198,11 @@ describe('SelectionManager', () => {
         dataKey: 'text',
         textRange: [1, 3],
         getTextSegments() {
-          return [{ blockIndex: 1,
+          return [{
+            blockIndex: 1,
             dataKey: 'text',
-            textRange: [1, 3] }];
+            textRange: [1, 3],
+          }];
         },
       } as unknown as Index);
 
@@ -241,9 +243,11 @@ describe('SelectionManager', () => {
 
     it('should throw when tool is not found', () => {
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret').mockReturnValue({ index: indexMock } as unknown as ReturnType<typeof model.getCaret>);
@@ -257,17 +261,21 @@ describe('SelectionManager', () => {
     it('should call model.format when tool getFormattingOptions returns Format action', () => {
       const mockFormat = jest.spyOn(model, 'format').mockImplementation(() => undefined);
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'format',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'format',
+          range: [0, 3],
+        })),
       };
       const facadeMock = { create: jest.fn(() => toolMock) };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret')
@@ -285,17 +293,21 @@ describe('SelectionManager', () => {
     it('should call model.unformat when tool getFormattingOptions returns Unformat action', () => {
       const mockUnformat = jest.spyOn(model, 'unformat').mockImplementation(() => undefined);
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'unformat',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'unformat',
+          range: [0, 3],
+        })),
       };
       const facadeMock = { create: jest.fn(() => toolMock) };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret')
@@ -317,8 +329,10 @@ describe('SelectionManager', () => {
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
-          dataKey: 'text' }]),
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
+          dataKey: 'text',
+        }]),
       };
 
       jest.spyOn(model, 'getCaret').mockReturnValue({ index: indexMock } as unknown as ReturnType<typeof model.getCaret>);
@@ -335,8 +349,10 @@ describe('SelectionManager', () => {
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ dataKey: 'text',
-          textRange: [0, 3] }]),
+        getTextSegments: jest.fn(() => [{
+          dataKey: 'text',
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret').mockReturnValue({ index: indexMock } as unknown as ReturnType<typeof model.getCaret>);
@@ -353,8 +369,10 @@ describe('SelectionManager', () => {
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
-          textRange: [0, 3] }]),
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret').mockReturnValue({ index: indexMock } as unknown as ReturnType<typeof model.getCaret>);
@@ -367,17 +385,21 @@ describe('SelectionManager', () => {
     it('should collapse selection to end when keepSelection is false', () => {
       const caretUpdateMock = jest.fn();
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'format',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'format',
+          range: [0, 3],
+        })),
       };
       const facadeMock = { create: jest.fn(() => toolMock) };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
         withTextRange: jest.fn(() => ({ getTextSegments: jest.fn(() => []) })),
       };
 
@@ -399,17 +421,21 @@ describe('SelectionManager', () => {
     it('should override tool action when action parameter is provided', () => {
       const mockUnformat = jest.spyOn(model, 'unformat').mockImplementation(() => undefined);
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'format',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'format',
+          range: [0, 3],
+        })),
       };
       const facadeMock = { create: jest.fn(() => toolMock) };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret')
@@ -431,17 +457,21 @@ describe('SelectionManager', () => {
     it('should not update caret for non-current userId', () => {
       const caretUpdateMock = jest.fn();
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'format',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'format',
+          range: [0, 3],
+        })),
       };
       const facadeMock = { create: jest.fn(() => toolMock) };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', facadeMock]]);
 
       const indexMock = {
-        getTextSegments: jest.fn(() => [{ blockIndex: 0,
+        getTextSegments: jest.fn(() => [{
+          blockIndex: 0,
           dataKey: 'text',
-          textRange: [0, 3] }]),
+          textRange: [0, 3],
+        }]),
       };
 
       jest.spyOn(model, 'getCaret')
@@ -561,15 +591,19 @@ describe('SelectionManager', () => {
     it('should not destroy the shared inline tool instance after applying it', () => {
       const destroy = jest.fn();
       const toolMock = {
-        getFormattingOptions: jest.fn(() => ({ action: 'format',
-          range: [0, 3] })),
+        getFormattingOptions: jest.fn(() => ({
+          action: 'format',
+          range: [0, 3],
+        })),
         destroy,
       };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', { create: () => toolMock }]]);
-      mockCaret({ blockIndex: 0,
+      mockCaret({
+        blockIndex: 0,
         dataKey: 'text',
-        textRange: [0, 3] });
+        textRange: [0, 3],
+      });
 
       selectionManager.applyInlineTool({ toolName: 'bold' as InlineToolName });
 
@@ -578,12 +612,16 @@ describe('SelectionManager', () => {
 
     it('should not destroy the shared inline tool instance when applying it throws', () => {
       const destroy = jest.fn();
-      const toolMock = { getFormattingOptions: jest.fn(),
-        destroy };
+      const toolMock = {
+        getFormattingOptions: jest.fn(),
+        destroy,
+      };
 
       (toolsManager as unknown as { inlineTools: Map<unknown, unknown> }).inlineTools = new Map([['bold', { create: () => toolMock }]]);
-      mockCaret({ blockIndex: 0,
-        dataKey: 'text' });
+      mockCaret({
+        blockIndex: 0,
+        dataKey: 'text',
+      });
 
       expect(() => selectionManager.applyInlineTool({ toolName: 'bold' as InlineToolName })).toThrow();
       expect(destroy).not.toHaveBeenCalled();

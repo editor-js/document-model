@@ -6,7 +6,7 @@ import {
   type BlockNodeInit,
   type DataKey,
   type EditorDocumentSerialized,
-  type InlineTreeNodeSerialized,
+  type FormattedTextSerialized,
   NODE_TYPE_HIDDEN_PROP,
   createPluginDataName,
   type PluginDataSerialized,
@@ -323,7 +323,7 @@ export class BlocksManager {
      * @todo on initialization validate defaultTool must have conversionConfig.import
      */
     if (!canBeSplit) {
-      const contentAfterAccInit: InlineTreeNodeSerialized = {
+      const contentAfterAccInit: FormattedTextSerialized = {
         value: textAfter,
         fragments: fragmentsAfter,
       };

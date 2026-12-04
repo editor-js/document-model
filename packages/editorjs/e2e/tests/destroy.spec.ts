@@ -57,15 +57,21 @@ async function mountExtraEditors(page: Page, count: number, config: Record<strin
 
       return new fixture.EditorJS({
         holder,
-        data: { blocks: [{ type: 'paragraph',
-          data: { text: `Extra ${index}` } }] },
+        data: {
+          blocks: [{
+            type: 'paragraph',
+            data: { text: `Extra ${index}` },
+          }],
+        },
         ...extra,
       });
     });
 
     await Promise.all(fixture.mounted.map(editor => editor.isReady));
-  }, { count,
-    config });
+  }, {
+    count,
+    config,
+  });
 }
 
 /**

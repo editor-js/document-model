@@ -77,10 +77,12 @@ export async function trackListeners(page: Page): Promise<void> {
         return;
       }
 
-      const record = { target: this,
+      const record = {
+        target: this,
         type,
         listener,
-        capture };
+        capture,
+      };
 
       active.push(record);
 

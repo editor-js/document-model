@@ -14,16 +14,16 @@ export interface InlineFragment {
   range: [start: number, end: number];
 }
 
-/** Serialized inline tree node containing text value and formatting fragments */
-export interface InlineTreeNodeSerialized {
+/** Serialized formatted text: the text value with its formatting fragments */
+export interface FormattedTextSerialized {
   /** Text content */
   value: string;
   /** Formatting fragments applied to the text */
   fragments: InlineFragment[];
 }
 
-/** Text node data extending serialized inline tree with hidden type marker */
-export interface TextNodeSerialized extends InlineTreeNodeSerialized {
+/** Text node data extending serialized formatted text with hidden type marker */
+export interface TextNodeSerialized extends FormattedTextSerialized {
   /** Hidden property marking this node as a text child */
   [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text;
 }
