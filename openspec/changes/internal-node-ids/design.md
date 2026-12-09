@@ -6,7 +6,7 @@ Block data is a tree of objects and arrays whose leaves are `TextNode`s and `Val
 - `InputsRegistry` maps `(blockId, dataKey)` to the input element.
 - The caret stores a key in its `Index`.
 
-Array inserts and removes shift the keys of later elements, and none of those holders follow. Writes into the model are not affected, because they resolve the key against the current tree.
+Array inserts and removes shift the keys of later elements, and none of those holders follow. Writes into the model are not affected, because they resolve the key against the current tree. Everything recorded from events is: a node in a shifted element emits the key it was created with, so undo entries and collaboration operations built from its events carry a wrong key from the start. Computing keys at dispatch fixes them too.
 
 Fixing this by shifting the stored keys would need the same shift rule in every place that stores a key: the model's listeners, the registry, the carets, and every future holder such as comment anchors. Each one is a copy that can miss a case, like nested arrays or batched changes, and drift from the tree. Ids don't change when elements shift, so nothing has to follow, and keys are computed from the tree when they're needed.
 
