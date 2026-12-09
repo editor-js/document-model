@@ -28,7 +28,7 @@ None.
 
 - `collaboration-manager`: data-node and value events become operations; new transformation rules for array positions, subtree deletion and overlapping writes; undo/redo of data operations; undo/redo stacks rebased in each entry's own document.
 - `model`: `modifyData` / `insertData` semantics for `DataIndex`; synchronous, attributed `DataNodeAddedEvent` outside construction.
-- `model-types`: `DataNodeAddedEvent` gains the initialization marker, and bubbling keeps it.
+- `model-types`: `DataNodeAddedEvent` gains the initialization marker, and `BaseDocumentEvent.withIndex` lets bubbling keep it.
 - `core`: the local `UndoRedoManager` records data-node and value changes and skips initialization events.
 - `ot-server`: `DocumentManager` applies data-node and value operations to its model.
 
@@ -42,6 +42,6 @@ None.
 
 ## Impact
 
-- **Code**: `packages/model-types/src/events/DataNodeAddedEvent.ts`; `packages/model/src/entities/BlockNode/index.ts`, `EditorDocument/index.ts`, `EditorJSModel.ts`; `packages/collaboration-manager/src/{CollaborationManager,Operation,OperationsTransformer,UndoRedoManager,BatchedOperation}.ts`; `packages/core/src/components/UndoRedoManager.ts`; `packages/ot-server/src/DocumentManager.ts`.
+- **Code**: `packages/model-types/src/{BaseDocumentEvent,events/DataNodeAddedEvent}.ts`; `packages/model/src/entities/BlockNode/index.ts`, `EditorDocument/index.ts`, `EditorJSModel.ts`; `packages/collaboration-manager/src/{CollaborationManager,Operation,OperationsTransformer,UndoRedoManager,BatchedOperation}.ts`; `packages/core/src/components/UndoRedoManager.ts`; `packages/ot-server/src/DocumentManager.ts`.
 - **Wire format**: additive. `Insert` / `Delete` / `Modify` on `k: "data"` indexes, which already serialize. Clients and `ot-server` must deploy together, because an older server drops these operations.
 - **Docs**: `docs/collaboration.md` (operation kinds and the transform rules table), `docs/events.md` (`DataNodeAddedEvent` marker and synchronous dispatch). The "Step 1: transform each pending local op against the incoming remote op" in `docs/collaboration.md` does not match `OTClient`, which only transforms the incoming op against pending ones. This change does not alter that and notes it in design.md.

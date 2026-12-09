@@ -30,7 +30,9 @@ Two undo managers consume model events. `core`'s `UndoRedoManager` records raw e
 
 `DataNodeAddedEvent` therefore gets a boolean marker, `detail.isInitialization`. `BlockNode` sets it for events dispatched from `#initialize`. `CollaborationManager` and core's `UndoRedoManager` skip marked events entirely: no operation, no undo entry and no transform of the undo stacks. `BlockToolAdapter` does not look at the marker.
 
-The marker is lost today when the event bubbles, because `EditorDocument#listenAndBubbleBlockEvent` and `EditorJSModel#listenAndBubbleDocumentEvents` re-create events as `new ctor(index, data, userId)`. Both re-creation sites forward it.
+The marker would be lost when the event bubbles, because both bubbling sites re-create events through one generic constructor call. `EditorDocument#listenAndBubbleBlockEvent` calls `new ctor(completeIndex, event.detail.data)`, without a `userId`. `EditorJSModel#listenAndBubbleDocumentEvents` calls `new ctor(index, event.detail.data, userId)`, with the `userId` read from `getContext()`. Passing a fourth argument there would pass it to every event class.
+
+`DataNodeAddedEvent` takes the marker as a fourth constructor parameter, after `userId`: `(index, data, userId, isInitialization = false)`. Other event classes are unchanged. `BaseDocumentEvent` gains `withIndex(index, userId)`, which returns a copy of the event with the new index and `userId` and by default calls `new ctor(index, data, userId)`. `DataNodeAddedEvent` overrides it to keep `isInitialization`. Both bubbling sites call `event.withIndex(…)` instead of the generic constructor. `EditorDocument` passes `event.detail.userId` through, and `EditorJSModel` still sets the final `userId` from the context. The next event class with an extra field only overrides `withIndex`, instead of adding an `instanceof` check at both sites.
 
 *Alternatives*: a separate `DataNodeInitializedEvent` class would make every adapter-side consumer map two classes to `KeyAdded`. Keeping the no-`userId` quirk would leave it impossible to tell an initialization event from a genuine one, and D2 removes the quirk anyway.
 

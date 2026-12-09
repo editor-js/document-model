@@ -5,11 +5,11 @@
 ## 1. Event attribution and initialization marker
 
 - [ ] 1.1 Write failing specs in `packages/model-types` for `DataNodeAddedEvent.detail.isInitialization`: it is `true` when passed and defaults to `false`
-- [ ] 1.2 Add the `isInitialization` constructor parameter and detail field to `DataNodeAddedEvent`
+- [ ] 1.2 Add the `isInitialization` detail field to `DataNodeAddedEvent`, as a fourth constructor parameter after `userId`; write failing specs for `BaseDocumentEvent.withIndex(index, userId)` (same class, action and data; `DataNodeAddedEvent` keeps the marker) and implement it with the `DataNodeAddedEvent` override
 - [ ] 1.3 Write failing `BlockNode` specs: `createDataNode` on a constructed block dispatches synchronously and unmarked; nodes created in `#initialize` dispatch after construction, marked
 - [ ] 1.4 Split `BlockNode.createDataNode` so that only `#initialize` keeps the microtask and sets the marker
-- [ ] 1.5 Write failing `EditorDocument` / `EditorJSModel` specs: a re-dispatched `DataNodeAddedEvent` keeps the marker, and an explicit `createDataNode('user-1', …)` arrives with `userId: 'user-1'`
-- [ ] 1.6 Forward the marker in `EditorDocument#listenAndBubbleBlockEvent` and `EditorJSModel#listenAndBubbleDocumentEvents`
+- [ ] 1.5 Write failing `EditorDocument` / `EditorJSModel` specs: a re-dispatched `DataNodeAddedEvent` keeps the marker, other re-dispatched events keep their data, and an explicit `createDataNode('user-1', …)` arrives with `userId: 'user-1'`
+- [ ] 1.6 Replace the generic `new ctor(…)` calls in `EditorDocument#listenAndBubbleBlockEvent` and `EditorJSModel#listenAndBubbleDocumentEvents` with `event.withIndex(…)`; `EditorDocument` passes `event.detail.userId` through and `EditorJSModel` passes the context `userId`
 
 ## 2. Model replay by DataIndex
 
