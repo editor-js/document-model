@@ -70,9 +70,13 @@ A key computed at dispatch is only correct if the event is dispatched synchronou
 
 ### Adapter plugins get a node-identity service; tools don't
 
-Core passes adapter plugins an extra constructor parameter:
+Plugins are constructed with a params object, `EditorjsPluginParams` (`{ config, api, eventBus }`). Adapter plugins get their own params type with an extra `nodeIdentity` field, and core's `#initializeAdapter` fills it; other plugins keep `EditorjsPluginParams`:
 
 ```ts
+interface EditorjsAdapterPluginParams extends EditorjsPluginParams {
+  nodeIdentity: NodeIdentityAPI;
+}
+
 interface NodeIdentityAPI {
   /** Id of the node at the key, or undefined when there is no node */
   resolveId(block: BlockId, key: string): NodeId | undefined;
@@ -81,7 +85,7 @@ interface NodeIdentityAPI {
 }
 ```
 
-`EditorAPI` doesn't get it, so tools can't see ids. Only adapters translate between keys and ids.
+`EditorAPI` doesn't get it, so tools can't see ids. Only adapters translate between keys and ids. The DOM adapter plugin hands the service to what needs it (`DOMBlockToolAdapter`, `CaretAdapter`), for example by binding it in its IoC container as it does for `CaretAdapter` and `FormattingAdapter`.
 
 ### The input registry is keyed by id
 

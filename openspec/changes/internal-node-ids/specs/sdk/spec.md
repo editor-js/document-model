@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Adapter plugins resolve node identity
-The system SHALL pass adapter plugins (`EditorjsAdapterPluginConstructor`) a `NodeIdentityAPI` with `resolveId(block, key)`, returning the id of the node at the key or `undefined` when there is none, and `resolveKey(block, id)`, returning the node's current key or `undefined` when the node has been removed. Tools and non-adapter plugins SHALL NOT receive it, and `EditorAPI` SHALL NOT expose node ids.
+The system SHALL pass adapter plugins (`EditorjsAdapterPluginConstructor`) a `NodeIdentityAPI` in the `nodeIdentity` field of their constructor params (`EditorjsAdapterPluginParams`, which extends `EditorjsPluginParams`), with `resolveId(block, key)`, returning the id of the node at the key or `undefined` when there is none, and `resolveKey(block, id)`, returning the node's current key or `undefined` when the node has been removed. Tools and non-adapter plugins SHALL NOT receive it, and `EditorAPI` SHALL NOT expose node ids.
 
 #### Scenario: An adapter resolves a key after a shift
 - **GIVEN** an adapter plugin holding the id it resolved for `items.1.content`

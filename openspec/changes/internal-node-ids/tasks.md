@@ -21,9 +21,9 @@
 
 ## 2. SDK and core: node-identity service
 
-- [ ] 2.1 Add `NodeIdentityAPI` to the SDK and an adapter-plugin-only constructor parameter for it in `EditorjsAdapterPluginConstructor`
+- [ ] 2.1 Add `NodeIdentityAPI` to the SDK, and `EditorjsAdapterPluginParams` extending `EditorjsPluginParams` with a `nodeIdentity` field; type `EditorjsAdapterPluginConstructor` with it
 - [ ] 2.2 Write a failing core test that the adapter plugin receives the service and block tools don't
-- [ ] 2.3 Pass the service from core to the adapter plugin, backed by `EditorJSModel.resolveId`/`resolveKey`
+- [ ] 2.3 Pass `nodeIdentity` from core's `#initializeAdapter`, backed by `EditorJSModel.resolveId`/`resolveKey`, and hand it to `DOMBlockToolAdapter` and `CaretAdapter` in the DOM adapter plugin
 - [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, and that `handleModelUpdate` runs before the tool is notified
 - [ ] 2.5 Write a failing test in `BlockToolAdapter.spec.ts` that `handleModelUpdate` runs before `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` are dispatched, then swap the order in the SDK base adapter
 
