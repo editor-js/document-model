@@ -28,7 +28,7 @@
 
 ## 4. Transformer
 
-- [ ] 4.1 Write failing `OperationsTransformer` specs for every row of the D5 table, for both data and text operations, including nested prefixes (`rows.2.cells.0`) and other blocks or arrays left unchanged
+- [ ] 4.1 Write failing `OperationsTransformer` specs for every row of the D5 table, for both data and text operations, including nested prefixes (`rows.2.cells.0`) and other blocks or arrays left unchanged; cover an array of primitives (a `Modify` at `items.1`) and an array of `Text` nodes (a text operation with `dataKey: 'items.1'`), each against an Insert and a Delete at `items.1`
 - [ ] 4.2 Write failing specs for the same-position Insert tie-break with the default order (shifts) and with `againstIsLater: true` (keeps position)
 - [ ] 4.3 Write failing specs for object-member Delete (`Neutral` at or under the key, an Insert or Modify at the key left unchanged) and for Insert vs. Insert on the same object key by transform order
 - [ ] 4.4 Write failing specs for overlapping writes (D6), transforming each pair in both directions: data and text operations under a written key become `Neutral` in both orders and the write is unchanged; a Delete or text operation at exactly a written object key becomes `Neutral` and the write (Insert or Modify) is unchanged; a Delete at an array position still wins over a Modify at it; a sibling key with a shared string prefix (`meta` / `metadata`) does not overlap

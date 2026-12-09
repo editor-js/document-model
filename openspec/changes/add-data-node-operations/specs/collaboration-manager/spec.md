@@ -35,6 +35,11 @@ For two Inserts at exactly the same position, the operation being transformed SH
 - **WHEN** it is transformed against an Insert on `DataIndex(0, 'items.1')`
 - **THEN** its `dataKey` becomes `items.4.content`, and its block index, text range and payload are unchanged
 
+#### Scenario: Element of an array of primitives shifted by an insert
+- **GIVEN** block 0 has `items: ['a', 'b']` and a `Modify` on `DataIndex(0, 'items.1')`
+- **WHEN** it is transformed against an Insert on `DataIndex(0, 'items.1')`
+- **THEN** its key becomes `items.2`
+
 #### Scenario: Value change before the deleted element is not affected
 - **GIVEN** a `Modify` on `DataIndex(0, 'items.0.depth')`
 - **WHEN** it is transformed against a Delete on `DataIndex(0, 'items.2')`

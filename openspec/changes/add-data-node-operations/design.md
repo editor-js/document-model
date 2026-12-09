@@ -90,9 +90,8 @@ For an operation `against` at `P.i` (prefix `P`, last segment the integer `i`) a
 | `against` | `op` relation | Result |
 |---|---|---|
 | Insert at `P.i` | `j > i` | `j → j+1` |
-| Insert at `P.i` | `j == i`, `op` key is deeper (`P.i.rest`) | `j → j+1` (the element moved) |
+| Insert at `P.i` | `j == i`, anything except an Insert at exactly `P.i`: a deeper key (`P.i.rest`), or a Delete, `Modify` or text operation at exactly `P.i` | `j → j+1` (the element moved) |
 | Insert at `P.i` | `j == i`, `op` is an Insert at exactly `P.i` | tie-break (below) |
-| Insert at `P.i` | `j == i`, `op` is a Delete at exactly `P.i` | `j → j+1` |
 | Delete at `P.i` | `j > i` | `j → j−1` |
 | Delete at `P.i` | `j == i`, `op` is an Insert at exactly `P.i` | unchanged |
 | Delete at `P.i` | `j == i`, anything else (same element or inside it) | `Neutral` |
