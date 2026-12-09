@@ -112,6 +112,11 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** `undo()` is called
 - **THEN** `items.1.depth` is `0` again and the inverse `Modify` is sent to the server, and a following `redo()` sets it back to `1`
 
+#### Scenario: Undoing the first change of an optional value
+- **GIVEN** item 1 of block 0 has no `checked` field, and the local user sets `items.1.checked` to `true`, which records a `Modify` with `prevPayload` undefined
+- **WHEN** `undo()` is called
+- **THEN** `items.1.checked` holds `undefined`, the serialized block has no `checked` field for item 1, and every peer ends up the same
+
 #### Scenario: Undoing an item removal
 - **GIVEN** the local user removed the data node at `items.2`
 - **WHEN** `undo()` is called

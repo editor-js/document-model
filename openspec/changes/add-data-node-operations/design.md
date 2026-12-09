@@ -55,6 +55,7 @@ The model's `insertData` / `removeData` take the raw subtree for a `DataIndex`. 
 ### D4. Model replay semantics for `DataIndex`
 
 - `modifyData(DataIndex, { value })` calls `updateValue(blockIndex, dataKey, value)`. It creates the node if it is absent, as `updateValue` already does.
+- **A value that didn't exist.** `updateValue` on a missing key creates a `ValueNode` holding `undefined` and emits only `ValueModified`, so the first change of an optional field (List's `checked?`) has `previous: undefined`. Undoing it sets the value back to `undefined` and keeps the node; it does not remove the node. A `ValueNode` holding `undefined` is dropped when the document is serialized to JSON, so the saved data matches the data before the change. On the wire, `JSON.stringify` drops an `undefined` `payload` or `prevPayload`, and the receiver reads it back as `undefined`, which is the same value. The empty node stays in the model, so a later `createDataNode` on that key throws `AlreadyExistingKeyError`. Tools set optional fields through `updateValue`, which works on an existing node, so this is not a problem in practice. Removing the node instead would turn the undo of a `Modify` into a `DataNodeRemoved`, a different operation type with its own transform rules.
 - `insertData(DataIndex, subtree)`:
   - when the parent is an array, it splices, as `createDataNode` does now;
   - when the key does not exist, it creates the node;

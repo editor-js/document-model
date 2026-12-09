@@ -13,7 +13,7 @@
 
 ## 2. Model replay by DataIndex
 
-- [ ] 2.1 Write failing `EditorDocument` specs for `modifyData` on a `DataIndex` (set value, emits `ValueModifiedEvent`)
+- [ ] 2.1 Write failing `EditorDocument` specs for `modifyData` on a `DataIndex` (set value, emits `ValueModifiedEvent`; setting `undefined` on a node created by a first change keeps the node, and the serialized block omits the field)
 - [ ] 2.2 Implement the `DataIndex` branch of `modifyData` via `updateValue`
 - [ ] 2.3 Write failing specs for `insertData` on a `DataIndex`: array splice, absent key, existing object key replaced (Removed then Added event, no throw); `createDataNode` still throws for an existing key
 - [ ] 2.4 Implement replace-on-insert in the `DataIndex` branch of `insertData`
@@ -23,7 +23,7 @@
 - [ ] 3.1 Widen `ModifyOperationData` payload/prevPayload to any JSON value and narrow the text transformer's `payload.length` reads to `InsertOrDeleteOperationData` (skip if #192 has landed)
 - [ ] 3.2 Write failing specs for `toModelData(operation)`: unwraps `[subtree]` for a `DataIndex` Insert/Delete, passes other payloads through
 - [ ] 3.3 Implement and export `toModelData`; use it in `CollaborationManager.applyOperation`
-- [ ] 3.4 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes; marked initialization events produce no operation, no undo entry and no stack transform
+- [ ] 3.4 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes; marked initialization events produce no operation, no undo entry and no stack transform; a `Modify` with `payload` or `prevPayload` undefined survives a serialize/deserialize round trip as `undefined`
 - [ ] 3.5 Map the three events in `#handleEvent` and skip marked events before the local/remote branch
 
 ## 4. Transformer
