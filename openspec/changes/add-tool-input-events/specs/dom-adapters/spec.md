@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Tool-facing keyboard events
-The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editor:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Cancelling `editor:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editor:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
+The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editor:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. The event SHALL NOT be forwarded while an IME composition is in progress, that is when `isComposing` is `true` or `keyCode` is 229. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Cancelling `editor:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editor:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
 
 #### Scenario: A tool listens on its wrapper
 - **GIVEN** a block tool added an `editor:keydown` listener to the wrapper element containing its inputs
@@ -55,7 +55,12 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 
 #### Scenario: Keys during IME composition
 - **GIVEN** an IME composition is in progress inside a tool's input
-- **WHEN** `keydown` events fire
-- **THEN** they are forwarded with `nativeEvent.isComposing` set to `true`, and are not filtered by the adapter
+- **WHEN** `keydown` events fire with `nativeEvent.isComposing` set to `true`
+- **THEN** no `editor:keydown` event is dispatched and the key is handled as it is today
+
+#### Scenario: The key that commits a composition
+- **GIVEN** a `keydown` whose `nativeEvent.keyCode` is 229 and whose `isComposing` is `false`, as WebKit fires for the Enter that commits a composition
+- **WHEN** it fires inside a tool's input
+- **THEN** no `editor:keydown` event is dispatched
 
 Implemented in `src/index.ts`, `src/BlockToolAdapter/index.ts`, `src/events/*`.

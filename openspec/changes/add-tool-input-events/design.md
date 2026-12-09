@@ -109,16 +109,19 @@ Shipping `keydown` first keeps this change small. An `editor:beforeinput` with t
 
 Per-block adapters are created when blocks are added, after every plugin is initialized, so a per-adapter `ui:key-down` listener would run *after* plugin listeners such as shortcuts. Instead the `DOMAdapters` plugin subscribes once in its constructor — before `#initializePlugins()` — resolves the selection to a block, and asks that block's adapter to dispatch. A tool that cancels a key therefore wins over a plugin shortcut bound to the same key, and a tool that doesn't cancel leaves the key to plugins.
 
-### 7. IME composition is forwarded as-is
+### 7. Keys during IME composition are not forwarded
 
-`keydown` events fired during composition are forwarded with `nativeEvent.isComposing` set. Tools are expected to ignore them (the shortcuts plugin follows the same rule).
+The adapter does not forward a `keydown` when `nativeEvent.isComposing` is `true` or `nativeEvent.keyCode === 229`. Cancelling a composing key would not stop the IME — `preventDefault()` on it does not prevent the commit — while `BlocksUI` and plugins would still treat the key as claimed, so a tool that forgot to check `isComposing` would break input for IME users. The shortcuts plugin already skips composing keys; this makes forwarding consistent with it.
+
+`keyCode === 229` is checked as well because WebKit is known to fire the `keydown` for the Enter that commits a composition after `compositionend`, with `isComposing` `false` but `keyCode` 229; checking `isComposing` alone would let that Enter through. This is documented browser behaviour, not verified here, since Playwright cannot drive a real IME.
+
+*Follow-up:* composing input becomes reachable for tools through `editor:beforeinput` (`insertCompositionText` and the commit), tracked on the board as "Forward beforeinput to block tools". Revisit this rule when that lands.
 
 ## How a List tool would use it
 
 ```ts
 this.#wrapper.addEventListener('editor:keydown', (e) => {
-  const { nativeEvent, key, range } = e.detail;
-  if (nativeEvent.isComposing) return;
+  const { nativeEvent, key, range } = e.detail;   // composing keys are never forwarded
 
   switch (nativeEvent.key) {
     case 'Enter':                    // split the item / unindent / exit list
