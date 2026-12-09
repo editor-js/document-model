@@ -11,13 +11,13 @@
 
 ## 3. keydown forwarding
 
-- [ ] 3.1 Write failing specs: on `ui:key-down` it should dispatch `editor:keydown` on the selection's input with `target`, `nativeEvent`, `key`, `range` and `inputs` set; cancelling it should call `preventDefault()` on the native event; not cancelling it should leave the native event untouched; no dispatch for a selection spanning blocks; composing keys are forwarded with `isComposing`
-- [ ] 3.2 Implement a single `ui:key-down` listener registered in the `DOMAdapters` constructor, together with a `BlocksHolderRenderedUIEvent` listener that stores the holder element for the target check, that routes to the owning block's adapter, which dispatches on the input element; remove the listener in `destroy()`
+- [ ] 3.1 Write failing specs: on `ui:key-down` it should dispatch `editor:keydown` on the selection's input with `target`, `nativeEvent`, `key`, `range` and `inputs` set; cancelling it should call `preventDefault()` on the native event; not cancelling it should leave the native event untouched; no dispatch for a selection spanning blocks; no dispatch when `nativeEvent.target !== nativeEvent.currentTarget`; composing keys are forwarded with `isComposing`
+- [ ] 3.2 Implement a single `ui:key-down` listener registered in the `DOMAdapters` constructor that skips events whose `nativeEvent.target !== nativeEvent.currentTarget` (no holder reference, no dependency on `@editorjs/ui`) and routes to the owning block's adapter, which dispatches on the input element; remove the listener in `destroy()`
 - [ ] 3.3 Write a failing integration spec: with the shortcuts plugin registered for a key and a tool cancelling `editor:keydown` for the same key, the tool's listener runs and the shortcut handler does not
 - [ ] 3.4 Write a failing Playwright e2e test in `packages/editorjs/e2e`: a test tool cancelling `editor:keydown` for Enter keeps the block count unchanged, one cancelling Tab keeps focus in the editor, and with the caret left in that tool's block and keyboard focus (Tab, not a click — a click keeps focus on the holder) on a plain `<button>` inside another block, Enter activates the button and the tool receives no `editor:keydown` (needs a real browser: jsdom does not suppress `beforeinput` after a prevented `keydown`)
 
 ## 4. Docs and validation
 
-- [ ] 4.1 Add a "Tool-facing keyboard events" section to `docs/input-handling.md` (event name, detail, cancel semantics, routing rule including the holder-target check and why `isContentEditable` is not used, tool-before-plugins ordering, "cancel only what you handle" guidance, composition, the mobile/IME limitation until `beforeinput` is forwarded)
+- [ ] 4.1 Add a "Tool-facing keyboard events" section to `docs/input-handling.md` (event name, detail, cancel semantics, routing rule including the `target === currentTarget` check and why `isContentEditable` is not used, tool-before-plugins ordering, "cancel only what you handle" guidance, composition, the mobile/IME limitation until `beforeinput` is forwarded)
 - [ ] 4.2 Run `yarn lint` and the tests of the touched packages
 - [ ] 4.3 Run `openspec validate add-tool-input-events --type change`
