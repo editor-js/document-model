@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Batching rapid local edits
-The system SHALL group local operations into undo steps with the shared `UndoStepGrouper` from `@editorjs/sdk`, the same grouper core's `UndoRedoManager` uses, so that both undo managers cut steps the same way. Operations made in one browser task that break the typing rule SHALL form one step, a `BatchedOperation` that may hold operations of any kind. Typing SHALL keep its current batching under the shared typing rule, with a 500 ms debounce before a step is committed. Local operations SHALL still be sent to the OT server as soon as they are made. Local `DataNodeAdded`/`DataNodeRemoved` events SHALL become `Insert`/`Delete` operations on their `DataIndex`; such events without a `userId` SHALL be ignored. The redo stack SHALL be cleared as soon as a change with the local user's `userId` arrives outside the manager's own replay, whether or not it becomes an operation; remote changes and changes without a `userId` SHALL NOT clear it. Undo and redo requested during a model dispatch reach the manager after the task's synchronous code, because core's `DocumentAPI` delays `core:undo`/`core:redo` (core spec); the manager SHALL NOT defer them itself. Both stacks SHALL be cleared, and the grouper reset, on `core:document:replaced`.
+The system SHALL group local operations into undo steps with the shared `UndoStepGrouper` from `@editorjs/sdk`, the same grouper core's `UndoRedoManager` uses, so that both undo managers cut steps the same way. Operations made in one browser task that break the typing rule SHALL form one step, a `BatchedOperation` that may hold operations of any kind. Typing SHALL keep its current batching under the shared typing rule, with a 500 ms debounce before a step is committed. Local operations SHALL still be sent to the OT server as soon as they are made. Data-node and value operations, which `add-data-node-operations` introduces, SHALL be grouped like any other operation. `DataNodeAdded` events marked as initialization events SHALL be ignored: they SHALL NOT be buffered or sent, and SHALL NOT clear the redo stack. The redo stack SHALL be cleared as soon as a change with the local user's `userId` arrives outside the manager's own replay, whether or not it becomes an operation; remote changes and changes without a `userId` SHALL NOT clear it. Undo and redo requested during a model dispatch reach the manager after the task's synchronous code, because core's `DocumentAPI` delays `core:undo`/`core:redo` (core spec); the manager SHALL NOT defer them itself. Both stacks SHALL be cleared, and the grouper reset, on `core:document:replaced`.
 
 #### Scenario: Debounced batching
 - **GIVEN** a user types several characters in quick succession
@@ -23,10 +23,10 @@ The system SHALL group local operations into undo steps with the shared `UndoSte
 - **WHEN** `undo()` is called once
 - **THEN** the block is restored with both inputs and their text, because the removed input was recorded as a `Delete` operation on its `DataIndex`
 
-#### Scenario: Undo of a removed input reaches the server
-- **GIVEN** a collaboration server is connected, and a step removed an input
-- **WHEN** `undo()` re-creates the input
-- **THEN** the re-created input's `Insert` operation is sent to the server with the local user's `userId`, and other clients get the input back
+#### Scenario: Inputs a tool creates while its block is added are not recorded or sent
+- **GIVEN** a collaboration server is connected, and a block is added without its `text` key, by the local user's Enter at the end of a paragraph or by a remote user
+- **WHEN** the block's tool creates `text` in its constructor, and the local user later calls `undo()` and `redo()`
+- **THEN** no operation is sent for `text`, the redo stack isn't cleared by it, the Enter step holds only the block insert, and redo throws no `AlreadyExistingKeyError`
 
 #### Scenario: Any local change clears redo, replay doesn't
 - **GIVEN** a step has been undone, so the redo stack holds it
@@ -69,7 +69,7 @@ The system SHALL transform an open (not-yet-committed) local batch against any r
 - **THEN** the buffered operations are recorded into a step and transformed against the remote operation together with the rest of the stack, and none of them is lost
 
 ### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain.
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, each entry in its own document as `add-data-node-operations` specifies. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain.
 
 #### Scenario: Undo scope depends on overlap with remote edits
 - **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
@@ -102,25 +102,3 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 - **THEN** block 1 is removed with the remote insert and the text recorded before it is put back into block 0. This is a known limitation: block operations aren't transformed against text operations
 
 Implemented in `src/UndoRedoManager.ts`, `src/BatchedOperation.ts`, validated by `src/UndoRedoManager.spec.ts`, `src/BatchedOperation.spec.ts`.
-
-## ADDED Requirements
-
-### Requirement: Transforming data-node inserts and removals
-`OperationsTransformer` SHALL transform operations against an `Insert` or `Delete` on a `DataIndex` as adding or removing an input, not as a value: against a `Delete` of a block's key, any operation on that input (text operations on its `TextIndex`, data-node operations on the same key) SHALL become `Neutral`; of two `Insert`s of the same key, the one the server ordered later SHALL become `Neutral`, and an undo or redo operation (which has no revision) counts as later; operations on other keys or blocks SHALL be unchanged. Data-node operations SHALL keep being shifted by block inserts and removals. Keys inside arrays are not shifted by inserts or removals of earlier elements.
-
-#### Scenario: Remote edit in an input this client removed
-- **GIVEN** this client removed input `b` of block 0
-- **WHEN** a concurrent remote text insert in `b` is transformed against that removal
-- **THEN** it becomes `Neutral`, on the server and on every client, and no change is applied to a missing key
-
-#### Scenario: Two clients create the same input
-- **GIVEN** two concurrent `Insert`s of key `b` in block 0
-- **WHEN** the server orders them
-- **THEN** the later one becomes `Neutral`, and every client ends with one input `b`
-
-#### Scenario: Undo of a removal after a remote edit elsewhere
-- **GIVEN** this client removed input `b`, and a remote text edit landed in input `a` of the same block
-- **WHEN** the undo stack is rebased and `undo()` re-creates `b`
-- **THEN** `b` is back, and the remote edit in `a` is kept
-
-Implemented in `src/OperationsTransformer.ts`, validated by its co-located `.spec.ts` and `packages/ot-server/src/DocumentManager.spec.ts`.

@@ -35,17 +35,22 @@
 
 Implemented in `src/EditorJSModel.ts` (`#listenAndBubbleDocumentEvents`), validated by `src/EditorJSModel.spec.ts`.
 
-### Requirement: Data-node events carry the user who made them
-`BlockNode.createDataNode` SHALL dispatch `DataNodeAdded` synchronously, with the `userId` of the change, when it is called on a constructed block. While a block is being constructed, its `DataNodeAdded` events SHALL stay deferred to a microtask, so that `BlockAdded` is dispatched first, and SHALL carry no `userId`, because `BlockAdded` already carries the block's data.
+### Requirement: Inputs created while a block is added are initialization
+`EditorJSModel` SHALL mark a `DataNodeAddedEvent` for a block as an initialization event (`detail.isInitialization`, from `add-data-node-operations`) when it is produced while the model dispatches that block's `BlockAddedEvent`, for example when the block's tool creates a missing input in its constructor. The event SHALL be dispatched after the `BlockAddedEvent`, through the event queue. A `DataNodeAddedEvent` produced at any other time SHALL NOT be marked by this rule.
 
-#### Scenario: Creating an input on an existing block
-- **GIVEN** a constructed block
-- **WHEN** the local user creates a data node in it through `insertData` with a `DataIndex`
-- **THEN** the model dispatches `DataNodeAdded` before `insertData` returns, with the local user's `userId`
+#### Scenario: A tool creates a missing input while its block is added
+- **GIVEN** a `Changed` listener creates data node `text` in block *X* with `createDataNode` when it receives the `BlockAddedEvent` of *X*, which was added with `data: {}`
+- **WHEN** the dispatch finishes
+- **THEN** every listener has received the `BlockAddedEvent` first and then a `DataNodeAddedEvent` for `text` marked as an initialization event
 
-#### Scenario: Constructing a block
-- **GIVEN** a block with two inputs is added
-- **WHEN** the microtasks queued during its construction have run
-- **THEN** listeners have received `BlockAdded` first and then a `DataNodeAdded` for each input, and those `DataNodeAdded` events carry no `userId`
+#### Scenario: Creating an input outside a block's addition
+- **GIVEN** a constructed block, and no `BlockAddedEvent` for it is being dispatched
+- **WHEN** the local user creates a data node in it
+- **THEN** the `DataNodeAddedEvent` is not marked as an initialization event
 
-Implemented in `src/entities/BlockNode/index.ts`, validated by its co-located `.spec.ts` and `src/EditorJSModel.integration.spec.ts`.
+#### Scenario: Another block's addition doesn't mark the input
+- **GIVEN** a listener creates a data node in block *Y* while the `BlockAddedEvent` of block *X* is dispatched
+- **WHEN** the event is dispatched
+- **THEN** it is not marked as an initialization event
+
+Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` and `src/EditorJSModel.integration.spec.ts`.

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Local undo/redo
-The system SHALL provide `UndoRedoManager`, which batches consecutive model events (debounced) into a single undo step, inverts `Added`/`Removed`/`Modified` events on `undo()`, and responds to cancellable `core:undo`/`core:redo` events. Local events SHALL be collected in a buffer that is recorded when a 0 ms task-end timer, scheduled by the first event in the empty buffer, fires, or earlier when `undo()`, `redo()` or `destroy()` is called. A buffer usually holds the events of one browser task, but MAY hold the events of several tasks when the next input task runs before the timer. When every event in the buffer continues the one before it by the shared typing rule (one-character inserts or removals, adjacent, in the same input), the events are batched one by one by that rule, as typing. Otherwise, the open batch is closed and the buffer's events start a new batch together. The buffer, the step rules, the typing rule and both timers SHALL come from the shared `UndoStepGrouper` in `@editorjs/sdk`, which `collaboration-manager` uses as well, so both undo managers cut steps the same way. The manager SHALL record only events it can replay through the model, SHALL clear its redo stack when any local change arrives, except the changes it makes itself while replaying an undo or redo, and SHALL clear its history on `core:document:replaced`. Undo and redo requested during a model dispatch reach it after the task's synchronous code ("Undo and redo requested during a model dispatch"); the manager SHALL NOT defer them itself. Events of a step SHALL be recorded in the order the model applied them, including changes that other listeners make while an event is dispatched.
+The system SHALL provide `UndoRedoManager`, which batches consecutive model events (debounced) into a single undo step, inverts `Added`/`Removed`/`Modified` events on `undo()`, and responds to cancellable `core:undo`/`core:redo` events. Local events SHALL be collected in a buffer that is recorded when a 0 ms task-end timer, scheduled by the first event in the empty buffer, fires, or earlier when `undo()`, `redo()` or `destroy()` is called. A buffer usually holds the events of one browser task, but MAY hold the events of several tasks when the next input task runs before the timer. When every event in the buffer continues the one before it by the shared typing rule (one-character inserts or removals, adjacent, in the same input), the events are batched one by one by that rule, as typing. Otherwise, the open batch is closed and the buffer's events start a new batch together. The buffer, the step rules, the typing rule and both timers SHALL come from the shared `UndoStepGrouper` in `@editorjs/sdk`, which `collaboration-manager` uses as well, so both undo managers cut steps the same way. The manager SHALL record only events it can replay through the model, SHALL skip `DataNodeAdded` events marked as initialization events, SHALL clear its redo stack when any other local change arrives, except the changes it makes itself while replaying an undo or redo, and SHALL clear its history on `core:document:replaced`. Undo and redo requested during a model dispatch reach it after the task's synchronous code ("Undo and redo requested during a model dispatch"); the manager SHALL NOT defer them itself. Events of a step SHALL be recorded in the order the model applied them, including changes that other listeners make while an event is dispatched.
 
 #### Scenario: In-progress batch flushed before undo
 - **GIVEN** an undo step is mid-batch when `undo()` is triggered
@@ -39,7 +39,7 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 - **THEN** the character and the split are reverted together, as one step
 
 #### Scenario: Events that can't be replayed are not recorded
-- **GIVEN** the local user changes a block value with `api.blocks.updateValue`, which dispatches a `Modified` event on a `DataIndex` that the model can't replay
+- **GIVEN** the local user changes a block property, which dispatches a `Modified` event on a `PropertyIndex` that the model can't replay
 - **WHEN** `undo()` is called once
 - **THEN** the step before that change is undone, no empty step is consumed, and the redo stack was cleared when the change was made
 
@@ -106,12 +106,22 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 #### Scenario: Block construction events are not recorded separately
 - **GIVEN** a block with text data is added as part of a multi-change task
 - **WHEN** that task is undone and then redone
-- **THEN** the block is removed and re-added with its data exactly once, with no `AlreadyExistingKeyError`, because the microtask-dispatched `DataNodeAddedEvent`s from block construction are not recorded as undoable changes
+- **THEN** the block is removed and re-added with its data exactly once, with no `AlreadyExistingKeyError`, because the `DataNodeAddedEvent`s from building the block are marked as initialization events and are not recorded
 
 #### Scenario: Undoing a block removal keeps redo available
 - **GIVEN** a step that removed a block with text data
 - **WHEN** that step is undone, the microtasks queued while re-adding the block have run, and `redo()` is called
-- **THEN** the block is removed again, because the `DataNodeAddedEvent`s from re-adding the block were not recorded as a new step and did not clear the redo stack
+- **THEN** the block is removed again, because the `DataNodeAddedEvent`s from re-adding the block are marked as initialization events, so they were not recorded as a new step and did not clear the redo stack
+
+#### Scenario: Enter at the end of a paragraph
+- **GIVEN** Enter at the end of a paragraph adds a block with `data: {}`, and its tool creates the `text` input in its constructor
+- **WHEN** `undo()` and then `redo()` are called
+- **THEN** the step holds only the `BlockAddedEvent`, undo removes the block, and redo adds it again with no `AlreadyExistingKeyError`
+
+#### Scenario: Inputs a tool creates for a remote or loaded block
+- **GIVEN** the redo stack holds a step
+- **WHEN** a block without its `text` key is added by a remote user or by loading a document, and its tool creates `text` in its constructor as the local user
+- **THEN** no undo step is recorded for it, and the redo stack still holds the step
 
 #### Scenario: Several plugin-data writes in one task are one undo step
 - **GIVEN** the local user's action writes plugin data several times in one task, for example by calling `updatePluginData` for two keys

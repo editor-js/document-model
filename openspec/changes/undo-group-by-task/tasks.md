@@ -1,3 +1,5 @@
+Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#210) are implemented: tasks below rely on `isInitialization`, data-node and value operations, and newest-first stack rebasing from #211.
+
 ## 1. Shared grouper (`@editorjs/sdk`)
 
 - [ ] 1.1 Write failing tests for `UndoStepGrouper` with Jest fake timers, for the sdk spec scenarios and design D1, D2, D7, D11:
@@ -18,7 +20,7 @@
 
 - [ ] 2.1 Write failing tests for the model spec scenarios: a listener's change is delivered to every listener after the change that caused it, queued events keep their index and `userId`, a throwing listener doesn't stop queued events, caret events stay behind the changes before them, `isDispatching` is true during a dispatch and while the queue drains, and false otherwise, and all queued events are dispatched before the outermost dispatch returns (design D6)
 - [ ] 2.2 Queue `Changed` and `CaretManagerUpdated` events dispatched while another is being dispatched in `EditorJSModel` through one queue, drain it in order in a `finally`, keep updating caret state when changes are applied, and add a read-only `isDispatching` getter
-- [ ] 2.3 Write failing tests for the model spec "Data-node events carry the user who made them", then dispatch `DataNodeAdded` synchronously from `createDataNode` on a constructed block and keep it deferred and unattributed in `BlockNode#initialize` (design D13)
+- [ ] 2.3 Write failing tests for the model spec "Inputs created while a block is added are initialization", then mark a `DataNodeAddedEvent` for block *X* produced while the model dispatches the `BlockAddedEvent` of *X* with `isInitialization` (from #211), delivered after `BlockAdded` through the queue (design D13)
 - [ ] 2.4 Write a dom-adapters test for a `Changed` listener that inserts text and then moves the caret, checking the DOM text is updated before the selection is restored, and run the model, core, dom-adapters and e2e test suites to check that no listener relied on nested events arriving first (design R10)
 
 ## 3. Core's `UndoRedoManager`
@@ -41,7 +43,7 @@
   - should undo several plugin-data writes made in one task in a single step
   - should batch keystrokes that share a buffer as typing
   - should record a buffer with a keystroke and a block change as one step
-  - should not record a Modified event on a DataIndex or PropertyIndex, and still clear the redo stack
+  - should not record a Modified event on a PropertyIndex, and still clear the redo stack
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should undo and redo applying and removing an inline format
   - should undo an Enter in a block with three inputs in one step, restoring their order
@@ -57,9 +59,11 @@
 ## 4. Core integration tests (real model and BlocksManager)
 
 - [ ] 4.1 should undo a mid-paragraph Enter split in one step
-- [ ] 4.2 Write tests that pin why block-construction `DataNodeAddedEvent`s must stay unattributed. Their comments should explain it (design D13, R2):
+- [ ] 4.2 Write tests that pin why `DataNodeAddedEvent`s from building a block, including inputs that tools register, must be marked as initialization. Their comments should explain it (design D13, R2):
   - should undo and redo a multi-change task that adds a block with text without AlreadyExistingKeyError
   - should keep redo available after undoing a block removal, once the microtasks queued while re-adding the block have run
+  - should undo and redo Enter at the end of a paragraph, whose new block gets its `text` input from the Paragraph constructor, without AlreadyExistingKeyError
+  - should not record a step or clear redo when a tool creates a missing input for a remote block or a loaded document
 - [ ] 4.3 Write tests for changes made from `onModelUpdate`, through a Core constructed with that callback (design D6):
   - should undo a listener's synchronous change in the same step as the user's change
   - should undo a listener's microtask change in the same step as the user's change
@@ -79,21 +83,19 @@
 - [ ] 5.1 Write failing tests for the collaboration-manager spec scenarios:
   - should undo an Enter split in one step
   - should send each local operation to the server before the step is decided
-  - should clear the redo stack as soon as any local change arrives, including `api.blocks.updateValue`, but not with its own replay
+  - should clear the redo stack as soon as any local change arrives, including `api.blocks.updateValue` and a property change, but not with its own replay
   - should undo an Enter in a block with several inputs in one step
-  - should ignore `DataNode` events without a `userId`
-  - should send the `Insert` of an input re-created by undo to the server with the local `userId`
+  - should ignore `DataNodeAdded` events marked as initialization, including an input a tool creates for a block added by Enter or by a remote user: no operation sent, no step, redo kept
   - should not clear the redo stack on remote changes or changes without a `userId`
   - should undo the whole Enter once when `onModelUpdate` calls `api.document.undo()` during its dispatch, through `Core` with the plugin registered
   - should record buffered operations before transforming the stacks against a remote operation
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should keep a step with its remaining operations when a remote operation cancels its first one
-- [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: turn local `DataNodeAdded`/`DataNodeRemoved` events into `Insert`/`Delete` operations on their `DataIndex` and ignore those without a `userId` (design D8), clear the redo stack in `#handleEvent` for local events outside replay, after the remote branch and before the early return for events that don't become operations (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
+- [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: push the data-node and value operations from #211 like any other operation and skip events marked as initialization (design D8, D13), clear the redo stack in `#handleEvent` for local events outside replay, after the remote branch and before the early return for events that don't become operations (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
 - [ ] 5.3 Replace `BatchedOperation.canAdd` with the shared typing rule, and update `BatchedOperation.spec.ts` (design D11)
-- [ ] 5.4 Make `UndoRedoManager.transformStack()` transform each operation of a step, keep those that aren't Neutral, build a new `BatchedOperation` from the first remaining one, and drop a step with none left without building an empty batch (design D12)
-- [ ] 5.5 Write failing tests for the "Transforming data-node inserts and removals" requirement in `OperationsTransformer.spec.ts` and `ot-server/src/DocumentManager.spec.ts`, then add the rules to `OperationsTransformer` (design D14)
-- [ ] 5.6 Write OT tests for an Enter step and a paste step against remote inserts and removals in the text left in block 0 and block inserts or removals before it (supported), and a test that pins the known loss of a remote insert inside the text moved to block 1 (design R9). Its comment should name the follow-up: transforming block operations' payloads against text operations
-- [ ] 5.7 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/collaboration-manager`
+- [ ] 5.4 On top of #211's newest-first rebasing, make `UndoRedoManager.transformStack()` transform each operation of a step, keep those that aren't Neutral, build a new `BatchedOperation` from the first remaining one, and drop a step with none left without building an empty batch (design D12)
+- [ ] 5.5 Write OT tests for an Enter step and a paste step against remote inserts and removals in the text left in block 0 and block inserts or removals before it (supported), and a test that pins the known loss of a remote insert inside the text moved to block 1 (design R9). Its comment should name the follow-up: transforming block operations' payloads against text operations
+- [ ] 5.6 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/collaboration-manager`
 
 ## 6. Same behaviour in both managers
 

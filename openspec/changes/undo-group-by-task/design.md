@@ -9,11 +9,21 @@ Core's `UndoRedoManager` (`packages/core/src/components/UndoRedoManager.ts`) lis
 - **Core can't replay formatting either.** `TextFormattedEvent` and `TextUnformattedEvent` carry `{ tool, data }`, but `#apply` reads `value`/`previous` from them and calls `modifyData` with both `undefined`. `modifyData` then destructures `undefined` and throws, after the step has already been popped, so the step is lost and the document is left half-reverted. Collaboration converts these events correctly (`CollaborationManager#handleEvent`).
 - **Replacing the document doesn't reset history.** `api.blocks.render()` and `api.blocks.clear()` replace the model's blocks through `initializeDocument` and `clearBlocks`. Both dispatch their events without a `userId` (`clearBlocks` removes every block through `removeBlock`, which dispatches a `BlockRemovedEvent`), so core ignores them and collaboration treats them as remote edits. The stacks keep steps that refer to the previous document.
 
-Every user action in the editor runs synchronously inside one browser task: a keydown or `beforeinput` handler, a `paste` handler, a toolbar click. The model changes it causes are dispatched synchronously within that task. The only deferred events are the `DataNodeAddedEvent`s that `BlockNode` queues with `queueMicrotask` during construction, and microtasks still run before the task's end callback (`setTimeout(0)`). Those events reach the manager without a `userId` (the re-wrap in `EditorJSModel` reads `getContext()` after it has been popped), so they are not recorded today. That is correct, because `BlockAdded` already carries the block's data. But `createDataNode` queues its event in a microtask in every case, not only during construction, so a data node created later (`api.document.insertData` with a `DataIndex`, including an undo that re-creates a removed input) also loses its `userId`: neither manager records it, and collaboration never sends it to the OT server.
+Every user action in the editor runs synchronously inside one browser task: a keydown or `beforeinput` handler, a `paste` handler, a toolbar click. The model changes it causes are dispatched synchronously within that task. The only deferred events are the `DataNodeAddedEvent`s that `BlockNode` queues with `queueMicrotask` during construction, and microtasks still run before the task's end callback (`setTimeout(0)`). Those events reach the manager without a `userId` (the re-wrap in `EditorJSModel` reads `getContext()` after it has been popped), so they are not recorded today. That is correct, because `BlockAdded` already carries the block's data. But `createDataNode` queues its event in a microtask in every case, not only during construction, so a data node created later (`api.document.insertData` with a `DataIndex`, including an undo that re-creates a removed input) also loses its `userId`: neither manager records it, and collaboration never sends it to the OT server. `add-data-node-operations` fixes this (see below).
 
 `BlockManager.splitBlock` in the middle of a text emits `TextRemoved`, a `DataNodeRemoved` for each input after the split input (in a block with several inputs), then `BlockAdded`. With today's rule that is two or more undo steps for one Enter.
 
 **There are two undo managers, and the default editor uses the other one.** `@editorjs/collaboration-manager` has its own undo: it turns model events into OT `Operation`s, batches them into `BatchedOperation`s with its own typing rule (`BatchedOperation.canAdd`) and a 500 ms debounce, and rebases its stacks against remote operations. It cancels `core:undo`/`core:redo` whenever it is registered, with or without a `collaborationServer`. The default `@editorjs/editorjs` bundle always registers it, so in the default editor core's manager never handles undo. Collaboration may later leave the default bundle, and core's manager would then take over. Users must not notice that switch, so both managers have to cut steps the same way.
+
+**This change builds on `add-data-node-operations` (#211)**, which is stacked on `fix-ot-client-convergence` (#210). It takes the following from #211 and doesn't specify them again:
+
+- `DataNodeAddedEvent.detail.isInitialization`, set for data nodes created while a `BlockNode` is constructed and kept through bubbling by `BaseDocumentEvent.withIndex()`; both managers skip marked events;
+- synchronous, attributed `DataNodeAdded` from `createDataNode` on a constructed block;
+- `modifyData` and replace-on-insert for a `DataIndex`, which make `api.blocks.updateValue` replayable;
+- data-node and value operations in collaboration (`Insert`/`Delete`/`Modify` on a `DataIndex`), their transform rules, array positions included;
+- rebasing the collaboration stacks newest entry first, each in its own document.
+
+On top of that, this change groups steps in both managers, orders model events, resets history on a replaced document, and marks the inputs that tools register while a block is added as initialization too (D13).
 
 ## Goals / Non-Goals
 
@@ -23,13 +33,13 @@ Every user action in the editor runs synchronously inside one browser task: a ke
 - Typing keeps today's batching, under one typing rule for both managers (D11).
 - A multi-change action is always kept separate from typing that comes before it.
 - No event-payload change. Public additions: the `core:document:replaced` event (D9) and the `UndoStepGrouper` export (D10). `EditorJSModel` gets a read-only `isDispatching` getter that core uses (D6); the plugin `DocumentAPI` is unchanged.
-- Data-node changes are undoable and collaborative in both managers (D13, D14).
+- Data-node and value changes, made undoable and collaborative by #211, are grouped like any other change. Inputs that tools register while a block is added are never recorded or sent (D13).
 
 **Non-Goals:**
 - **Grouping across tasks.** Async actions, such as a file paste that waits for an upload, can't be grouped this way.
 - **Changing which manager the default bundle uses.** `@editorjs/editorjs` keeps registering `CollaborationManager`.
 - **Rewriting collaboration's OT for steps with several operations.** Collaboration keeps transforming each operation of a step on its own, unless the OT tests for Enter and paste steps show that this is wrong (D12, R9).
-- **Attributing block-construction events.** The `DataNodeAdded` events a block emits while it is constructed stay without a `userId`, on purpose (D13).
+- **Data-node operations, their transform rules and the `isInitialization` marker.** They come from #211.
 
 ## Decisions
 
@@ -157,15 +167,15 @@ The two timers can't fire in the middle of each other's work. Timers never run d
 The manager replays an event through `EditorJSModel.insertData`, `removeData` or `modifyData`. It records a local event only when that call can revert and re-apply it:
 
 - `Added` and `Removed` on a `TextIndex`, `DataIndex` or `BlockIndex`;
-- `Modified` on a `TextIndex` (formatting) or a `PluginDataIndex`.
+- `Modified` on a `TextIndex` (formatting), a `PluginDataIndex` or a `DataIndex` (`api.blocks.updateValue`, which #211 makes replayable).
 
 Formatting is replayable only once core records it in the shape `modifyData` expects. Core normalises a `TextFormattedEvent` to `{ value: { tool, data }, previous: null }` and a `TextUnformattedEvent` to `{ value: null, previous: { tool } }` when it records them, as collaboration already does. Today these steps throw on undo (Context); with task grouping, any step that contains a format change would.
 
-Any other local event, today `Modified` on a `DataIndex` (`api.blocks.updateValue`) or a `PropertyIndex`, is not buffered, so it never produces an empty step. It still clears the redo stack, because the document has changed and the undone steps may no longer fit it.
+Any other local event, today `Modified` on a `PropertyIndex`, is not buffered, so it never produces an empty step. It still clears the redo stack, because the document has changed and the undone steps may no longer fit it.
 
-Collaboration already follows this rule for the events it handles: `#handleEvent` only turns the event types it can replay into operations. It doesn't handle `DataNodeAdded`/`DataNodeRemoved` yet, so an Enter in a block with several inputs loses the removed inputs on collaboration's undo. Collaboration therefore records local `DataNode` events as `Insert`/`Delete` operations on their `DataIndex`, sends them to the OT server like any other local operation, and transforms them by the rules in D14. `DataNode` events without a `userId`, the ones a block emits while it is constructed (D13), are ignored by both managers, not treated as remote edits.
+Collaboration already follows this rule for the events it handles: `#handleEvent` only turns the event types it can replay into operations, and #211 adds `DataNodeAdded`, `DataNodeRemoved` and `ValueModified` to them. So an Enter in a block with several inputs records the removed inputs as `Delete` operations, and undo re-creates them. `DataNodeAdded` events marked `isInitialization` (#211, D13) are skipped by both managers: they aren't buffered or sent, and they don't clear the redo stack.
 
-*Alternative considered: implement the `DataIndex` and `PropertyIndex` cases in `EditorDocument.modifyData`.* Deferred: value and property modifications need their own OT rules in collaboration, which is a change of its own. Once it lands, those events become replayable and the manager records them. Until then, undo after `updateValue` skips over that change.
+*Alternative considered: implement the `PropertyIndex` case in `EditorDocument.modifyData`.* Deferred: property modifications need their own OT rules in collaboration, as #211 adds for `DataIndex`. Until then, undo skips over a property change.
 
 ### D9. Replacing the document resets history
 
@@ -188,7 +198,7 @@ The buffer and step rules move into a small generic class in `@editorjs/sdk`, `U
 
 When a step closes, it hands the step's items to a callback. Each manager keeps its own storage and replay: core pushes model events onto its stack and replays them through the model (D5), and collaboration wraps `Operation`s into a `BatchedOperation` and keeps its OT stacks.
 
-Each manager still decides what it records (D8). Both clear their redo stack as soon as any local change arrives, recorded or not (an `updateValue` too), **except the changes the manager makes itself while replaying an undo or redo**. Core already does this behind `#isApplying`. Collaboration today clears redo only when a batch is committed. It moves the clearing into `#handleEvent`: only for an event whose `userId` is the local user's, only when `#shouldHandleEvents` is true (not during its own replay), after the remote-operation branch, and before the early return for events that don't become operations, so an `updateValue` clears redo too. Remote events and events without a `userId` never clear it. Sending the operation to the server stays where it is, before the `#shouldHandleEvents` check.
+Each manager still decides what it records (D8). Both clear their redo stack as soon as any local change arrives, recorded or not (a property change too), **except the changes the manager makes itself while replaying an undo or redo**. Core already does this behind `#isApplying`. Collaboration today clears redo only when a batch is committed. It moves the clearing into `#handleEvent`: only for an event whose `userId` is the local user's, only when `#shouldHandleEvents` is true (not during its own replay), after the remote-operation branch, and before the early return for events that don't become operations, so a property change clears redo too. Remote events, events without a `userId`, and `DataNodeAdded` events marked `isInitialization` never clear it. Sending the operation to the server stays where it is, before the `#shouldHandleEvents` check.
 
 *Alternative considered: copy the rules into each manager.* Rejected: the two managers already drifted apart on the typing rule (D11), and the point of this change is that they can't.
 
@@ -211,31 +221,33 @@ What changes for users:
 
 - **Remote operations flush first.** When a remote operation arrives, collaboration calls `flush()` before it transforms its stacks, as it closes the open batch today. Buffered local operations were applied before the remote one, so they must be recorded and transformed with the rest.
 - **Operations are sent at once.** Local operations still go to the OT server when they arrive. The grouper only decides undo steps, never what is sent.
-- **A step is dropped only when all of it is gone.** Today `transformStack` drops a `BatchedOperation` when its type is `Neutral`, and a batch takes its type from its first operation. With steps of several operations, a remote change could cancel the first one and drop the whole step although the rest still applies. `transformStack` therefore transforms each operation of a step, keeps those that aren't `Neutral`, and builds a new `BatchedOperation` from the first remaining one; a step with none left is dropped, and no empty `BatchedOperation` is ever built.
+- **A step is dropped only when all of it is gone.** Today `transformStack` drops a `BatchedOperation` when its type is `Neutral`, and a batch takes its type from its first operation. With steps of several operations, a remote change could cancel the first one and drop the whole step although the rest still applies. #211 rebases each stack entry operation by operation, newest entry first (its D8). On top of that, a step keeps the operations that aren't `Neutral` and is rebuilt as a `BatchedOperation` from the first remaining one; a step with none left is dropped, and no empty `BatchedOperation` is ever built.
 - **Each operation of a step is still transformed on its own** (R9).
-- **`DataNode` events become operations** (D8, D13, D14).
+- **Data-node and value operations come from #211** (D8, D14). The grouper groups them like any other operation. #211 notes that they are never batched; that stops being true once this change lands.
 
-### D13. Data-node events carry the user who made them
+### D13. Inputs that tools register while a block is added are initialization too
 
-`BlockNode.createDataNode` queues its `DataNodeAdded` event in a microtask so that, while a block is constructed, `BlockAdded` is dispatched first. It does that for every call, so a data node created later loses its `userId` too (Context).
+#211 marks the `DataNodeAdded` events of `BlockNode#initialize` with `isInitialization`, and both managers skip them. That doesn't cover the inputs a block tool creates for itself. `BlockRenderer` constructs the tool synchronously in its `BlockAdded` listener, and tools such as Paragraph and Header call `adapter.registerTextInputKey()` / `registerValueKey()` in their constructor. When the key is missing, the adapter creates it with `api.blocks.createData()`, which is attributed to the local user and isn't marked. A key is missing whenever a block is added with partial data: Enter at the start or end of a block inserts `data: {}`, and a loaded or remote document may lack keys.
 
-- **Outside construction,** `createDataNode` dispatches `DataNodeAdded` synchronously, like `removeDataNode` does, so the model reads the caller's `userId`. An undo or redo that re-creates an input is then attributed to the local user: collaboration sends it to the OT server, and both managers ignore it as their own replay.
-- **During construction** (`BlockNode#initialize`), the events stay deferred and stay without a `userId`. That is now a stated rule, not an accident: `BlockAdded` already carries the block's data, and recording the data nodes too would make redo create them twice (`AlreadyExistingKeyError`) and make undo of a block removal record a new step (R2).
+Recorded and sent as a local change, such an input breaks three things:
 
-*Alternative considered: forward the captured `userId` through the microtask for every event, and have the managers skip data-node events covered by a `BlockAdded` in the same step.* Rejected: undo of a block removal re-creates the block during replay, but its microtask events arrive after the replay has ended, so the managers would need to track which blocks they re-created. Leaving construction events unattributed avoids that.
+- **Redo throws.** After Enter at the end of a paragraph, the step holds `BlockAdded` and the tool's `DataNodeAdded` for `text`. Redo adds the block, the tool creates `text` again, and replaying the recorded `DataNodeAdded` throws `AlreadyExistingKeyError`.
+- **Remote blocks.** A remote block without the key makes the local tool create it as the local user. That clears the redo stack, records an undo step that would remove an input from another user's block, and sends an operation to the server.
+- **Loading a document** with missing keys records a step and sends an operation for each such block.
 
-### D14. Transforming data-node inserts and removals
+**Rule.** A `DataNodeAdded` event for block *X* that is produced while the model dispatches the `BlockAddedEvent` of *X* is marked `isInitialization`, like the events of `BlockNode#initialize`, and is delivered after `BlockAdded` through the queue (D6). The model knows which event it is dispatching, so this needs no API and covers every path: user actions, undo and redo replay, remote blocks, loading, and tools that call `api.blocks.createData()` directly in their constructor.
 
-`OperationsTransformer#transformAgainstDataOperation` treats every `DataIndex` operation as a value with last-writer-wins by revision, and returns any operation that isn't on a `DataIndex` unchanged. That is wrong for inserts and removals of inputs: a remote text edit in an input this client removed would be applied to a missing key, on the server and on other clients. New rules, for an operation transformed against an `Insert` or `Delete` on a `DataIndex` with the same block and key:
+Inputs that tools create this way aren't sent to the OT server; every client's tool creates the same key with the same default. That is what happens on `main` today, where these events lose their `userId`, and this rule makes it explicit.
 
-- **Against a `Delete`:** any operation on that input (a text operation on its `TextIndex`, or a data-node operation on the same key) becomes `Neutral`, because the input is gone.
-- **An `Insert` against an `Insert` of the same key:** the operation the server ordered later becomes `Neutral`. A stack operation (an undo or redo, which has no revision) counts as later.
-- **Against a `Delete` or `Insert` of another key, or in another block:** unchanged.
-- **Data-node operations against block operations** keep the existing block-index shift.
+*Alternative considered: an explicit flag from the adapter (`registerTextInputKey`/`registerValueKey` pass `isInitialization` through `api.blocks.createData()`).* Rejected: it adds an option to the public `BlocksAPI`, and it misses tools that call `createData` directly.
 
-Keys inside arrays (for example `items.2`) are not shifted when an earlier array element is inserted or removed (R13). The OT server uses the same transformer, so it gets the rules without further changes.
+*Alternative considered: skip replaying a `DataNodeAdded` whose key already exists.* Not enough on its own: it removes only the redo exception, and remote blocks and loading would still record steps, clear redo and send operations.
 
-A removed input's `Delete` holds the input's data as it was when it was removed. A remote edit made in that input before the removal reached this client is not in it, so undoing the removal brings back the input without that edit, like R9.
+This could move into #211, which introduces the marker; it is specified here until the two are reconciled.
+
+### D14. Data-node operations and their transforms come from #211
+
+This change used to specify its own rules for transforming data-node inserts and removals. #211 specifies them, array positions and same-key writes included, and this change relies on them: an edit in an input removed concurrently becomes `Neutral`, and an undo that re-creates an input is rebased like any other operation. A removed input's `Delete` holds the input's data as it was when it was removed, so undoing the removal doesn't bring back a remote edit made in it before the removal reached this client (#211, "Stale delete payloads", like R9).
 
 ## Alternatives (whole-approach)
 
@@ -250,7 +262,7 @@ A removed input's `Delete` holds the input's data as it was when it was removed.
 ## Risks / Trade-offs
 
 - **[R1] Grouping is implicit.** Two unrelated programmatic changes made in the same task become one step, for example a plugin that edits on `core:ready` while the document is initialized. → Acceptable: it's rare, and one step is usually what's wanted. If it matters, it can be revisited with the explicit API.
-- **[R2] Undo and redo depend on block-construction events staying unattributed** (D13). If a later change attributed them, redo of a step that added a block would throw `AlreadyExistingKeyError`, and undo of a block removal would record the re-created block's data nodes as a new step and clear the redo stack. → Spec scenarios and integration tests for both paths, in both managers. Microtasks are flushed explicitly in those tests (`await Promise.resolve()` with `queueMicrotask` left unfaked), so they can't pass without the events being dispatched.
+- **[R2] Undo and redo depend on initialization events being skipped** (#211, D13). If a `DataNodeAdded` that belongs to building a block weren't marked, redo of a step that added the block would throw `AlreadyExistingKeyError`, and undo of a block removal would record the re-created block's data nodes as a new step and clear the redo stack. A plugin that adds an input to a new block from its own `BlockAdded` listener has that input treated as initialization too: not undoable and not sent. → Spec scenarios and integration tests for both paths and for inputs that tools register (Enter at the end of a paragraph, a remote block, loading), in both managers. Microtasks are flushed explicitly in those tests (`await Promise.resolve()` with `queueMicrotask` left unfaked), so they can't pass without the events being dispatched.
 - **[R3] Behaviour change for existing multi-change actions** (Enter, block conversion, inline formatting across inputs if it emits several events in one task). → Intended. The spec scenarios cover Enter, and the proposal states the change.
 - **[R4] Existing tests that make several changes in one task.** Tests that dispatch one event and then call `undo()` still pass, because `undo()` records the buffer first (D4). Tests that make several changes synchronously and expect separate steps don't, because those changes are now one task:
   - unit tests such as "should NOT batch Added events at non-sequential positions" in `UndoRedoManager.spec.ts`;
@@ -260,18 +272,17 @@ A removed input's `Delete` holds the input's data as it was when it was removed.
 - **[R5] Two managers, one behaviour.** When both are registered (the default bundle), core's manager also records collaboration's replays as local changes, into stacks that are never used; that is true today and is accepted. Users of the default bundle get collaboration's undo, and users of a bare `Core` get core's. → Both use the shared grouper (D10) and the same typing rule (D11), and shared spec scenarios are tested against both managers, so a later switch of the default bundle doesn't change what users see.
 - **[R6] Listeners that react to an undo or redo.** A model listener that changes the model in reaction to an undo or redo isn't handled well. If it does so synchronously, the manager ignores its change (`#isApplying`): the change isn't recorded and stays in the document after the next undo. If it does so in a later task, the change is recorded as a new step, which clears the redo stack. The same is true on `main` today, and task grouping doesn't change it. → Documented as a known limitation and covered by tests that pin the current behaviour. Fixing it (for example by recording listener changes made during replay into the replayed step) is a separate change, to be planned separately.
 - **[R7] Formatting isn't restored when removed text is re-inserted.** `TextRemovedEvent` carries only the removed string, and `insertText` joins the inserted text to the formatted node before it. So after typing `**Hello**| world`, Enter and undo, the result is `**Hello world**`. The same is true on `main` today for any text removal. → Documented as a known limitation; the spec's "document equals its state before the task" scenarios are scoped to unformatted text. Fixing it needs fragments on `TextRemovedEvent` (a `model-types` change), proposed as a follow-up.
-- **[R8] `updateValue` and property changes are not undoable** (D8). → Documented. Undo skips them until `modifyData` supports those indexes.
+- **[R8] Property changes are not undoable** (D8). → Documented. Undo skips them until `modifyData` supports `PropertyIndex`. `updateValue` is undoable once #211 lands.
 - **[R9] Collaboration can't rebase a step against a remote edit inside text the step moved.** `OperationsTransformer` returns a block or data-node operation unchanged when it is transformed against a text operation, so a remote edit made inside an inserted block never reaches that block's payload. For an Enter step, a remote edit in the text moved to the new block is lost on undo: undo removes the block with the remote text, and puts the stale text back into the old block. Transforming each operation of a step on its own (`BatchedOperation.transform()`) is a separate approximation that the collaboration spec relies on for typing ("Undo scope narrows when a remote edit lands inside a char-by-char batch"). → The spec only promises rebasing for remote edits outside the text a step moved: in the text left in the old block, and block inserts or removals before it. Applying remote edits to a block operation's payload is a follow-up OT change. OT tests pin both the supported cases and the known loss.
 - **[R10] Queued model events change when listeners hear about nested changes** (D6). Listeners that change the model from inside a `Changed` listener now see other listeners handle that change after the current dispatch, not during their own call. The concrete case is the DOM: a listener that inserts text and moves the caret gets the text into the DOM and the selection restored only after the current dispatch, and caret events must stay behind text events (D6). Block rendering is already asynchronous (`BlockRenderer` awaits `block.render()`), so it doesn't change. → A dom-adapters test covers text insert plus caret move from a `Changed` listener; the model, core, dom-adapters and e2e suites run with the queue.
 - **[R12] Undoing an unformat loses the format's data.** `TextUnformattedEvent` carries only the tool, so undoing the removal of a link brings the link back without its href. → Documented as a known limitation; a follow-up adds the removed format's data to `TextUnformattedEvent` (a `model-types` change).
-- **[R13] Data-node keys inside arrays aren't shifted** by inserts or removals of earlier array elements (D14). → Documented. Only top-level inputs are covered by the spec.
 - **[R14] Input order with three or more inputs.** `createDataNode` appends the key, so re-creating removed inputs in reverse order would reorder them. → `splitBlock` removes the inputs after the split from last to first, so undo re-creates them in their original order. A scenario with three inputs covers it.
 - **[R11] Text committed in one go is its own step** (D11): pasted text, input-method commits and emoji made of several code points. → Documented. A composition signal on model events could lift it for input methods later.
 - **[R15] An undo requested from a model listener runs in a microtask** (D6). A listener's change made in a microtask queued after the request is applied after the undo and recorded as a new step. → Documented. Changes that must join the user's step should be made synchronously, as D6 already advises.
 
 ## Migration Plan
 
-No API or data migration. `core:document:replaced` is a new event, so nothing has to change for existing listeners. Rollback is reverting both managers to their own batching, the grouper, the event, the model's event queue and `isDispatching`, the microtask in `DocumentAPI.undo()`/`redo()`, synchronous `DataNodeAdded` outside construction, the data-node OT rules, and the input removal order in `splitBlock`.
+No API or data migration. `core:document:replaced` is a new event, so nothing has to change for existing listeners. Rollback is reverting both managers to their own batching, the grouper, the event, the model's event queue and `isDispatching`, the microtask in `DocumentAPI.undo()`/`redo()`, the marking of inputs that tools register, and the input removal order in `splitBlock`. This change lands after #211 and #210.
 
 ## Open Questions
 
