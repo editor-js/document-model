@@ -46,18 +46,3 @@ The system SHALL provide `DocumentReplacedCoreEvent` (`core:document:replaced`),
 - **THEN** its undo and redo stacks are empty, and its grouper has no buffered items and no open step
 
 Implemented in `src/entities/EventBus/events/core/` and the EventBus core event map, validated by the undo managers' tests.
-
-### Requirement: Deferring work until model events are dispatched
-The `DocumentAPI` passed to tools and plugins SHALL provide `afterDispatch(callback)`, which runs the callback at once when the model is not dispatching an event, and otherwise right after the model's queue of nested events has drained. It lets a plugin, such as `collaboration-manager`, defer work started from inside a model listener without depending on `@editorjs/model`.
-
-#### Scenario: Called outside a dispatch
-- **GIVEN** no model event is being dispatched
-- **WHEN** a plugin calls `api.document.afterDispatch(callback)`
-- **THEN** the callback runs before the call returns
-
-#### Scenario: Called from inside a model listener
-- **GIVEN** a model listener has made a nested change
-- **WHEN** it calls `api.document.afterDispatch(callback)`
-- **THEN** the callback runs after the nested change's event has reached every listener
-
-Implemented in `src/api/` (the `DocumentAPI` interface), validated by core's `DocumentAPI` tests.

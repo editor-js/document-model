@@ -22,7 +22,7 @@ Every user action in the editor runs synchronously inside one browser task: a ke
 - **Core's `UndoRedoManager` and `collaboration-manager`'s undo cut steps the same way,** from one shared implementation of the rules (D10).
 - Typing keeps today's batching, under one typing rule for both managers (D11).
 - A multi-change action is always kept separate from typing that comes before it.
-- No event-payload change. Public additions: the `core:document:replaced` event (D9), the `UndoStepGrouper` export (D10) and `afterDispatch()` on `EditorJSModel` and on the plugin `DocumentAPI` (D6).
+- No event-payload change. Public additions: the `core:document:replaced` event (D9) and the `UndoStepGrouper` export (D10). `EditorJSModel` gets a read-only `isDispatching` getter that core uses (D6); the plugin `DocumentAPI` is unchanged.
 - Data-node changes are undoable and collaborative in both managers (D13, D14).
 
 **Non-Goals:**
@@ -117,7 +117,7 @@ Other `Changed` listeners on the model may react to a user's change by changing 
 
 - The change is in `EditorJSModel#listenAndBubbleDocumentEvents`, which re-dispatches every document event. The event's index and `userId` are captured when it is queued, so the context it was made in is kept. - **Caret events share the queue.** `CaretManagerUpdated` events, including those from `#updateUserCaretByRemoteChange`, go through the same queue as `Changed` events, so a listener that inserts text and then moves the caret has its caret event delivered after the text event. Otherwise `CaretAdapter` would restore a DOM selection before `BlockToolAdapter` had received the text. The caret state itself is updated when the change is applied, as today.
 - The queue is drained in a `finally`, so an error thrown inside the model's own dispatch code can't leave events stuck in it. Listener exceptions don't need it: `EditorJSModel` is an `EventTarget`, which reports a listener's exception and carries on dispatching.
-- **Undo or redo started from inside a `Changed` listener** (for example `onModelUpdate` calling `api.document.undo()`): the managers registered after that listener haven't received the current event yet. If the undo ran at once, it would record the buffer without that change, and its replayed events would be queued until after the manager had left replay mode, so they would be recorded as new changes. So `undo()` and `redo()` called during a dispatch are **deferred**: the manager calls `afterDispatch(() => this.undo())` and returns. The model's `afterDispatch(callback)` runs the callback at once when no event is being dispatched, and otherwise right after the queue has drained. Plugins reach it through `api.document.afterDispatch()`, because plugin packages don't depend on `@editorjs/model` (architecture spec).
+- **Undo or redo started from inside a `Changed` listener** (for example `onModelUpdate` calling `api.document.undo()`): the managers registered after that listener haven't received the current event yet. If the undo ran at once, it would record the buffer without that change, and its replayed events would be queued until after the manager had left replay mode, so they would be recorded as new changes. So core's `DocumentAPI.undo()` and `redo()` check the model's read-only `isDispatching` getter. While a `Changed` or caret event is being dispatched, they dispatch `core:undo`/`core:redo` in a microtask (`queueMicrotask`). Otherwise they dispatch it at once, as today. Every undo and redo goes through `DocumentAPI` (the UI's keyboard shortcut, integrators, plugins), so neither manager needs code for this, and the plugin API is unchanged. When the microtask runs, the task's synchronous code has finished and nothing is being dispatched: the managers have received every change of the action, and the replay's events are delivered at once, while the manager is still in replay mode.
 - It also fixes the order in which collaboration **sends** nested local operations to the OT server, which today is reversed in the same way.
 - Listeners still see the model state after the nested change when they receive the outer event. That is true today as well, for every listener after the one that made the change.
 
@@ -126,6 +126,15 @@ Other `Changed` listeners on the model may react to a user's change by changing 
 *Alternative considered: subscribe `onModelUpdate` after the managers.* Rejected: it fixes only `onModelUpdate`. Plugins and tools registered before a manager can still change the model from a listener.
 
 *Alternative considered: reorder events inside the managers.* Not possible: events carry no sequence number, and a manager isn't on the call stack when the nested event arrives.
+
+*Alternative considered: `afterDispatch(callback)` on the model and the plugin `DocumentAPI`, which runs the callback right after the queue has drained, and which both managers call to defer an undo.* This was the previous version of this design. Rejected:
+- It runs when the current model call's dispatch ends, not when the user's action ends, and an action is often several model calls. `splitBlock` calls `removeText` and then `addBlock`. An undo requested by a listener of `TextRemoved` would run between them and revert only the removal. `splitBlock` would then add the new block with the text it read before, so the text would be duplicated, and `BlockAdded` would be recorded as a new step.
+- It adds public API whose meaning depends on the model's dispatch, which tools and plugins don't see.
+- Nested and sequential calls would need rules of their own. Microtasks already run in the order they were queued.
+
+*Alternative considered: each manager always defers `undo()` and `redo()` with `queueMicrotask`.* Rejected: a plugin can't tell whether the model is dispatching, so every undo would become asynchronous. Code that calls `api.document.undo()` and then makes another change would have that change applied first, and the undo would revert it instead of the user's last action. The rule would also be copied into both managers.
+
+**Limits of the microtask** (R15). It runs after microtasks queued before it in the same task, and before those queued after it. A change that a listener makes in a microtask queued after the undo request, for example an `await` continuation, is applied after the undo and recorded as a new step, which clears the redo stack. In an action whose handler `await`s, the undo may run between its parts; asynchronous actions are already a non-goal. Undo and redo must be requested through `api.document`: a `core:undo` event that a plugin dispatches on the event bus itself is handled at once, even during a dispatch.
 
 **Grouping** follows when the listener's change runs:
 
@@ -258,10 +267,11 @@ A removed input's `Delete` holds the input's data as it was when it was removed.
 - **[R13] Data-node keys inside arrays aren't shifted** by inserts or removals of earlier array elements (D14). → Documented. Only top-level inputs are covered by the spec.
 - **[R14] Input order with three or more inputs.** `createDataNode` appends the key, so re-creating removed inputs in reverse order would reorder them. → `splitBlock` removes the inputs after the split from last to first, so undo re-creates them in their original order. A scenario with three inputs covers it.
 - **[R11] Text committed in one go is its own step** (D11): pasted text, input-method commits and emoji made of several code points. → Documented. A composition signal on model events could lift it for input methods later.
+- **[R15] An undo requested from a model listener runs in a microtask** (D6). A listener's change made in a microtask queued after the request is applied after the undo and recorded as a new step. → Documented. Changes that must join the user's step should be made synchronously, as D6 already advises.
 
 ## Migration Plan
 
-No API or data migration. `core:document:replaced` is a new event, so nothing has to change for existing listeners. Rollback is reverting both managers to their own batching, the grouper, the event, the model's event queue and `afterDispatch()`, synchronous `DataNodeAdded` outside construction, the data-node OT rules, and the input removal order in `splitBlock`.
+No API or data migration. `core:document:replaced` is a new event, so nothing has to change for existing listeners. Rollback is reverting both managers to their own batching, the grouper, the event, the model's event queue and `isDispatching`, the microtask in `DocumentAPI.undo()`/`redo()`, synchronous `DataNodeAdded` outside construction, the data-node OT rules, and the input removal order in `splitBlock`.
 
 ## Open Questions
 

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Local undo/redo
-The system SHALL provide `UndoRedoManager`, which batches consecutive model events (debounced) into a single undo step, inverts `Added`/`Removed`/`Modified` events on `undo()`, and responds to cancellable `core:undo`/`core:redo` events. Local events SHALL be collected in a buffer that is recorded when a 0 ms task-end timer, scheduled by the first event in the empty buffer, fires, or earlier when `undo()`, `redo()` or `destroy()` is called. A buffer usually holds the events of one browser task, but MAY hold the events of several tasks when the next input task runs before the timer. When every event in the buffer continues the one before it by the shared typing rule (one-character inserts or removals, adjacent, in the same input), the events are batched one by one by that rule, as typing. Otherwise, the open batch is closed and the buffer's events start a new batch together. The buffer, the step rules, the typing rule and both timers SHALL come from the shared `UndoStepGrouper` in `@editorjs/sdk`, which `collaboration-manager` uses as well, so both undo managers cut steps the same way. The manager SHALL record only events it can replay through the model, SHALL clear its redo stack when any local change arrives, except the changes it makes itself while replaying an undo or redo, SHALL defer `undo()` and `redo()` called while a model event is being dispatched until the model's event queue has drained, and SHALL clear its history on `core:document:replaced`. Events of a step SHALL be recorded in the order the model applied them, including changes that other listeners make while an event is dispatched.
+The system SHALL provide `UndoRedoManager`, which batches consecutive model events (debounced) into a single undo step, inverts `Added`/`Removed`/`Modified` events on `undo()`, and responds to cancellable `core:undo`/`core:redo` events. Local events SHALL be collected in a buffer that is recorded when a 0 ms task-end timer, scheduled by the first event in the empty buffer, fires, or earlier when `undo()`, `redo()` or `destroy()` is called. A buffer usually holds the events of one browser task, but MAY hold the events of several tasks when the next input task runs before the timer. When every event in the buffer continues the one before it by the shared typing rule (one-character inserts or removals, adjacent, in the same input), the events are batched one by one by that rule, as typing. Otherwise, the open batch is closed and the buffer's events start a new batch together. The buffer, the step rules, the typing rule and both timers SHALL come from the shared `UndoStepGrouper` in `@editorjs/sdk`, which `collaboration-manager` uses as well, so both undo managers cut steps the same way. The manager SHALL record only events it can replay through the model, SHALL clear its redo stack when any local change arrives, except the changes it makes itself while replaying an undo or redo, and SHALL clear its history on `core:document:replaced`. Undo and redo requested during a model dispatch reach it after the task's synchronous code ("Undo and redo requested during a model dispatch"); the manager SHALL NOT defer them itself. Events of a step SHALL be recorded in the order the model applied them, including changes that other listeners make while an event is dispatched.
 
 #### Scenario: In-progress batch flushed before undo
 - **GIVEN** an undo step is mid-batch when `undo()` is triggered
@@ -70,8 +70,8 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 
 #### Scenario: Undo called from inside a model listener
 - **GIVEN** `onModelUpdate` calls `api.document.undo()` while the model dispatches the event of a local change
-- **WHEN** the dispatch and its queue of nested events have finished
-- **THEN** the undo runs then: the local change has been buffered and recorded first, the undo reverts it, and none of the replay's events is recorded as a new change
+- **WHEN** the task's synchronous code has finished
+- **THEN** the undo runs then, in a microtask: the local change has been buffered and recorded first, the undo reverts it, and none of the replay's events is recorded as a new change
 
 #### Scenario: Splitting a block with Enter is one undo step
 - **GIVEN** the caret is in the middle of a paragraph and the user presses Enter, which splits the block
@@ -172,15 +172,25 @@ Implemented in `src/components/UndoRedoManager.ts` (on top of `UndoStepGrouper` 
 
 ## ADDED Requirements
 
-### Requirement: Document API defers work until model events are dispatched
-Core's `DocumentAPI` SHALL implement `afterDispatch(callback)` by delegating to `EditorJSModel.afterDispatch()`.
+### Requirement: Undo and redo requested during a model dispatch
+Core's `DocumentAPI.undo()` and `redo()` SHALL dispatch `core:undo`/`core:redo` at once when `EditorJSModel.isDispatching` is false, and otherwise in a microtask (`queueMicrotask`), so that an undo or redo requested from a model listener runs after the synchronous code of the current task, once every listener has received every change of the action.
 
-#### Scenario: Plugin defers work from a model listener
-- **GIVEN** a plugin's model listener runs while a nested change is queued
-- **WHEN** it calls `api.document.afterDispatch(callback)`
-- **THEN** the callback runs after the queued event has reached every listener
+#### Scenario: Undo outside a dispatch is synchronous
+- **GIVEN** no model event is being dispatched
+- **WHEN** `api.document.undo()` is called and the caller then inserts a block
+- **THEN** the undo has been applied before `undo()` returns, and the inserted block is not reverted by it
 
-Implemented in `src/api/DocumentAPI/DocumentAPI.ts`, validated by its co-located `.spec.ts`.
+#### Scenario: Undo requested from a listener during Enter
+- **GIVEN** `onModelUpdate` calls `api.document.undo()` when it receives the `TextRemoved` event of an Enter split
+- **WHEN** the task's synchronous code has finished
+- **THEN** the undo runs once and reverts the whole split, the text removal and the added block, as one step, and no event of the split or of the replay is recorded as a new step
+
+#### Scenario: Several requests from listeners
+- **GIVEN** listeners call `api.document.undo()` twice while events are being dispatched
+- **WHEN** the task's synchronous code has finished
+- **THEN** the two undos run in the order they were requested, each reverting one step
+
+Implemented in `src/api/DocumentAPI/DocumentAPI.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
 
 ### Requirement: Splitting a block removes later inputs from last to first
 `BlocksManager.splitBlock` SHALL remove the inputs after the split input in reverse order, so that undoing the split re-creates them in their original order.

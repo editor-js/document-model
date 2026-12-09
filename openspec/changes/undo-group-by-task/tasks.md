@@ -13,12 +13,11 @@
   - should drop the buffer and the open step without calling the callback on `reset()`, and cancel both timers on `reset()` and `destroy()`
 - [ ] 1.2 Implement `UndoStepGrouper<T>` in `packages/sdk/src/utils/UndoStepGrouper.ts` and export it. Add short JSDoc where the task-end timer is scheduled and on the method that records the buffer: what a task is, why a 0 ms timer marks its end (it runs after the handler and its microtasks, such as `BlockNode`'s `DataNodeAddedEvent`s), why not `queueMicrotask` or `requestAnimationFrame`, and that two input tasks can land in one buffer when the next one is already queued (design D3)
 - [ ] 1.3 Add `CoreEventType.DocumentReplaced` (`document:replaced`) and `DocumentReplacedCoreEvent`, and add it to the EventBus core event map so listeners are typed (design D9)
-- [ ] 1.4 Add `afterDispatch(callback)` to the sdk `DocumentAPI` interface (design D6)
 
 ## 2. Model event order (`@editorjs/model`)
 
-- [ ] 2.1 Write failing tests for the model spec scenarios: a listener's change is delivered to every listener after the change that caused it, queued events keep their index and `userId`, a throwing listener doesn't stop queued events, caret events stay behind the changes before them, `afterDispatch()` runs after the queue drains (or at once outside a dispatch), and all queued events are dispatched before the outermost dispatch returns (design D6)
-- [ ] 2.2 Queue `Changed` and `CaretManagerUpdated` events dispatched while another is being dispatched in `EditorJSModel` through one queue, drain it in order in a `finally`, keep updating caret state when changes are applied, and add `afterDispatch(callback)`
+- [ ] 2.1 Write failing tests for the model spec scenarios: a listener's change is delivered to every listener after the change that caused it, queued events keep their index and `userId`, a throwing listener doesn't stop queued events, caret events stay behind the changes before them, `isDispatching` is true during a dispatch and while the queue drains, and false otherwise, and all queued events are dispatched before the outermost dispatch returns (design D6)
+- [ ] 2.2 Queue `Changed` and `CaretManagerUpdated` events dispatched while another is being dispatched in `EditorJSModel` through one queue, drain it in order in a `finally`, keep updating caret state when changes are applied, and add a read-only `isDispatching` getter
 - [ ] 2.3 Write failing tests for the model spec "Data-node events carry the user who made them", then dispatch `DataNodeAdded` synchronously from `createDataNode` on a constructed block and keep it deferred and unattributed in `BlockNode#initialize` (design D13)
 - [ ] 2.4 Write a dom-adapters test for a `Changed` listener that inserts text and then moves the caret, checking the DOM text is updated before the selection is restored, and run the model, core, dom-adapters and e2e test suites to check that no listener relied on nested events arriving first (design R10)
 
@@ -47,11 +46,10 @@
   - should undo and redo applying and removing an inline format
   - should undo an Enter in a block with three inputs in one step, restoring their order
   - should not clear the redo stack with its own replay, including a data node the replay re-creates
-  - should defer an undo called from inside a model listener until the dispatch has finished, after recording the current change
   - should pause the debounce while events are buffered, keep a step open until 500 ms after the last buffer, and record the buffer before undo with both timers pending (design D7)
 - [ ] 3.3 Rebuild `UndoRedoManager` on `UndoStepGrouper`: push replayable local events (design D8), clear the redo stack when any local event arrives outside its own replay, and push each closed step onto the undo stack. `undo()` and `redo()` call the grouper's `flush()` first, and `destroy()` calls the grouper's `destroy()`. Remove `#batch`, `#canAddToBatch` and the debounce from the manager
 - [ ] 3.4 Record `TextFormatted`/`TextUnformatted` events as `{ value: { tool, data }, previous: null }` and `{ value: null, previous: { tool } }` (design D8)
-- [ ] 3.5 Defer `undo()` and `redo()` called during a model dispatch with `model.afterDispatch()` (design D6), implement `DocumentAPI.afterDispatch()` by delegating to the model, and make `splitBlock` remove the inputs after the split from last to first (design R14)
+- [ ] 3.5 Write failing `DocumentAPI` tests for the core spec "Undo and redo requested during a model dispatch" (synchronous outside a dispatch, a microtask during one, two requests in order), then make `DocumentAPI.undo()`/`redo()` dispatch `core:undo`/`core:redo` with `queueMicrotask` while `model.isDispatching` is true and at once otherwise (design D6), and make `splitBlock` remove the inputs after the split from last to first (design R14)
 - [ ] 3.6 Write failing tests for re-applying block events (undo of Added and Removed, redo), then wrap a block event's data in a one-item list in `#apply` (design D5)
 - [ ] 3.7 Dispatch `core:document:replaced` from `BlocksManager.render()` and `BlocksManager.clear()`, and reset the manager on it (design D9)
 - [ ] 3.8 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/core`
@@ -67,6 +65,7 @@
   - should undo a listener's microtask change in the same step as the user's change
   - should record a listener's change made after the task-end timer as a separate step
   - should undo an index-dependent change made from `onModelUpdate` (text inserted earlier in the same input) and the user's change at the right offsets
+  - should undo the whole Enter once, after the task's synchronous code, when `onModelUpdate` calls `api.document.undo()` on its `TextRemoved`, and record no new step
 - [ ] 4.4 Write tests that pin today's behaviour for listeners that react to an undo (design R6). Their comments should say this is a known limitation, not the wanted behaviour:
   - should not record a listener's synchronous change made while an undo is replayed
   - should clear the redo stack when a listener changes the model in a later task after an undo
@@ -85,11 +84,11 @@
   - should ignore `DataNode` events without a `userId`
   - should send the `Insert` of an input re-created by undo to the server with the local `userId`
   - should not clear the redo stack on remote changes or changes without a `userId`
-  - should defer an undo called from inside a model listener with `api.document.afterDispatch()`
+  - should undo the whole Enter once when `onModelUpdate` calls `api.document.undo()` during its dispatch, through `Core` with the plugin registered
   - should record buffered operations before transforming the stacks against a remote operation
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should keep a step with its remaining operations when a remote operation cancels its first one
-- [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: turn local `DataNodeAdded`/`DataNodeRemoved` events into `Insert`/`Delete` operations on their `DataIndex` and ignore those without a `userId` (design D8), clear the redo stack in `#handleEvent` for local events outside replay, after the remote branch and before the early return for events that don't become operations (design D10), defer `undo()`/`redo()` during a dispatch with `api.document.afterDispatch()` (design D6), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
+- [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: turn local `DataNodeAdded`/`DataNodeRemoved` events into `Insert`/`Delete` operations on their `DataIndex` and ignore those without a `userId` (design D8), clear the redo stack in `#handleEvent` for local events outside replay, after the remote branch and before the early return for events that don't become operations (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
 - [ ] 5.3 Replace `BatchedOperation.canAdd` with the shared typing rule, and update `BatchedOperation.spec.ts` (design D11)
 - [ ] 5.4 Make `UndoRedoManager.transformStack()` transform each operation of a step, keep those that aren't Neutral, build a new `BatchedOperation` from the first remaining one, and drop a step with none left without building an empty batch (design D12)
 - [ ] 5.5 Write failing tests for the "Transforming data-node inserts and removals" requirement in `OperationsTransformer.spec.ts` and `ot-server/src/DocumentManager.spec.ts`, then add the rules to `OperationsTransformer` (design D14)

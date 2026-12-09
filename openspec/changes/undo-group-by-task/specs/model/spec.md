@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Changed events in the order changes were applied
-`EditorJSModel` SHALL dispatch `Changed` and `CaretManagerUpdated` events in the order the changes were applied, through one queue. When a change is made while such an event is being dispatched, for example by a listener, the model SHALL apply it at once, capture its event with its index and `userId`, and dispatch that event only after the current dispatch has reached every listener. Queued events SHALL be dispatched in order before the outermost dispatch returns, also when the model's own dispatch code throws. Caret state SHALL be updated when a change is applied; only the caret event is queued. The model SHALL provide `afterDispatch(callback)`, which runs the callback at once when no `Changed` event is being dispatched, and otherwise right after the queue has drained.
+`EditorJSModel` SHALL dispatch `Changed` and `CaretManagerUpdated` events in the order the changes were applied, through one queue. When a change is made while such an event is being dispatched, for example by a listener, the model SHALL apply it at once, capture its event with its index and `userId`, and dispatch that event only after the current dispatch has reached every listener. Queued events SHALL be dispatched in order before the outermost dispatch returns, also when the model's own dispatch code throws. Caret state SHALL be updated when a change is applied; only the caret event is queued. The model SHALL provide a read-only `isDispatching` getter, which is true while a `Changed` or `CaretManagerUpdated` event is being dispatched, including while the queue is drained, and false otherwise.
 
 #### Scenario: A listener's change is delivered after the change that caused it
 - **GIVEN** two `Changed` listeners, A and B, are registered in that order, and A reacts to a text insert *X* by synchronously inserting text *Y*
@@ -23,10 +23,10 @@
 - **WHEN** the outer dispatch finishes
 - **THEN** every listener receives the text event before the caret event
 
-#### Scenario: Running code after the queue has drained
-- **GIVEN** `afterDispatch(callback)` is called from inside a `Changed` listener that made a nested change
-- **WHEN** the outermost dispatch finishes
-- **THEN** the callback runs after the nested change's event has reached every listener; called outside any dispatch, it runs at once
+#### Scenario: Dispatch state
+- **GIVEN** a listener made a nested change while an event is being dispatched
+- **WHEN** `isDispatching` is read inside that listener, inside a listener of the queued event, and after the outermost dispatch has returned
+- **THEN** it is true in both listeners and false after the dispatch; it is also false when no change is being made
 
 #### Scenario: Nothing outlives the call stack
 - **GIVEN** listeners make nested changes several levels deep while one event is dispatched
