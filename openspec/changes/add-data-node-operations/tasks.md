@@ -42,6 +42,7 @@
 - [ ] 5.3 Skip marked initialization events in core `UndoRedoManager#handleEvent`; update the #201 R2 test to assert on the marker if that PR has landed
 - [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for D8: two text entries at 0 then a remote insert at 1 (second undo removes the local character); the same with array elements; redo after a remote insert gives `bRSa`; a carried remote operation that becomes `Neutral` leaves older entries unchanged
 - [ ] 5.5 Rebase the stacks in `UndoRedoManager.transformStacks` from newest to oldest, carrying the remote operation back with `againstIsLater: true`; fold batch entries operation by operation in `BatchedOperation`
+- [ ] 5.6 Write failing `CollaborationManager` specs for a replace on replay (D4): undoing a Delete of `meta` after a remote re-creation sends a Delete then an Insert and converges; a remote replace rebases the stacks to the same result as a single Insert at `meta`
 
 ## 6. ot-server
 

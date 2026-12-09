@@ -122,6 +122,16 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** a remote Insert on `items.0` of the same block arrives and `undo()` is called
 - **THEN** the undo restores `prevPayload` on `items.3.checked`
 
+#### Scenario: Undo that replaces an existing key
+- **GIVEN** the local user deleted `meta` in block 0, and a remote Insert then re-created `meta`
+- **WHEN** `undo()` is called
+- **THEN** the client sends a `Delete` on `DataIndex(0, 'meta')` followed by an `Insert` of the deleted subtree at the same key, and the server and every client end with that subtree at `meta`
+
+#### Scenario: Remote replace rebases the stacks like a single insert
+- **GIVEN** an undo stack with entries at, under and outside `meta` in block 0
+- **WHEN** a remote `Insert` that replaces the existing `meta` is applied, dispatching `DataNodeRemoved` and then `DataNodeAdded`
+- **THEN** the stacks end up the same as when rebased against that single `Insert`
+
 #### Scenario: Undoing two inserts after a remote insert between them
 - **GIVEN** the local user inserted element L1 at `items.0` of block 0, then element L2 at `items.0` as a separate step, giving `[L2, L1]`
 - **WHEN** a remote Insert of element R at `items.1` arrives, giving `[L2, R, L1]`, and `undo()` is called twice

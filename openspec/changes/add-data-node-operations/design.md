@@ -60,6 +60,8 @@ The model's `insertData` / `removeData` take the raw subtree for a `DataIndex`. 
   - when the key already exists outside an array, it removes the existing node and then creates the new one. This emits `DataNodeRemoved` and then `DataNodeAdded`.
   
   The direct `createDataNode` API keeps throwing `AlreadyExistingKeyError`. Only the replay path replaces.
+
+  A replace is therefore two events, not one. `CollaborationManager#handleEvent` sends every event from the current user, even while `#shouldHandleEvents` is off, so a replace caused by local undo or redo is sent as a Delete at the key followed by an Insert at it. A remote replace rebases the undo stacks twice, first against the Delete and then against the Insert. This is intended: under D5 and D6, transforming against "Delete `K`, then write `K`" gives the same result as against "write `K`" alone. Operations under `K` become `Neutral` either way, a write at `K` survives the Delete and then goes through last-writer-wins, and a Delete at `K` becomes `Neutral` either way. The costs are one extra operation on the wire and a `KeyRemoved` / `KeyAdded` pair for adapters, which recreates the input. A replace happens only on replay, for example when the local user undoes a Delete of `K` after a peer re-created `K`, so a dedicated replace event isn't worth a new event type across `model-types`, `sdk` and `core`.
 - `removeData(DataIndex)` is unchanged (`removeDataNode`).
 
 Replacing on insert is what lets two concurrent creations of the same object key converge (D6). Without it, `ot-server` throws on the second one.
