@@ -36,7 +36,8 @@
 - [ ] 3.6 Write failing tests for `setInput(key, undefined)`: removing `items.1` while the tool detaches `items.1.content` in its `KeyRemoved` handler should keep the input of the item now at `items.1` bound; detaching an existing node's input should unregister it. Then make detach a no-op for the key being removed, and resolve the key otherwise
 - [ ] 3.7 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
 - [ ] 3.8 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
-- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection
+- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection, and in `findInput(blockIndex, key)`, which `FormattingAdapter` also uses
+- [ ] 3.10 Write a `FormattingAdapter` test: formatting text in an item after an item is inserted above it should render the format in that item's input
 
 ## 4. Model: carets anchored by id
 

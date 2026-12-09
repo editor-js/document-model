@@ -94,6 +94,9 @@ interface NodeIdentityAPI {
 | `DataNodeRemoved` | Unregister every id of the block for which `resolveKey` returns undefined. |
 | `CaretAdapter` (selection → index) | element → id → `resolveKey`. |
 | `CaretAdapter` (index → selection) | `resolveId(index.dataKey)` → element. |
+| `CaretAdapter.findInput(blockIndex, key)`, also used by `FormattingAdapter` | Block index → block id as today, then `resolveId(key)` → element, falling back to the pending map. |
+
+`FormattingAdapter` needs no change of its own. It stores no keys: for a `TextFormatted` or `TextUnformatted` event it finds the input through `findInput` and reads fragments through `EditorAPI` with the event's key, all in the same tick, so the key is current. Ids only matter where something is kept between events, which is the registry and the carets.
 
 ### Adapters update before notifying the tool
 
