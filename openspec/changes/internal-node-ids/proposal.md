@@ -5,7 +5,7 @@ Inputs and carets are bound to block data by key path (`items.2.content`). Inser
 ## What Changes
 
 - The model gives every text and value node an internal, opaque node id, unique within the model instance. Ids are never serialized, never put into collaboration operations or saved data, and never exposed to tools.
-- The model computes a node's current key on demand (from links to its parent container), and can translate key → id and id → key. Both translations are cached per block and the cache is invalidated on any data node insert or remove.
+- The model computes a node's current key on demand (from links to its parent container), and can translate key → id and id → key. Both translations are cached per block, and the cache is cleared on any change to the block's structure, including nodes created by `insertText` or `updateValue` on a missing key.
 - Model events don't change. Each event carries the node's current key, computed when it is dispatched, and adapters translate that key to an id when they handle the event.
 - Adapter plugins receive a node-identity service for the translations. `EditorAPI`, which tools receive, does not get it.
 - `InputsRegistry` is keyed by node id instead of data key. Because nothing in the adapters is stored by key, nothing needs re-keying when array elements shift.
@@ -14,7 +14,7 @@ Inputs and carets are bound to block data by key path (`items.2.content`). Inser
 - The SDK base adapter runs its own model update handling before notifying the tool with `KeyAdded`, `KeyRemoved` or `ValueNodeChanged`. On removal the adapter unregisters the removed node's inputs first, so a tool's `setInput(key, undefined)` in its `KeyRemoved` handler can't hit the element that has shifted into that key.
 - `setInput(key, element)` for a key with no node yet keeps a pending binding, resolved to an id when the node is created. It never creates the node itself.
 - **BREAKING** (`@editorjs/dom-adapters`): the public `DOMBlockToolAdapter.getAttachedInputs()` and `getInput(key)` are removed. Neither has had a caller since `CaretAdapter` switched to `InputsRegistry` (#127), and neither is part of the SDK adapter contract. Adapters look inputs up in the registry, so nothing keyed by id is exposed to tools.
-- Tools, `EditorAPI`, collaboration operations, undo and the saved data format stay key-based and are unchanged.
+- Tools, `EditorAPI`, collaboration operations, undo and the saved data format stay key-based. Their APIs and formats don't change; operations and undo entries from nodes in shifted array items now get the correct key.
 
 ## Alternatives Considered
 

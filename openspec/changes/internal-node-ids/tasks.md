@@ -6,7 +6,7 @@
 
 - [ ] 1.1 Write failing `BlockNode` integration tests: text and value events of a node should carry its current key after inserts and removes before it in an array, including nested arrays; a removed node should dispatch no events
 - [ ] 1.2 Add parent links to `BlockNode` (a `WeakMap` from each container and node to its parent, with the key for object children only) and compute a node's key from them when its events are dispatched, instead of capturing it at creation
-- [ ] 1.3 Add the branded `NodeId` type to `model-types` and export it internally, not from `@editorjs/sdk`'s tool-facing types
+- [ ] 1.3 Add `NodeId` to `model-types` as `Nominal<string, 'NodeId'>`, like `DataKey`
 - [ ] 1.4 Write failing `BlockNode` tests:
   - should assign a unique id to every text and value node, including nodes created with `createDataNode`, `insertText` and `updateValue` on missing keys
   - should not include ids in `serialized` or in events
@@ -21,7 +21,7 @@
 
 ## 2. SDK and core: node-identity service
 
-- [ ] 2.1 Add `NodeIdentityAPI` to the SDK, and `EditorjsAdapterPluginParams` extending `EditorjsPluginParams` with a `nodeIdentity` field; type `EditorjsAdapterPluginConstructor` with it
+- [ ] 2.1 Re-export `NodeId` from `@editorjs/sdk`, and add `NodeIdentityAPI` there, and `EditorjsAdapterPluginParams` extending `EditorjsPluginParams` with a `nodeIdentity` field; type `EditorjsAdapterPluginConstructor` with it
 - [ ] 2.2 Write a failing core test that the adapter plugin receives the service and block tools don't
 - [ ] 2.3 Pass `nodeIdentity` from core's `#initializeAdapter`, backed by `EditorJSModel.resolveId`/`resolveKey`, and hand it to `DOMBlockToolAdapter` and `CaretAdapter` in the DOM adapter plugin
 - [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, and that `handleModelUpdate` runs before the tool is notified
