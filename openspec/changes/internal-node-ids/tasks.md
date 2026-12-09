@@ -1,6 +1,6 @@
 ## 0. Preconditions
 
-- [ ] 0.1 Check that `add-data-node-operations` (#211) is implemented on `main`: data node inserts, removes and value changes are operations and undoable, and `createDataNode` on a built block dispatches synchronously. Stop if it isn't
+- [ ] 0.1 Check that `add-data-node-operations` (#211) is implemented on `main`: data node inserts, removes and value changes are operations and undoable, and `createDataNode` on a built block dispatches synchronously (D2), which keys computed at dispatch rely on. Stop if it isn't
 
 ## 1. Model: node identity
 
@@ -16,7 +16,8 @@
 - [ ] 1.5 Generate ids per model instance (a counter) and keep `id ↔ node` maps in `BlockNode`
 - [ ] 1.6 Add per-block `id → key` and `key → id` caches, cleared before the event of every data node insert or remove, and when `insertText` or `updateValue` creates a node. Write tests that a cached key is not returned after a shift, and that a key cached as missing resolves once `insertText` creates its node
 - [ ] 1.7 Expose `resolveId(blockId, key)` and `resolveKey(blockId, id)` on `EditorDocument` and `EditorJSModel`
-- [ ] 1.8 Write a core `UndoRedoManager` test: after an item is inserted above item B, typing into B and undoing should remove the text from B and leave the other items unchanged
+- [ ] 1.8 Write a `collaboration-manager` test: after an item is inserted above item B, typing into B should produce an operation with B's current key
+- [ ] 1.9 Write a core `UndoRedoManager` test: after an item is inserted above item B, typing into B and undoing should remove the text from B and leave the other items unchanged
 
 ## 2. SDK and core: node-identity service
 

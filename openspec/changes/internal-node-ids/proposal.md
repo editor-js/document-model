@@ -38,5 +38,5 @@ None.
 
 - Code: `packages/model` (`BlockNode`, `EditorDocument`, `EditorJSModel`, `CaretManagement`), `packages/model-types` (`NodeId` type), `packages/sdk` (adapter plugin params), `packages/core` (passing the service to the adapter plugin), `packages/dom-adapters` (`InputsRegistry`, `DOMBlockToolAdapter`, `CaretAdapter`, and `FormattingAdapter`, which finds inputs through `CaretAdapter.findInput`).
 - Depends on: `add-data-node-operations` (#211), implemented first.
-- Not affected: `collaboration-manager`. Model events and operations are unchanged, so no node id can reach operations.
+- `collaboration-manager`: no code changes, and no node id can reach operations. But operations built from events of nodes in shifted array items now carry the node's current key instead of the stale one, which fixes edits landing in the wrong item on other clients.
 - Docs: `docs/input-handling.md`, `docs/model.md` and `docs/diagrams/block-adapter-input-flow.mmd` describe inputs bound by data key; `docs/model.md` and `docs/diagrams/caret-selection-flow.mmd` describe carets by key. They need notes that inputs and carets are bound by node id internally. Nothing in `docs/` is superseded.
