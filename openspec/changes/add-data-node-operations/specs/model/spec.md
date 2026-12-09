@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Data node event attribution
-The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on an already constructed `BlockNode` synchronously, so the event carries the `userId` of the `EditorJSModel` call that caused it. Data nodes created while a `BlockNode` is being constructed SHALL still dispatch `DataNodeAddedEvent` after the block's `BlockAddedEvent`, marked as initialization events. `EditorDocument` and `EditorJSModel` SHALL keep the marker when they re-dispatch the event.
+The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on an already constructed `BlockNode` synchronously, so the event carries the `userId` of the `EditorJSModel` call that caused it. Data nodes created while a `BlockNode` is being constructed SHALL still dispatch `DataNodeAddedEvent` after the block's `BlockAddedEvent`, marked as initialization events. `BlockNode`, `EditorDocument` and `EditorJSModel` SHALL re-dispatch every child `BaseDocumentEvent` through `withIndex`, so the marker, and any other detail field an event class carries, is kept at every level.
 
 #### Scenario: Explicit data node creation is attributed
 - **GIVEN** a block exists at index 0

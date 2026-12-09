@@ -9,7 +9,7 @@ The system SHALL expose on `DataNodeAddedEvent` a boolean `detail.isInitializati
 - **THEN** it can tell a node created as part of a new block (`true`) from a node added to an existing block (`false`)
 
 ### Requirement: Re-creating an event with a new index
-The system SHALL provide `BaseDocumentEvent.withIndex(index, userId)`, which returns an event of the same class with the given index and `userId` and the same action and data. An event class with additional detail fields SHALL override it to carry them over, and `DataNodeAddedEvent` SHALL carry over `isInitialization`.
+The system SHALL provide `BaseDocumentEvent.withIndex(index, userId)`, which returns an event of the same class with the given index and `userId` and the same action and data. When `userId` is omitted, the event's own `userId` SHALL be kept. An event class with additional detail fields SHALL override it to carry them over, and `DataNodeAddedEvent` SHALL carry over `isInitialization`.
 
 #### Scenario: Re-indexed initialization event keeps its marker
 - **GIVEN** a `DataNodeAddedEvent` with `isInitialization: true`

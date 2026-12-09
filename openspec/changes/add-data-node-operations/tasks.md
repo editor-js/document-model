@@ -8,8 +8,8 @@
 - [ ] 1.2 Add the `isInitialization` detail field to `DataNodeAddedEvent`, as a fourth constructor parameter after `userId`; write failing specs for `BaseDocumentEvent.withIndex(index, userId)` (same class, action and data; `DataNodeAddedEvent` keeps the marker) and implement it with the `DataNodeAddedEvent` override
 - [ ] 1.3 Write failing `BlockNode` specs: `createDataNode` on a constructed block dispatches synchronously and unmarked; nodes created in `#initialize` dispatch after construction, marked
 - [ ] 1.4 Split `BlockNode.createDataNode` so that only `#initialize` keeps the microtask and sets the marker
-- [ ] 1.5 Write failing `EditorDocument` / `EditorJSModel` specs: a re-dispatched `DataNodeAddedEvent` keeps the marker, other re-dispatched events keep their data, and an explicit `createDataNode('user-1', …)` arrives with `userId: 'user-1'`
-- [ ] 1.6 Replace the generic `new ctor(…)` calls in `EditorDocument#listenAndBubbleBlockEvent` and `EditorJSModel#listenAndBubbleDocumentEvents` with `event.withIndex(…)`; `EditorDocument` passes `event.detail.userId` through and `EditorJSModel` passes the context `userId`
+- [ ] 1.5 Write failing `EditorDocument` / `EditorJSModel` specs: a re-dispatched `DataNodeAddedEvent` keeps the marker at the `EditorDocument` and `EditorJSModel` levels, text, value and plugin-data events re-dispatched by `BlockNode` and `EditorDocument` keep their data and `userId`, and an explicit `createDataNode('user-1', …)` arrives with `userId: 'user-1'`
+- [ ] 1.6 Replace every re-dispatch of a child event with `event.withIndex(…)`: `BlockNode#listenAndBubbleTextNodeEvent`, `#listenAndBubbleValueNodeEvent`, `#listenAndBubblePluginDataEvent`, `EditorDocument#listenAndBubbleBlockEvent` (keeping the event's `userId`) and `EditorJSModel#listenAndBubbleDocumentEvents` (passing the context `userId`); leave the `CaretManagerCaretUpdatedEvent` re-dispatch as it is
 
 ## 2. Model replay by DataIndex
 

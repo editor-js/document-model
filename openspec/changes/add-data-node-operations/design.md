@@ -30,9 +30,20 @@ Two undo managers consume model events. `core`'s `UndoRedoManager` records raw e
 
 `DataNodeAddedEvent` therefore gets a boolean marker, `detail.isInitialization`. `BlockNode` sets it for events dispatched from `#initialize`. `CollaborationManager` and core's `UndoRedoManager` skip marked events entirely: no operation, no undo entry and no transform of the undo stacks. `BlockToolAdapter` does not look at the marker.
 
-The marker would be lost when the event bubbles, because both bubbling sites re-create events through one generic constructor call. `EditorDocument#listenAndBubbleBlockEvent` calls `new ctor(completeIndex, event.detail.data)`, without a `userId`. `EditorJSModel#listenAndBubbleDocumentEvents` calls `new ctor(index, event.detail.data, userId)`, with the `userId` read from `getContext()`. Passing a fourth argument there would pass it to every event class.
+The marker would be lost when the event bubbles. Every layer of the model re-creates a child's event with a wider index, and each does it differently:
 
-`DataNodeAddedEvent` takes the marker as a fourth constructor parameter, after `userId`: `(index, data, userId, isInitialization = false)`. Other event classes are unchanged. `BaseDocumentEvent` gains `withIndex(index, userId)`, which returns a copy of the event with the new index and `userId` and by default calls `new ctor(index, data, userId)`. `DataNodeAddedEvent` overrides it to keep `isInitialization`. Both bubbling sites call `event.withIndex(…)` instead of the generic constructor. `EditorDocument` passes `event.detail.userId` through, and `EditorJSModel` still sets the final `userId` from the context. The next event class with an extra field only overrides `withIndex`, instead of adding an `instanceof` check at both sites.
+- `BlockNode#listenAndBubbleTextNodeEvent` calls `new ctor(index, event.detail.data)`, without a `userId`.
+- `BlockNode#listenAndBubbleValueNodeEvent` and `#listenAndBubblePluginDataEvent` construct a `ValueModifiedEvent` / `PluginDataModifiedEvent` by name, with the `userId` read from `getContext()`.
+- `EditorDocument#listenAndBubbleBlockEvent` calls `new ctor(completeIndex, event.detail.data)`, without a `userId`.
+- `EditorJSModel#listenAndBubbleDocumentEvents` calls `new ctor(index, event.detail.data, userId)`, with the `userId` read from `getContext()`.
+
+Passing a fourth argument through a generic constructor call would pass it to every event class.
+
+`DataNodeAddedEvent` takes the marker as a fourth constructor parameter, after `userId`: `(index, data, userId, isInitialization = false)`. Other event classes are unchanged. `BaseDocumentEvent` gains `withIndex(index, userId = this.detail.userId)`, which returns an event of the same class with the new index and `userId` and the same action and data. By default it calls `new ctor(index, data, userId)`. A class with extra detail fields overrides it, and `DataNodeAddedEvent` does so to keep `isInitialization`.
+
+`withIndex` becomes the only way the model re-dispatches a child's event: all five sites above call `event.withIndex(…)`. The `BlockNode` and `EditorDocument` sites keep the event's own `userId` (the default), and `EditorJSModel` passes the context `userId`, as now. This also stops `BlockNode` and `EditorDocument` from dropping `userId` on the way up. The next event class with an extra field only overrides `withIndex`, instead of adding an `instanceof` check at each site.
+
+`CaretManager`'s `CaretManagerCaretUpdatedEvent`, re-dispatched in `EditorJSModel`'s constructor, is not a `BaseDocumentEvent` and has no index, so it keeps its constructor call. The `internal-node-ids` change (#213) changes how the `BlockNode` sites compute the key; it only changes the index passed to `withIndex`.
 
 *Alternatives*: a separate `DataNodeInitializedEvent` class would make every adapter-side consumer map two classes to `KeyAdded`. Keeping the no-`userId` quirk would leave it impossible to tell an initialization event from a genuine one, and D2 removes the quirk anyway.
 
