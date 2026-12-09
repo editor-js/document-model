@@ -41,6 +41,8 @@ Tools get every `keydown` in their block and decide what to handle. A new behavi
 ### 2. Dispatched as a DOM `CustomEvent` on the tool's input element
 
 ```ts
+import type { DataKey, TextRange } from '@editorjs/sdk';
+
 export const EditorKeydownEventName = 'editor:keydown';
 
 export interface EditorInputEventDetail<E extends Event> {
@@ -49,9 +51,9 @@ export interface EditorInputEventDetail<E extends Event> {
   /** Data key of the input holding the selection start */
   key: DataKey;
   /** Selection offsets inside `key`; collapsed caret → [n, n] */
-  range: [number, number];
+  range: TextRange;
   /** Every input of this block the selection touches, in document order */
-  inputs: Array<{ key: DataKey; range: [number, number] }>;
+  inputs: Array<{ key: DataKey; range: TextRange }>;
 }
 
 export class EditorKeydownEvent extends CustomEvent<EditorInputEventDetail<KeyboardEvent>> {}
