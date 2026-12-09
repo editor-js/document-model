@@ -228,9 +228,11 @@ export class CaretAdapter {
         continue;
       }
 
-      segments.push(Index.text([{ blockIndex,
+      segments.push(Index.text([{
+        blockIndex,
         dataKey: createDataKey(dataKeyStr),
-        textRange }]));
+        textRange,
+      }]));
     }
 
     /**

@@ -65,8 +65,10 @@ function mockDOMParser(): () => void {
     public parseFromString(html: string): ParsedDocumentStub {
       return {
         body: {
-          childNodes: [{ nodeType: TEXT_NODE,
-            textContent: html }],
+          childNodes: [{
+            nodeType: TEXT_NODE,
+            textContent: html,
+          }],
         },
       };
     }

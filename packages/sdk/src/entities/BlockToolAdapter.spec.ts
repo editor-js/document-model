@@ -64,9 +64,11 @@ function createAdapter(): Harness {
 
   adapter.setBlockId(blockId);
 
-  return { adapter,
+  return {
+    adapter,
     model,
-    eventBus };
+    eventBus,
+  };
 }
 
 /**

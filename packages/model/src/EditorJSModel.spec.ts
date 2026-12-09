@@ -56,10 +56,14 @@ describe('EditorJSModel', () => {
       model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
       model.initializeDocument({
         blocks: [
-          { name: 'paragraph',
-            data: {} },
-          { name: 'header',
-            data: {} },
+          {
+            name: 'paragraph',
+            data: {},
+          },
+          {
+            name: 'header',
+            data: {},
+          },
         ],
       });
     });
@@ -100,10 +104,14 @@ describe('EditorJSModel', () => {
       model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
       model.initializeDocument({
         blocks: [
-          { name: 'paragraph',
-            data: {} },
-          { name: 'header',
-            data: {} },
+          {
+            name: 'paragraph',
+            data: {},
+          },
+          {
+            name: 'header',
+            data: {},
+          },
         ],
       });
     });
@@ -134,10 +142,14 @@ describe('EditorJSModel', () => {
       model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
       model.initializeDocument({
         blocks: [
-          { name: 'paragraph',
-            data: {} },
-          { name: 'header',
-            data: {} },
+          {
+            name: 'paragraph',
+            data: {},
+          },
+          {
+            name: 'header',
+            data: {},
+          },
         ],
       });
     });
@@ -180,8 +192,12 @@ describe('EditorJSModel', () => {
         blocks: [
           {
             name: 'paragraph',
-            data: { text: { $t: 't',
-              value: '' } },
+            data: {
+              text: {
+                $t: 't',
+                value: '',
+              },
+            },
           },
         ],
       });
@@ -220,8 +236,10 @@ describe('EditorJSModel', () => {
           {
             name: 'paragraph',
             data: {
-              text: { $t: 't',
-                value: 'hello' },
+              text: {
+                $t: 't',
+                value: 'hello',
+              },
             },
           },
         ],
@@ -270,10 +288,12 @@ describe('EditorJSModel', () => {
         },
       },
     ];
-    const currentCaretIndex = Index.text([{ blockIndex: 1,
+    const currentCaretIndex = Index.text([{
+      blockIndex: 1,
       dataKey: createDataKey('text'),
       textRange: [3, 3],
-      documentId: documentId as DocumentId }]);
+      documentId: documentId as DocumentId,
+    }]);
     const remoteOperationIndex = currentCaretIndex.withTextRange([0, 0]);
 
     let model: EditorJSModel;

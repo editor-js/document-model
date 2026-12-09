@@ -334,8 +334,10 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
       blocksAPI.insert({ type: 'paragraph' });
       blocksAPI.insert({ type: 'header' });
 
-      blocksAPI.move({ toIndex: 0,
-        fromIndex: 1 });
+      blocksAPI.move({
+        toIndex: 0,
+        fromIndex: 1,
+      });
 
       expect(blocksAPI.getToolByIndex(0)).toBe('header');
     });
@@ -1143,12 +1145,20 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
       );
 
       expect(model.serialized.blocks[1].data.items as TextNodeSerialized[]).toEqual([
-        { text: { value: ' World',
-          fragments: [],
-          $t: 't' } },
-        { text: { value: 'Second Item',
-          fragments: [],
-          $t: 't' } },
+        {
+          text: {
+            value: ' World',
+            fragments: [],
+            $t: 't',
+          },
+        },
+        {
+          text: {
+            value: 'Second Item',
+            fragments: [],
+            $t: 't',
+          },
+        },
       ]);
     });
   });
@@ -1239,19 +1249,25 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
     it('should return undefined for a plugin that stores nothing on the block', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toBeUndefined();
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toBeUndefined();
     });
 
     it('should write and read plugin data by block index', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: 'intro' } });
+        data: { id: 'intro' },
+      });
 
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toEqual({ id: 'intro' });
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toEqual({ id: 'intro' });
     });
 
     it('should write and read plugin data by block id', () => {
@@ -1259,80 +1275,108 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
 
       const blockId = blocksAPI.getIdByIndex(0)!;
 
-      blocksAPI.updatePluginData({ block: blockId,
+      blocksAPI.updatePluginData({
+        block: blockId,
         plugin: 'anchors',
-        data: { id: 'intro' } });
+        data: { id: 'intro' },
+      });
 
-      expect(blocksAPI.getPluginData({ block: blockId,
-        plugin: 'anchors' })).toEqual({ id: 'intro' });
+      expect(blocksAPI.getPluginData({
+        block: blockId,
+        plugin: 'anchors',
+      })).toEqual({ id: 'intro' });
     });
 
     it('should return undefined once the last key of an entry is removed', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: 'intro' } });
-      blocksAPI.updatePluginData({ block: 0,
+        data: { id: 'intro' },
+      });
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: undefined } });
+        data: { id: undefined },
+      });
 
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toBeUndefined();
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toBeUndefined();
     });
 
     it('should return undefined for a plugin name that Object.prototype also answers to', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: 'intro' } });
+        data: { id: 'intro' },
+      });
 
       /**
        * The serialized plugins map is an ordinary object, so indexing it directly hands back
        * the inherited member for a plugin that stores nothing -- a function, where the caller
        * is told to expect data or undefined
        */
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'toString' })).toBeUndefined();
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'constructor' })).toBeUndefined();
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'toString',
+      })).toBeUndefined();
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'constructor',
+      })).toBeUndefined();
     });
 
     it('should hand back plugin data the caller can change without touching the document', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: 'intro' } });
+        data: { id: 'intro' },
+      });
 
-      const data = blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' }) as Record<string, unknown>;
+      const data = blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      }) as Record<string, unknown>;
 
       data.id = 'changed';
 
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toEqual({ id: 'intro' });
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toEqual({ id: 'intro' });
     });
 
     it('should record a read-modify-write as a change', () => {
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data: { id: 'intro' } });
+        data: { id: 'intro' },
+      });
 
-      const data = blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' }) as Record<string, unknown>;
+      const data = blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      }) as Record<string, unknown>;
 
       const events: unknown[] = [];
 
       model.addEventListener(EventType.Changed, e => events.push(e));
 
       data.id = 'changed';
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
-        data });
+        data,
+      });
 
       /**
        * Reading, changing and writing back is the obvious way to use these two methods
@@ -1340,8 +1384,10 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
        * reached neither collaborators nor the undo stack
        */
       expect(events).toHaveLength(1);
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toEqual({ id: 'changed' });
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toEqual({ id: 'changed' });
     });
 
     it('should attribute the change to the acting user', () => {
@@ -1351,17 +1397,21 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
 
       model.addEventListener(EventType.Changed, e => events.push(e));
 
-      blocksAPI.updatePluginData({ block: 0,
+      blocksAPI.updatePluginData({
+        block: 0,
         plugin: 'anchors',
         data: { id: 'intro' },
-        userId: 'other-user' });
+        userId: 'other-user',
+      });
 
       expect(events[0]).toHaveProperty('detail.userId', 'other-user');
     });
 
     it('should throw for a block id that does not exist', () => {
-      expect(() => blocksAPI.getPluginData({ block: 'missing',
-        plugin: 'anchors' })).toThrow('missing');
+      expect(() => blocksAPI.getPluginData({
+        block: 'missing',
+        plugin: 'anchors',
+      })).toThrow('missing');
     });
 
     it('should expose tune data from a converted v2 document through getPluginData', () => {
@@ -1385,19 +1435,27 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
 
       model.initializeDocument({ blocks });
 
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'anchors' })).toEqual({ id: 'intro' });
-      expect(blocksAPI.getPluginData({ block: 0,
-        plugin: 'alignment' })).toEqual({ value: 'left' });
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'anchors',
+      })).toEqual({ id: 'intro' });
+      expect(blocksAPI.getPluginData({
+        block: 0,
+        plugin: 'alignment',
+      })).toEqual({ value: 'left' });
     });
 
     it('should preserve plugin data when a block is moved', () => {
-      blocksAPI.insert({ type: 'paragraph',
-        plugins: { anchors: { id: 'first' } } });
+      blocksAPI.insert({
+        type: 'paragraph',
+        plugins: { anchors: { id: 'first' } },
+      });
       blocksAPI.insert({ type: 'paragraph' });
 
-      blocksAPI.move({ fromIndex: 0,
-        toIndex: 1 });
+      blocksAPI.move({
+        fromIndex: 0,
+        toIndex: 1,
+      });
 
       expect(model.serialized.blocks[1]).toEqual(expect.objectContaining({
         plugins: { anchors: { id: 'first' } },

@@ -250,8 +250,10 @@ describe('ToolsManager', () => {
        * Block tools without prepare(), registered synchronously
        * @param name - static name of the tool
        */
-      const blockTool = (name: string): ToolConstructable => ({ type: ToolType.Block,
-        name }) as unknown as ToolConstructable;
+      const blockTool = (name: string): ToolConstructable => ({
+        type: ToolType.Block,
+        name,
+      }) as unknown as ToolConstructable;
 
       await manager.prepareTools([[blockTool('first'), undefined], [blockTool('second'), undefined]]);
 

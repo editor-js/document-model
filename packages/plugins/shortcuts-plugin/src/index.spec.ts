@@ -86,9 +86,15 @@ describe('ShortcutsPlugin', () => {
   function pressKey(nativeEvent: Partial<KeyboardEvent> = {}): jest.Mock {
     const preventDefault = jest.fn();
 
-    bus().__fire(KEYDOWN_EVENT, { detail: { nativeEvent: { preventDefault,
-      isComposing: false,
-      ...nativeEvent } } } as unknown as Event);
+    bus().__fire(KEYDOWN_EVENT, {
+      detail: {
+        nativeEvent: {
+          preventDefault,
+          isComposing: false,
+          ...nativeEvent,
+        },
+      },
+    } as unknown as Event);
 
     return preventDefault;
   }

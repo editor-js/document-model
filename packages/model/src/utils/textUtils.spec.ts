@@ -43,8 +43,10 @@ describe('textUtils', () => {
 
     it('should shift fragment ranges by the offset', () => {
       const fragments: InlineFragment[] = [
-        { tool: 'bold' as InlineToolName,
-          range: [3, 7] },
+        {
+          tool: 'bold' as InlineToolName,
+          range: [3, 7],
+        },
       ];
 
       const result = sliceFragments(fragments, 3);

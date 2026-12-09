@@ -413,8 +413,10 @@ export default class Core {
       this.#throwIfDestroyedDuringInitialization();
     }
 
-    this.#pluginInstances.push({ name: plugin.name,
-      instance });
+    this.#pluginInstances.push({
+      name: plugin.name,
+      instance,
+    });
 
     if (instance.publicApi !== undefined) {
       this.#iocContainer.get(PluginRegistry).register(plugin.name, instance.publicApi);

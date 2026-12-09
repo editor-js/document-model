@@ -158,8 +158,14 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
     it('should replace the whole slice rather than deep-merging it', () => {
       const facade = createBlockFacade(
-        { plugins: { facadeProbe: { shortcut: 'CMD+B',
-          scope: 'inline' } } },
+        {
+          plugins: {
+            facadeProbe: {
+              shortcut: 'CMD+B',
+              scope: 'inline',
+            },
+          },
+        },
         { plugins: { facadeProbe: { shortcut: 'CMD+SHIFT+B' } } } as ToolOptions
       );
 

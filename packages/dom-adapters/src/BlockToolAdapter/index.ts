@@ -12,8 +12,10 @@ import type {
   BeforeInputUIEventPayload,
   CoreConfig, EditorAPI
 } from '@editorjs/sdk';
-import { BeforeInputUIEventName, BlockToolAdapter,
-  EventBus } from '@editorjs/sdk';
+import {
+  BeforeInputUIEventName, BlockToolAdapter,
+  EventBus
+} from '@editorjs/sdk';
 import { CaretAdapter } from '../CaretAdapter/index.js';
 import { FormattingAdapter } from '../FormattingAdapter/index.js';
 import {

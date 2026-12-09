@@ -59,10 +59,12 @@ describe('OTClient', () => {
 
       await client.connectDocument(stubDocument);
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 5],
-        documentId }]);
+        documentId,
+      }]);
 
       const remoteOp = new Operation(OperationType.Insert, index, { payload: 'hello' }, remoteUserId, 1);
 
@@ -81,10 +83,12 @@ describe('OTClient', () => {
 
       await client.connectDocument(stubDocument);
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 5],
-        documentId }]);
+        documentId,
+      }]);
 
       // Same userId as the local user — should be ignored
       const ownOp = new Operation(OperationType.Insert, index, { payload: 'hello' }, userId, 1);
@@ -141,13 +145,17 @@ describe('OTClient', () => {
 
       const index = Index.pluginData(0, createPluginDataName('anchors'), 'color', documentId);
 
-      await client.send(new Operation(OperationType.Modify, index, { payload: 'red',
-        prevPayload: undefined }, userId));
+      await client.send(new Operation(OperationType.Modify, index, {
+        payload: 'red',
+        prevPayload: undefined,
+      }, userId));
 
       MockWebSocket.lastInstance!.receiveFromServer({
         type: MessageType.Operation,
-        payload: new Operation(OperationType.Modify, index, { payload: 'blue',
-          prevPayload: undefined }, remoteUserId, 1).serialize(),
+        payload: new Operation(OperationType.Modify, index, {
+          payload: 'blue',
+          prevPayload: undefined,
+        }, remoteUserId, 1).serialize(),
       });
 
       /**
@@ -165,21 +173,27 @@ describe('OTClient', () => {
 
       const index = Index.pluginData(0, createPluginDataName('anchors'), 'color', documentId);
 
-      await client.send(new Operation(OperationType.Modify, index, { payload: 'red',
-        prevPayload: undefined }, userId));
+      await client.send(new Operation(OperationType.Modify, index, {
+        payload: 'red',
+        prevPayload: undefined,
+      }, userId));
 
       // The server echoes the local operation back with a revision, which is its acknowledgement.
       MockWebSocket.lastInstance!.receiveFromServer({
         type: MessageType.Operation,
-        payload: new Operation(OperationType.Modify, index, { payload: 'red',
-          prevPayload: undefined }, userId, 1).serialize(),
+        payload: new Operation(OperationType.Modify, index, {
+          payload: 'red',
+          prevPayload: undefined,
+        }, userId, 1).serialize(),
       });
       await Promise.resolve();
 
       MockWebSocket.lastInstance!.receiveFromServer({
         type: MessageType.Operation,
-        payload: new Operation(OperationType.Modify, index, { payload: 'blue',
-          prevPayload: 'red' }, remoteUserId, 2).serialize(),
+        payload: new Operation(OperationType.Modify, index, {
+          payload: 'blue',
+          prevPayload: 'red',
+        }, remoteUserId, 2).serialize(),
       });
 
       /**
@@ -248,10 +262,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       const op = new Operation(OperationType.Insert, index, { payload: 'x' }, userId);
 
@@ -272,10 +288,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       const op1 = new Operation(OperationType.Insert, index, { payload: 'a' }, userId);
       const op2 = new Operation(OperationType.Insert, index, { payload: 'b' }, userId);
@@ -303,10 +321,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       await Promise.all([
         client.send(new Operation(OperationType.Insert, index, { payload: 'a' }, userId)),
@@ -324,10 +344,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       const first = new Operation(OperationType.Insert, index, { payload: 'a' }, userId);
 
@@ -360,10 +382,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       await client.send(new Operation(OperationType.Insert, index, { payload: 'a' }, userId));
 
@@ -387,10 +411,12 @@ describe('OTClient', () => {
 
       const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
 
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       await client.send(new Operation(OperationType.Insert, index, { payload: 'a' }, userId));
 
@@ -473,10 +499,12 @@ describe('OTClient', () => {
 
       const socket = MockWebSocket.lastInstance!;
       const send = jest.spyOn(socket, 'send').mockImplementation(() => undefined);
-      const index = Index.text([{ blockIndex: 0,
+      const index = Index.text([{
+        blockIndex: 0,
         dataKey: createDataKey('text'),
         textRange: [0, 0],
-        documentId }]);
+        documentId,
+      }]);
 
       await client.send(new Operation(OperationType.Insert, index, { payload: 'a' }, userId, 0));
 

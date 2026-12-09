@@ -262,16 +262,20 @@ describe('BlockRenderer lifecycle', () => {
     emit: (event: unknown) => Promise<void>;
     signal: () => AbortSignal | undefined;
     dispatchEvent: jest.Mock;
-    adapter: { createBlockToolAdapter: jest.Mock;
-      destroyBlockToolAdapter: jest.Mock; };
+    adapter: {
+      createBlockToolAdapter: jest.Mock;
+      destroyBlockToolAdapter: jest.Mock;
+    };
   }
 
   /**
    * Creates a renderer whose model honours the abort signal, like a real EventTarget
    * @param createTool - returns the tool instance for each added block
    */
-  function setup(createTool: () => { render: () => Promise<unknown>;
-    destroy?: () => void; }): Setup {
+  function setup(createTool: () => {
+    render: () => Promise<unknown>;
+    destroy?: () => void;
+  }): Setup {
     let listener: ((event: unknown) => void | Promise<void>) | undefined;
     let listenerSignal: AbortSignal | undefined;
 
@@ -319,24 +323,30 @@ describe('BlockRenderer lifecycle', () => {
 
   const added = (id: string, blockIndex = 0): unknown => new BlockAddedEvent(
     { blockIndex } as unknown as BlockIndex,
-    { name: 'tool',
+    {
+      name: 'tool',
       id: id as BlockId,
-      data: {} },
+      data: {}
+    },
     USER_ID
   );
 
   const removed = (id: string, blockIndex = 0): unknown => new BlockRemovedEvent(
     { blockIndex } as unknown as BlockIndex,
-    { name: 'tool',
+    {
+      name: 'tool',
       id: id as BlockId,
-      data: {} },
+      data: {}
+    },
     USER_ID
   );
 
   it('should call tool destroy when its block is removed', async () => {
     const destroy = jest.fn();
-    const { emit, adapter, dispatchEvent } = setup(() => ({ render: () => Promise.resolve({}),
-      destroy }));
+    const { emit, adapter, dispatchEvent } = setup(() => ({
+      render: () => Promise.resolve({}),
+      destroy
+    }));
 
     await emit(added('a'));
     await emit(removed('a'));
@@ -348,8 +358,10 @@ describe('BlockRenderer lifecycle', () => {
 
   it('should destroy every remaining tool and block adapter on destroy without dispatching BlockRemovedCoreEvent', async () => {
     const destroy = jest.fn();
-    const { renderer, emit, adapter, dispatchEvent } = setup(() => ({ render: () => Promise.resolve({}),
-      destroy }));
+    const { renderer, emit, adapter, dispatchEvent } = setup(() => ({
+      render: () => Promise.resolve({}),
+      destroy
+    }));
 
     await emit(added('a', 0));
     await emit(added('b', 1));
@@ -365,8 +377,10 @@ describe('BlockRenderer lifecycle', () => {
 
   it('should not destroy a removed block again on destroy', async () => {
     const destroy = jest.fn();
-    const { renderer, emit } = setup(() => ({ render: () => Promise.resolve({}),
-      destroy }));
+    const { renderer, emit } = setup(() => ({
+      render: () => Promise.resolve({}),
+      destroy
+    }));
 
     await emit(added('a'));
     await emit(removed('a'));
@@ -456,8 +470,10 @@ describe('BlockRenderer lifecycle', () => {
 
   it('should keep releasing blocks when a block adapter fails to destroy', async () => {
     const destroy = jest.fn();
-    const { renderer, emit, adapter } = setup(() => ({ render: () => Promise.resolve({}),
-      destroy }));
+    const { renderer, emit, adapter } = setup(() => ({
+      render: () => Promise.resolve({}),
+      destroy
+    }));
 
     adapter.destroyBlockToolAdapter.mockImplementationOnce(() => {
       throw new Error('broken adapter');

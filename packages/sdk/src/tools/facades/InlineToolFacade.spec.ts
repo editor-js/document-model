@@ -40,8 +40,10 @@ function createFacade(destroy?: () => void): Probe {
     useToolOptions: {} as ToolOptions,
   });
 
-  return { facade,
-    constructed };
+  return {
+    facade,
+    constructed,
+  };
 }
 
 describe('InlineToolFacade', () => {
