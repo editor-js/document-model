@@ -1,0 +1,76 @@
+## ADDED Requirements
+
+### Requirement: Internal identity of block data nodes
+The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `NodeId` string when the node is created, unique within the model instance, and SHALL never put it into serialized block data, model events, collaboration operations or `EditorAPI` results. The model SHALL compute a node's current key from the node's position in the data tree whenever the key is needed, instead of storing it, and SHALL translate a key to a node id and a node id to a key, caching both translations per block and clearing the block's cache, before the change's event is dispatched, on every data node insert or remove, including nodes created by `insertText` or `updateValue` on a missing key.
+
+#### Scenario: Events of a node after an array insert before it
+- **GIVEN** a block with items `A`, `B`, `C` at `items.0`, `items.1`, `items.2`
+- **WHEN** an item is inserted at `items.1` and text is then inserted into `B`
+- **THEN** the text event carries the key `items.2.content`, and resolving that key gives the id `B` had before the insert
+
+#### Scenario: Events of a node after an array removal before it
+- **GIVEN** a block with items `A`, `B`, `C`
+- **WHEN** `items.0` is removed and the value of a node in `C` is then modified
+- **THEN** the value event carries a key under `items.1`
+
+#### Scenario: Translating keys and ids
+- **GIVEN** a block with a text node at `items.1.content`
+- **WHEN** the key is translated to an id, an item is inserted at `items.0`, and the id is translated back
+- **THEN** the id is unchanged and the key is `items.2.content`
+
+#### Scenario: Removed nodes have no key
+- **GIVEN** a node's id
+- **WHEN** the node is removed from the block and its id is translated to a key
+- **THEN** no key is returned and the removed node dispatches no further events
+
+#### Scenario: Ids are not serialized
+- **WHEN** a block with text and value nodes is serialized
+- **THEN** the serialized data contains no node ids
+
+### Requirement: Carets anchored by node identity
+The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
+
+#### Scenario: The caret stays in its item after an insert above it
+- **GIVEN** a caret at offset 2 of `items.1.content`
+- **WHEN** an item is inserted at `items.0`
+- **THEN** the caret's index is offset 2 of `items.2.content`, and a caret update event carrying that index is dispatched
+
+#### Scenario: A remote caret follows a local removal
+- **GIVEN** another user's caret in `items.2.content`
+- **WHEN** the local user removes `items.0`
+- **THEN** that caret's index is in `items.1.content`
+
+#### Scenario: Remote text changes are matched by node, not by key
+- **GIVEN** the current user's caret in an item whose key has shifted since the caret was set
+- **WHEN** another user inserts text before the caret in that item
+- **THEN** the caret's offset moves by the inserted length
+
+#### Scenario: The caret's node is removed
+- **GIVEN** a caret in `items.1.content`
+- **WHEN** `items.1` is removed
+- **THEN** the caret's index points to the block without a data key, and a caret update event is dispatched
+
+#### Scenario: The caret follows its block
+- **GIVEN** the current user's caret in the block at index 2
+- **WHEN** another user inserts a block at index 0
+- **THEN** the caret's index points to the same block at index 3, and a caret update event is dispatched
+
+#### Scenario: The caret's block is removed
+- **GIVEN** a caret in the block at index 2
+- **WHEN** that block is removed
+- **THEN** the caret's index points to the block at index 1, and a caret update event is dispatched
+
+#### Scenario: A node created by inserting text is found
+- **GIVEN** a key with no node, already looked up and resolved to no id
+- **WHEN** text is inserted at that key, creating the node
+- **THEN** resolving the key returns the new node's id
+
+#### Scenario: A selection across items follows them
+- **GIVEN** a selection from offset 2 of `items.1.content` to offset 3 of `items.2.content`
+- **WHEN** an item is inserted at `items.0`
+- **THEN** the selection is from offset 2 of `items.2.content` to offset 3 of `items.3.content`
+
+#### Scenario: An item inside a selection is removed
+- **GIVEN** a selection across `items.0.content`, `items.1.content` and `items.2.content`
+- **WHEN** `items.1` is removed
+- **THEN** the selection covers `items.0.content` and `items.1.content`, the remaining items, with their ranges unchanged
