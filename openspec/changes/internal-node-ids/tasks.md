@@ -43,12 +43,13 @@
   - the caret should keep its item after an insert or removal above it, for the current user's and for remote carets
   - it should move with remote text inserted before it in a shifted item
   - it should fall back to its block when its node is removed
+  - a selection across items should follow them after an insert above, and drop the segment of a removed item
   - it should follow its block when a block is inserted or removed above it
   - it should fall back to the previous block when its block is removed
   - a caret update event should be dispatched when its computed index changes, after a data node or a block insert or remove
-- [ ] 4.2 Store an internal anchor in `Caret` for indexes with a block (`blockId`, plus `nodeId` and `textRange` for text indexes), compute `index` and `toJSON()` from it through a resolver `CaretManager` gets from `EditorJSModel`, and translate in `update(index)`
+- [ ] 4.2 Store an internal anchor in `Caret` for indexes with a block, as a list of segments (`blockId`, plus `nodeId` and `textRange` for text segments) built from single and composite indexes, compute `index` and `toJSON()` from it through a resolver `CaretManager` gets from `EditorJSModel`, and translate in `update(index)`
 - [ ] 4.3 In `EditorJSModel`, match remote text events to carets by resolving the event's key to an id, remove the block-index shift on `BlockAdded`/`BlockRemoved`, and dispatch caret updates for carets whose computed index changed after a data node or block insert or remove
-- [ ] 4.4 Fall back to a block index when the anchored node is removed, and to the previous block when the anchored block is removed
+- [ ] 4.4 Drop the segments of removed nodes and blocks; when none are left, fall back to the block, or to the previous block when the block was removed
 
 ## 5. End-to-end
 

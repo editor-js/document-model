@@ -28,7 +28,7 @@ The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `N
 - **THEN** the serialized data contains no node ids
 
 ### Requirement: Carets anchored by node identity
-The system SHALL anchor a caret whose index has a block to the block's id internally, and a caret that points into a text node also to the node's id, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When the anchored node is removed, the caret SHALL fall back to an index of its block without a data key. When the anchored block is removed, the caret SHALL fall back to the previous block, or to no index when there is none.
+The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
 
 #### Scenario: The caret stays in its item after an insert above it
 - **GIVEN** a caret at offset 2 of `items.1.content`
@@ -64,3 +64,13 @@ The system SHALL anchor a caret whose index has a block to the block's id intern
 - **GIVEN** a key with no node, already looked up and resolved to no id
 - **WHEN** text is inserted at that key, creating the node
 - **THEN** resolving the key returns the new node's id
+
+#### Scenario: A selection across items follows them
+- **GIVEN** a selection from offset 2 of `items.1.content` to offset 3 of `items.2.content`
+- **WHEN** an item is inserted at `items.0`
+- **THEN** the selection is from offset 2 of `items.2.content` to offset 3 of `items.3.content`
+
+#### Scenario: An item inside a selection is removed
+- **GIVEN** a selection across `items.0.content`, `items.1.content` and `items.2.content`
+- **WHEN** `items.1` is removed
+- **THEN** the selection covers `items.0.content` and `items.1.content`, the remaining items, with their ranges unchanged
