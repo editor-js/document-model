@@ -26,7 +26,7 @@ The system SHALL group local operations into undo steps with the shared `UndoSte
 #### Scenario: Inputs a tool creates while its block is added are not recorded or sent
 - **GIVEN** a collaboration server is connected, and a block is added without its `text` key, by the local user's Enter at the end of a paragraph or by a remote user
 - **WHEN** the block's tool creates `text` in its constructor, and the local user later calls `undo()` and `redo()`
-- **THEN** no operation is sent for `text`, the redo stack isn't cleared by it, the Enter step holds only the block insert, and redo throws no `AlreadyExistingKeyError`
+- **THEN** no operation is sent for `text`, the redo stack isn't cleared by it, the Enter step holds only the block insert, and redo sends only the block insert, with no `Delete` or `Insert` for `text`
 
 #### Scenario: Any local change clears redo, replay doesn't
 - **GIVEN** a step has been undone, so the redo stack holds it

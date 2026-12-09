@@ -20,7 +20,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 
 - [ ] 2.1 Write failing tests for the model spec scenarios: a listener's change is delivered to every listener after the change that caused it, queued events keep their index and `userId`, a throwing listener doesn't stop queued events, caret events stay behind the changes before them, `isDispatching` is true during a dispatch and while the queue drains, and false otherwise, and all queued events are dispatched before the outermost dispatch returns (design D6)
 - [ ] 2.2 Queue `Changed` and `CaretManagerUpdated` events dispatched while another is being dispatched in `EditorJSModel` through one queue, drain it in order in a `finally`, keep updating caret state when changes are applied, and add a read-only `isDispatching` getter
-- [ ] 2.3 Write failing tests for the model spec "Inputs created while a block is added are initialization", then mark a `DataNodeAddedEvent` for block *X* produced while the model dispatches the `BlockAddedEvent` of *X* with `isInitialization` (from #211), delivered after `BlockAdded` through the queue (design D13)
+- [ ] 2.3 Write failing tests for the model spec "Inputs created while a block is added are initialization", then mark a `DataNodeAddedEvent` for block *X* produced while the model dispatches the `BlockAddedEvent` of *X* with `isInitialization` (from #211), matching *X* by its `BlockNode` and keeping the `userId`, delivered after `BlockAdded` through the queue (design D13). Write failing tests for "Events of removed blocks are not dispatched", then make `EditorDocument#listenAndBubbleBlockEvent` drop events from a block that is no longer in the document (design D6)
 - [ ] 2.4 Write a dom-adapters test for a `Changed` listener that inserts text and then moves the caret, checking the DOM text is updated before the selection is restored, and run the model, core, dom-adapters and e2e test suites to check that no listener relied on nested events arriving first (design R10)
 
 ## 3. Core's `UndoRedoManager`
@@ -46,23 +46,23 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should not record a Modified event on a PropertyIndex, and still clear the redo stack
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should undo and redo applying and removing an inline format
-  - should undo an Enter in a block with three inputs in one step, restoring their order
   - should not clear the redo stack with its own replay, including a data node the replay re-creates
   - should pause the debounce while events are buffered, keep a step open until 500 ms after the last buffer, and record the buffer before undo with both timers pending (design D7)
 - [ ] 3.3 Rebuild `UndoRedoManager` on `UndoStepGrouper`: push replayable local events (design D8), clear the redo stack when any local event arrives outside its own replay, and push each closed step onto the undo stack. `undo()` and `redo()` call the grouper's `flush()` first, and `destroy()` calls the grouper's `destroy()`. Remove `#batch`, `#canAddToBatch` and the debounce from the manager
 - [ ] 3.4 Record `TextFormatted`/`TextUnformatted` events as `{ value: { tool, data }, previous: null }` and `{ value: null, previous: { tool } }` (design D8)
-- [ ] 3.5 Write failing `DocumentAPI` tests for the core spec "Undo and redo requested during a model dispatch" (synchronous outside a dispatch, a microtask during one, two requests in order), then make `DocumentAPI.undo()`/`redo()` dispatch `core:undo`/`core:redo` with `queueMicrotask` while `model.isDispatching` is true and at once otherwise (design D6), and make `splitBlock` remove the inputs after the split from last to first (design R14)
+- [ ] 3.5 Write failing `DocumentAPI` tests for the core spec "Undo and redo requested during a model dispatch" (synchronous outside a dispatch, a microtask during one, two requests in order), then make `DocumentAPI.undo()`/`redo()` dispatch `core:undo`/`core:redo` with `queueMicrotask` while `model.isDispatching` is true and at once otherwise (design D6). Write a failing `BlockManager.spec.ts` test for the core spec "Splitting a block removes later inputs from last to first" (`c` is removed before `b`), then make `splitBlock` remove the inputs after the split from last to first (design R13)
 - [ ] 3.6 Write failing tests for re-applying block events (undo of Added and Removed, redo), then wrap a block event's data in a one-item list in `#apply` (design D5)
 - [ ] 3.7 Dispatch `core:document:replaced` from `BlocksManager.render()` and `BlocksManager.clear()`, and reset the manager on it (design D9)
 - [ ] 3.8 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/core`
 
 ## 4. Core integration tests (real model and BlocksManager)
 
-- [ ] 4.1 should undo a mid-paragraph Enter split in one step
+- [ ] 4.1 should undo a mid-paragraph Enter split in one step, and should undo an Enter in a block with three inputs in one step, restoring their order
 - [ ] 4.2 Write tests that pin why `DataNodeAddedEvent`s from building a block, including inputs that tools register, must be marked as initialization. Their comments should explain it (design D13, R2):
-  - should undo and redo a multi-change task that adds a block with text without AlreadyExistingKeyError
+  - should undo and redo a multi-change task that adds a block with text, emitting no `DataNodeRemoved` for its inputs on redo
   - should keep redo available after undoing a block removal, once the microtasks queued while re-adding the block have run
-  - should undo and redo Enter at the end of a paragraph, whose new block gets its `text` input from the Paragraph constructor, without AlreadyExistingKeyError
+  - should undo and redo Enter at the end of a paragraph, whose new block gets its `text` input from the Paragraph constructor, without replacing `text` on redo (no `DataNodeRemoved`)
+  - should undo a mid-paragraph Enter from `onModelUpdate` on its `TextRemoved`, and dispatch no event with `blockIndex` `-1` when the new block's construction microtask runs (design D6)
   - should not record a step or clear redo when a tool creates a missing input for a remote block or a loaded document
 - [ ] 4.3 Write tests for changes made from `onModelUpdate`, through a Core constructed with that callback (design D6):
   - should undo a listener's synchronous change in the same step as the user's change
@@ -93,7 +93,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should keep a step with its remaining operations when a remote operation cancels its first one
 - [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: push the data-node and value operations from #211 like any other operation and skip events marked as initialization (design D8, D13), clear the redo stack in `#handleEvent` for local events outside replay, after the remote branch and before the early return for events that don't become operations (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
 - [ ] 5.3 Replace `BatchedOperation.canAdd` with the shared typing rule, and update `BatchedOperation.spec.ts` (design D11)
-- [ ] 5.4 On top of #211's newest-first rebasing, make `UndoRedoManager.transformStack()` transform each operation of a step, keep those that aren't Neutral, build a new `BatchedOperation` from the first remaining one, and drop a step with none left without building an empty batch (design D12)
+- [ ] 5.4 Inside #211's fold in `UndoRedoManager.transformStacks()`, drop each operation of a step that becomes Neutral and carry the remote operation on past it, rebuild the step as a `BatchedOperation` from its remaining operations, and drop a step with none left without building an empty batch (design D12)
 - [ ] 5.5 Write OT tests for an Enter step and a paste step against remote inserts and removals in the text left in block 0 and block inserts or removals before it (supported), and a test that pins the known loss of a remote insert inside the text moved to block 1 (design R9). Its comment should name the follow-up: transforming block operations' payloads against text operations
 - [ ] 5.6 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/collaboration-manager`
 

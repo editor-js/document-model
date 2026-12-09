@@ -106,7 +106,7 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 #### Scenario: Block construction events are not recorded separately
 - **GIVEN** a block with text data is added as part of a multi-change task
 - **WHEN** that task is undone and then redone
-- **THEN** the block is removed and re-added with its data exactly once, with no `AlreadyExistingKeyError`, because the `DataNodeAddedEvent`s from building the block are marked as initialization events and are not recorded
+- **THEN** the block is removed and re-added with its data exactly once, with no `DataNodeRemoved` emitted for its inputs, because the `DataNodeAddedEvent`s from building the block are marked as initialization events and are not recorded
 
 #### Scenario: Undoing a block removal keeps redo available
 - **GIVEN** a step that removed a block with text data
@@ -116,7 +116,7 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 #### Scenario: Enter at the end of a paragraph
 - **GIVEN** Enter at the end of a paragraph adds a block with `data: {}`, and its tool creates the `text` input in its constructor
 - **WHEN** `undo()` and then `redo()` are called
-- **THEN** the step holds only the `BlockAddedEvent`, undo removes the block, and redo adds it again with no `AlreadyExistingKeyError`
+- **THEN** the step holds only the `BlockAddedEvent`, undo removes the block, and redo adds it again without replacing its `text` input: no `DataNodeRemoved` is emitted for it
 
 #### Scenario: Inputs a tool creates for a remote or loaded block
 - **GIVEN** the redo stack holds a step
