@@ -40,7 +40,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should record buffered events before undo when the task has not ended
   - should ignore remote events while a task is buffered
   - should clear the task timer and the debounce timer on destroy
-  - should undo several plugin-data writes made in one task in a single step
+  - should undo several plugin-data writes made in one task in a single step, including one `updatePluginData` call with two keys (plugin-block-data spec)
   - should batch keystrokes that share a buffer as typing
   - should record a buffer with a keystroke and a block change as one step
   - should not record a Modified event on a PropertyIndex, and still clear the redo stack
