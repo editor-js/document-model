@@ -35,10 +35,14 @@ const ANSWER = 42;
  * @param plugins - plugin constructors, in registration order
  */
 function initializePlugins(
-  plugins: { name: string;
-    ctor: new (params: EditorjsPluginParams) => object; }[]
-): { instances: object[];
-    api: EditorAPI; } {
+  plugins: {
+    name: string;
+    ctor: new (params: EditorjsPluginParams) => object;
+  }[]
+): {
+    instances: object[];
+    api: EditorAPI;
+  } {
   const registry = new PluginRegistry();
   const api = {
     get plugins() {
@@ -96,10 +100,14 @@ class LatePlugin {
 describe('PluginRegistry (integration with the API object handed to plugins)', () => {
   it('should expose a later plugin API to a plugin constructed before it', () => {
     const { instances } = initializePlugins([
-      { name: 'early',
-        ctor: EarlyPlugin },
-      { name: 'lateProbe',
-        ctor: LatePlugin },
+      {
+        name: 'early',
+        ctor: EarlyPlugin,
+      },
+      {
+        name: 'lateProbe',
+        ctor: LatePlugin,
+      },
     ]);
     const [early] = instances as [EarlyPlugin];
 
@@ -108,10 +116,14 @@ describe('PluginRegistry (integration with the API object handed to plugins)', (
 
   it('should yield undefined when a plugin reads another plugin API during construction', () => {
     const { instances } = initializePlugins([
-      { name: 'early',
-        ctor: EarlyPlugin },
-      { name: 'lateProbe',
-        ctor: LatePlugin },
+      {
+        name: 'early',
+        ctor: EarlyPlugin,
+      },
+      {
+        name: 'lateProbe',
+        ctor: LatePlugin,
+      },
     ]);
     const [early] = instances as [EarlyPlugin];
 
@@ -120,10 +132,14 @@ describe('PluginRegistry (integration with the API object handed to plugins)', (
 
   it('should expose a plugin API regardless of the order the plugins were registered in', () => {
     const reversed = initializePlugins([
-      { name: 'lateProbe',
-        ctor: LatePlugin },
-      { name: 'early',
-        ctor: EarlyPlugin },
+      {
+        name: 'lateProbe',
+        ctor: LatePlugin,
+      },
+      {
+        name: 'early',
+        ctor: EarlyPlugin,
+      },
     ]);
 
     expect(reversed.api.plugins.lateProbe?.answer()).toBe(ANSWER);
@@ -131,10 +147,14 @@ describe('PluginRegistry (integration with the API object handed to plugins)', (
 
   it('should fail initialization when two plugins share a name', () => {
     expect(() => initializePlugins([
-      { name: 'lateProbe',
-        ctor: LatePlugin },
-      { name: 'lateProbe',
-        ctor: LatePlugin },
+      {
+        name: 'lateProbe',
+        ctor: LatePlugin,
+      },
+      {
+        name: 'lateProbe',
+        ctor: LatePlugin,
+      },
     ])).toThrow(/lateProbe/);
   });
 });
