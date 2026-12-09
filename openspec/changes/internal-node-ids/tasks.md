@@ -22,7 +22,8 @@
 - [ ] 2.1 Add `NodeIdentityAPI` to the SDK and an adapter-plugin-only constructor parameter for it in `EditorjsAdapterPluginConstructor`
 - [ ] 2.2 Write a failing core test that the adapter plugin receives the service and block tools don't
 - [ ] 2.3 Pass the service from core to the adapter plugin, backed by `EditorJSModel.resolveId`/`resolveKey`
-- [ ] 2.4 Document in the adapter contract that model events must be handled synchronously
+- [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, and that `handleModelUpdate` runs before the tool is notified
+- [ ] 2.5 Write a failing test in `BlockToolAdapter.spec.ts` that `handleModelUpdate` runs before `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` are dispatched, then swap the order in the SDK base adapter
 
 ## 3. DOM adapters: id-keyed registry
 
@@ -31,9 +32,10 @@
 - [ ] 3.3 `DOMBlockToolAdapter.setInput`: resolve the key to an id and register, or keep a pending binding when there is no node. Never create nodes
 - [ ] 3.4 Write failing `DOMBlockToolAdapter` tests: a text event should be rendered in the input of the node at the event's key after a shift; removing an item should unregister only its inputs, not the input of the item that now has its key
 - [ ] 3.5 Route model text events to the element by resolving the event's key to an id. On `DataNodeRemoved`, unregister the block's ids that no longer resolve to a key. Resolve pending bindings on `DataNodeAdded`/`TextAdded` by the event's key
-- [ ] 3.6 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
-- [ ] 3.7 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
-- [ ] 3.8 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection
+- [ ] 3.6 Write failing tests for `setInput(key, undefined)`: removing `items.1` while the tool detaches `items.1.content` in its `KeyRemoved` handler should keep the input of the item now at `items.1` bound; detaching an existing node's input should unregister it. Then make detach a no-op for the key being removed, and resolve the key otherwise
+- [ ] 3.7 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
+- [ ] 3.8 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
+- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection
 
 ## 4. Model: carets anchored by id
 

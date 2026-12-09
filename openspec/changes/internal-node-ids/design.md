@@ -88,11 +88,25 @@ interface NodeIdentityAPI {
 | Path | How it uses the registry |
 |---|---|
 | `setInput(key, el)` | `resolveId(key)`, then register the element under that id. |
+| `setInput(key, undefined)` | While `KeyRemoved` for that key is being dispatched: nothing, the adapter has already unregistered the removed node's inputs. Otherwise: `resolveId(key)`, unregister that id, and drop a pending binding for the key. |
 | Model text event | `resolveId(event key)`, then find the element by that id. |
 | `beforeinput` | Walk from the target range to the nearest registered element, read its id, call `resolveKey`, then call `EditorAPI` with that key. |
 | `DataNodeRemoved` | Unregister every id of the block for which `resolveKey` returns undefined. |
 | `CaretAdapter` (selection → index) | element → id → `resolveKey`. |
 | `CaretAdapter` (index → selection) | `resolveId(index.dataKey)` → element. |
+
+### Adapters update before notifying the tool
+
+For a model event of its block, the SDK base adapter calls the subclass's `handleModelUpdate` first, then dispatches `KeyAdded`, `KeyRemoved` or `ValueNodeChanged` to the tool. Today the order is the reverse. The rule is the same for all three: the adapter updates its own state, then the tool reacts.
+
+Removals need it. On `DataNodeRemoved` the adapter unregisters the removed node's inputs before the tool hears about it, so the tool's `setInput(key, undefined)` in its `KeyRemoved` handler is a no-op. Resolving that key would hit the wrong input, because it may already belong to the next array element. A tool detaching an input of a node that still exists, outside a removal, resolves the key as usual.
+
+The flow stays user input → model update → DOM update:
+- The adapter's step touches only the registry, never the DOM; the tool still adds and removes its elements.
+- Between the adapter unregistering an input and the tool removing its element, the element is in the DOM but unbound. Both steps run synchronously in one dispatch, so no input or selection change can happen in between.
+- A tool that keeps a removed input around asynchronously, for an exit animation for example, should disable it in the `KeyRemoved` handler: typing into it no longer reaches the model.
+
+Nothing depends on the old order: `DOMBlockToolAdapter.handleModelUpdate` handles only text events, which produce no tool events.
 
 ### Carets are anchored by id
 
@@ -116,6 +130,7 @@ If `resolveId(key)` returns undefined, `setInput` stores the element under the k
 ## Risks / Trade-offs
 
 - **Pending bindings are keyed by key.** An array shift before the binding resolves leaves it stale. → Pending bindings are short-lived: tools attach array items after `KeyAdded`, when the node exists. Document that inputs for array items must be attached after their node exists.
+- **A subclass's `handleModelUpdate` runs before the tool reacts**, so it can't rely on the tool having attached or detached an input for that event. → Nothing does today; state it in the adapter contract.
 - **Adapters must handle events synchronously.** An event handled after a later structure change could have a key that now points to another node. → Adapters already handle model events synchronously. Document it in the adapter contract.
 - **Unregistering on removal visits every input of the block.** → Only on `DataNodeRemoved`, and blocks hold few inputs.
 - **Undo gives restored data new ids.** Nothing holding an id can follow a removed node back. → Inputs don't care: the tool attaches a new input on `KeyAdded`. Carets have already fallen back to the block. Only future id holders such as comment anchors need it, and they are a follow-up.

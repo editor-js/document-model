@@ -11,6 +11,7 @@ Inputs and carets are bound to block data by key path (`items.2.content`). Inser
 - `InputsRegistry` is keyed by node id instead of data key. Because nothing in the adapters is stored by key, nothing needs re-keying when array elements shift.
 - Carets are anchored by block id, and carets that point into a text node also by node id. Their index is computed when read, so local and remote carets stay in their own block and text node when blocks or array elements shift. Remote carets aren't synced between clients yet; this keeps them correct for when they are. When their node is removed, they fall back to the block; when their block is removed, to the previous block.
 - Undoing a removal inserts the data with new node ids. Restoring the old ids on undo, which future comment anchors may need, is left to a follow-up change.
+- The SDK base adapter runs its own model update handling before notifying the tool with `KeyAdded`, `KeyRemoved` or `ValueNodeChanged`. On removal the adapter unregisters the removed node's inputs first, so a tool's `setInput(key, undefined)` in its `KeyRemoved` handler can't hit the element that has shifted into that key.
 - `setInput(key, element)` for a key with no node yet keeps a pending binding, resolved to an id when the node is created. It never creates the node itself.
 - **BREAKING** (`@editorjs/dom-adapters`): the public `DOMBlockToolAdapter.getAttachedInputs()` and `getInput(key)` are removed. Neither has had a caller since `CaretAdapter` switched to `InputsRegistry` (#127), and neither is part of the SDK adapter contract. Adapters look inputs up in the registry, so nothing keyed by id is exposed to tools.
 - Tools, `EditorAPI`, collaboration operations, undo and the saved data format stay key-based and are unchanged.
@@ -30,7 +31,7 @@ None.
 ### Modified Capabilities
 
 - `model`: block data nodes get an internal identity, with key ↔ id translation and keys computed on demand. Carets are anchored by block and node id.
-- `sdk`: adapter plugins receive a node-identity service that tools don't.
+- `sdk`: adapter plugins receive a node-identity service that tools don't, and block tool adapters update their state before notifying tools.
 - `dom-adapters`: the input registry is keyed by node id, with pending bindings for keys that have no node yet.
 
 ## Impact

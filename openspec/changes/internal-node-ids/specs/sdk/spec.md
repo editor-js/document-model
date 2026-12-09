@@ -11,3 +11,11 @@ The system SHALL pass adapter plugins (`EditorjsAdapterPluginConstructor`) a `No
 #### Scenario: Tools can't reach node ids
 - **WHEN** a block tool is constructed
 - **THEN** neither its constructor options nor `EditorAPI` include the node-identity API
+
+### Requirement: Adapters update before notifying tools
+The system SHALL call a block tool adapter's `handleModelUpdate` for a model event of its block before dispatching the corresponding `KeyAddedEvent`, `KeyRemovedEvent` or `ValueNodeChangedEvent` to the tool.
+
+#### Scenario: Removal is handled before the tool hears about it
+- **GIVEN** a block tool adapter and a tool listening for `KeyRemoved`
+- **WHEN** a data node of the block is removed
+- **THEN** the adapter's `handleModelUpdate` runs before the tool's `KeyRemoved` listener

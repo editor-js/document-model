@@ -33,3 +33,16 @@ The system SHALL keep an input passed to `setInput` for a data key that has no n
 #### Scenario: Attaching an input doesn't write to the model
 - **WHEN** `setInput` is called for a key with no node
 - **THEN** no data node is created and no operation is produced
+
+### Requirement: Detaching inputs
+The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for the key being removed, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key and drop a pending binding for the key.
+
+#### Scenario: A tool detaches the input of a removed item
+- **GIVEN** inputs bound to `items.0.content`, `items.1.content` and `items.2.content` of a block
+- **WHEN** `items.1` is removed and the tool calls `setInput('items.1.content', undefined)` in its `KeyRemoved` handler
+- **THEN** the removed item's input is unregistered, and the input of the item now at `items.1` stays bound
+
+#### Scenario: A tool detaches the input of an existing node
+- **GIVEN** an input bound to `items.1.content`
+- **WHEN** the tool calls `setInput('items.1.content', undefined)` without any data change
+- **THEN** that input is unregistered and the node stays in the model
