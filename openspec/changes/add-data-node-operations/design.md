@@ -18,6 +18,7 @@ Two undo managers consume model events. `core`'s `UndoRedoManager` records raw e
 
 **Non-Goals**
 - Re-keying model listeners or `InputsRegistry` after an array splice (a separate change, see proposal).
+- Core undo of edits inside array items shifted by a splice. It depends on the re-keying change (D7).
 - Grouping several operations into one undo step in collaboration mode.
 - Fixing the client/server protocol (revision stamping, in-flight rebasing, explicit transform order). That is `fix-ot-client-convergence`, which this change depends on.
 
@@ -123,7 +124,7 @@ Every new rule is added to the existing `#transformAgainstDataOperation` branch,
 
 ### D7. Undo/redo
 
-`Operation.inverse()` already swaps Insert ↔ Delete with the same payload and swaps `payload` / `prevPayload` for Modify. With D3 and D4 in place, collaboration undo of a data operation works without new code. Core's `UndoRedoManager` replays `event.data` for Added/Removed (the raw subtree, which matches the model) and inverts Modified, so it works once D1 (skip the marker), D2 (attribution) and D4 (`modifyData`) are in place.
+`Operation.inverse()` already swaps Insert ↔ Delete with the same payload and swaps `payload` / `prevPayload` for Modify. With D3 and D4 in place, collaboration undo of a data operation works without new code. Core's `UndoRedoManager` replays `event.data` for Added/Removed (the raw subtree, which matches the model) and inverts Modified, so it works once D1 (skip the marker), D2 (attribution) and D4 (`modifyData`) are in place, for nodes that haven't moved. It is single-user and key-based by design: it ignores remote events and doesn't rebase anything, which is correct for local LIFO undo only as long as each recorded event carries the node's current key. After an array splice, nodes keep reporting the key they were created with, so core undo of edits inside shifted array items depends on the re-keying change.
 
 Collaboration undo also depends on the stacks being rebased correctly against remote operations, which D8 fixes.
 
