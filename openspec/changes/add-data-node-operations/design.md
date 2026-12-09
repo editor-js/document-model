@@ -126,11 +126,6 @@ For example, X inserts `meta = {url: 'a'}` while Y deletes `meta`. In either ser
 
 The same walk-through holds for X inserting `meta` while Y inserts `meta.url = 'b'`, with Y's write under the key instead of a Delete at it.
 
-For example, X inserts `meta = {url: 'a'}` and Y concurrently inserts `meta.url = 'b'`. In either server order, everyone ends with `{url: 'a'}`.
-
-- *Server takes X first.* Y is transformed against X, becomes `Neutral`, and is stored and broadcast as one. Client X ignores it. Client Y transforms incoming X against its unacknowledged Y, and X stays unchanged, replacing `meta`.
-- *Server takes Y first.* X is transformed against Y and stays unchanged. Client Y applies X after its acknowledgement. Client X transforms incoming Y against its unacknowledged X, and Y becomes `Neutral`.
-
 *Alternative*: last-writer-wins across levels, where an earlier ancestor write is kept and a later descendant write is applied inside it. That gives the descendant write a chance to win, but the client that sent the descendant write must then patch the incoming ancestor payload with its own write. For a text operation under the key, that means applying a text operation to a serialized subtree, which the transformer can't do without a model. The rules above need no payload rewriting and match how D5 treats deleted members.
 
 Every new rule is added to the existing `#transformAgainstDataOperation` branch, which `#applyTransformation` already dispatches to for any `DataIndex` `againstOp`. Text operations stop being returned unchanged there. Data operations transformed against *text* operations, and anything transformed against *block* operations, keep their current rules: `DataIndex` already has `withBlockIndex`.
