@@ -25,7 +25,7 @@ Tools receive `adapter`, `api`, `data`, `config`; they do not receive the `Event
 **Non-Goals:**
 
 - Forwarding `beforeinput`. See decision 5.
-- New defaults: block merging on Backspace/Delete, line breaks, the cross-input delete fix.
+- New defaults: line breaks, the cross-input delete fix. Block merging on Backspace/Delete is [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`), which lands before this change and adds it to the adapter's `beforeinput` handling.
 - Forwarding keys for selections spanning several blocks. Those stay with the editor's default handling.
 - Non-DOM adapters. This is a `@editorjs/dom-adapters` feature; keyboard input is a DOM concern.
 - Re-keying inputs when array data shifts (needed for correct `detail.key` in tools like List, tracked separately).
@@ -136,7 +136,7 @@ this.#wrapper.addEventListener('editor:keydown', (e) => {
 
 ## Risks / Trade-offs
 
-- **Mobile and IME gaps** (decision 5). Tools relying on Enter/Backspace get the editor's default on Android and during composition until `beforeinput` is forwarded.
+- **Mobile and IME gaps** (decision 5). Tools relying on Enter/Backspace get the editor's default on Android and during composition until `beforeinput` is forwarded. With [#208](https://github.com/editor-js/document-model/pull/208) in place that default includes merging: on those inputs a List cannot pre-empt it, so Backspace at the start of an item merges the List block into the block before it instead of merging the item into the previous item.
 - **Tools can break baseline editing.** A tool that cancels every `keydown` blocks typing in its block on desktop. That is the point of the API; the docs must say "cancel only what you handle".
 - **Keyboard traps.** A tool cancelling Tab unconditionally keeps focus in the editor. The guidance is to cancel only when the tool actually acts, but it is not enforced.
 - **Bubbling across nested blocks.** If blocks are ever nested, an outer tool's wrapper listener would see inner blocks' events. Nothing is nested today; a tool can check `detail.key` or call `stopPropagation()`.
