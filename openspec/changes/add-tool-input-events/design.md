@@ -36,6 +36,12 @@ Tools receive `adapter`, `api`, `data`, `config`; they do not receive the `Event
 
 Tools get every `keydown` in their block and decide what to handle. A new behaviour is a new branch in the tool's listener, not a new API.
 
+Two deliberate exceptions to "every":
+- **Lone modifiers are skipped.** A `keydown` whose `nativeEvent.key` is `Shift`, `Control`, `Alt` or `Meta` is not forwarded. Tools read modifiers from the flags of the key they handle (`shiftKey` on Tab, `metaKey` on Enter), so the modifier's own `keydown` carries nothing for them; skipping it saves a selection lookup and an event allocation. Combinations are unaffected: Shift+Tab still arrives as `Tab` with `shiftKey` set.
+- **Auto-repeat is forwarded on purpose.** Holding Backspace across several List items or holding Tab to keep indenting must run the tool's logic on every repeat. A tool that wants to ignore repeats checks `nativeEvent.repeat`.
+
+The remaining cost on the typing path — one selection lookup and one `CustomEvent` per forwarded key — is accepted.
+
 *Alternative rejected: one hook per intent* (`split`, `merge`, `indent`, `line-break`). Every new key would need a new API.
 
 ### 2. Dispatched as a DOM `CustomEvent` on the tool's input element
