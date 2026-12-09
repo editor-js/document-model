@@ -18,7 +18,7 @@ Not in scope:
 - Backspace/Delete merging at a block boundary. [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`) adds it in the adapter's own `beforeinput` handling, in the same change, so it is not a follow-up of this one. **#208 lands first**; this change is written against an adapter that already merges on Backspace/Delete. Together they leave a gap: on desktop a tool pre-empts the merge by cancelling `editor:keydown` (no `beforeinput` follows), but on Android and during IME input `keydown` is unreliable, so a List cannot pre-empt it and Backspace at the start of an item merges the **blocks** instead of the items. The gap closes only when `editor:beforeinput` is forwarded.
 - `insertLineBreak` handling (still a `@todo` default).
 - Fixing the default for a selection spanning several inputs of one block, which deletes the whole block. Tools can pre-empt Backspace/Delete through this API; the default is a separate bug.
-- Re-keying inputs after array data shifts. `detail.key` is read from the `InputsRegistry`, so it is only as correct as the registry; that is a separate model/adapter fix.
+- Re-keying inputs after array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`), which re-keys `InputsRegistry` by node id and adds `resolveKey`. It is independent of this change — neither needs the other to land — but the List tool depends on it: until it lands, `detail.key` is read from the registry and goes stale for items after an inserted or removed one. Once it lands, `detail.key` and `inputs[].key` are computed with `resolveKey` at dispatch time.
 
 ## Capabilities
 

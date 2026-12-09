@@ -28,7 +28,7 @@ Tools receive `adapter`, `api`, `data`, `config`; they do not receive the `Event
 - New defaults: line breaks, the cross-input delete fix. Block merging on Backspace/Delete is [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`), which lands before this change and adds it to the adapter's `beforeinput` handling.
 - Forwarding keys for selections spanning several blocks. Those stay with the editor's default handling.
 - Non-DOM adapters. This is a `@editorjs/dom-adapters` feature; keyboard input is a DOM concern.
-- Re-keying inputs when array data shifts (needed for correct `detail.key` in tools like List, tracked separately).
+- Re-keying inputs when array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`). Independent of this change; a dependency of the List tool only.
 
 ## Decisions
 
@@ -70,6 +70,8 @@ The adapter dispatches on the input element registered for `key` (`bubbles: true
 - a single-input tool can listen on the input or on its wrapper;
 - a multi-input tool (List) listens once on its wrapper, and reads which item from `event.target` (DOM) or `detail.key` (model);
 - `dispatchEvent` returning `false` is the "handled" signal.
+
+`detail.key` and every `inputs[].key` are computed when the event is dispatched, never stored. Once [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`) lands, the adapter reads each input's node id from the registry and gets its current key with `resolveKey(blockId, nodeId)`; until then it reads the key the registry holds.
 
 *Why not dispatch on the adapter (`adapter.addEventListener('adapter:keydown', …)`)?* It would work, but makes tool authors subscribe to a non-DOM object. Dispatching on the element costs the same: the adapter already knows the element via `InputsRegistry`.
 
@@ -140,7 +142,7 @@ this.#wrapper.addEventListener('editor:keydown', (e) => {
 - **Tools can break baseline editing.** A tool that cancels every `keydown` blocks typing in its block on desktop. That is the point of the API; the docs must say "cancel only what you handle".
 - **Keyboard traps.** A tool cancelling Tab unconditionally keeps focus in the editor. The guidance is to cancel only when the tool actually acts, but it is not enforced.
 - **Bubbling across nested blocks.** If blocks are ever nested, an outer tool's wrapper listener would see inner blocks' events. Nothing is nested today; a tool can check `detail.key` or call `stopPropagation()`.
-- **`detail.key` correctness depends on the `InputsRegistry`.** Until inputs are re-keyed after array shifts, a tool with array data (List) gets stale keys for shifted items. `event.target` remains correct.
+- **`detail.key` correctness depends on [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`).** Until it lands, keys come from the `InputsRegistry`, so a tool with array data (List) gets stale keys for items after an inserted or removed one; `event.target` remains correct. #213 is independent of this change and a dependency of List only.
 - **Ordering relies on plugin initialization order.** If core ever initializes the adapter after other plugins, tool-first ordering silently flips. A spec scenario pins it.
 
 ## Open Questions

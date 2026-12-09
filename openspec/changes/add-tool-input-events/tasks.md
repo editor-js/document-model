@@ -7,7 +7,7 @@
 ## 2. Selection routing
 
 - [ ] 2.1 Write failing specs for resolving the document selection to `{ blockId, key, range, inputs }`: collapsed caret, selection across inputs of one block, selection across blocks (no result), selection outside registered inputs (no result), native event target other than the blocks holder while the selection is in an input — a plain `<button>`, a native `<input>`, and a `role="button" tabindex="0"` element inside a block, none under `contenteditable="false"` (no result)
-- [ ] 2.2 Implement the resolver on top of `InputsRegistry` and the existing range-clipping helpers
+- [ ] 2.2 Implement the resolver on top of `InputsRegistry` and the existing range-clipping helpers, computing keys at dispatch time: with `resolveKey(blockId, nodeId)` if [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`) has landed, from the registry's keys otherwise
 
 ## 3. keydown forwarding
 
