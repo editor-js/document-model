@@ -13,6 +13,11 @@
 - **WHEN** the queued event is dispatched
 - **THEN** it carries the index and `userId` of the change it describes, not of the event that was being dispatched
 
+#### Scenario: A queued input keeps its initialization marker
+- **GIVEN** a `Changed` listener creates data node `text` in block *X* when it receives the `BlockAddedEvent` of *X*, and `add-data-node-operations` marks that `DataNodeAddedEvent` as an initialization event
+- **WHEN** the dispatch finishes
+- **THEN** every listener has received the `BlockAddedEvent` first and then the `DataNodeAddedEvent` for `text`, still marked as an initialization event
+
 #### Scenario: A throwing listener doesn't stop queued events
 - **GIVEN** a listener makes a nested change and then throws while an event is being dispatched
 - **WHEN** the dispatch finishes (the `EventTarget` reports the listener's exception and carries on)
@@ -34,31 +39,6 @@
 - **THEN** every queued event has been dispatched, in the order the changes were applied
 
 Implemented in `src/EditorJSModel.ts` (`#listenAndBubbleDocumentEvents`), validated by `src/EditorJSModel.spec.ts`.
-
-### Requirement: Inputs created while a block is added are initialization
-`EditorJSModel` SHALL mark a `DataNodeAddedEvent` for a block as an initialization event (`detail.isInitialization`, from `add-data-node-operations`) when it is produced while the model dispatches that block's `BlockAddedEvent`, for example when the block's tool creates a missing input in its constructor. The block SHALL be matched by its `BlockNode`, not by the index in the event. The marked event SHALL keep its `userId` and SHALL be dispatched after the `BlockAddedEvent`, through the event queue. A `DataNodeAddedEvent` produced at any other time SHALL NOT be marked by this rule. This rule adds to the marking that `add-data-node-operations` specifies in "Data node event attribution" and doesn't change it.
-
-#### Scenario: A tool creates a missing input while its block is added
-- **GIVEN** a `Changed` listener creates data node `text` in block *X* with `createDataNode` when it receives the `BlockAddedEvent` of *X*, which was added with `data: {}`
-- **WHEN** the dispatch finishes
-- **THEN** every listener has received the `BlockAddedEvent` first and then a `DataNodeAddedEvent` for `text` marked as an initialization event
-
-#### Scenario: Creating an input outside a block's addition
-- **GIVEN** a constructed block, and no `BlockAddedEvent` for it is being dispatched
-- **WHEN** the local user creates a data node in it
-- **THEN** the `DataNodeAddedEvent` is not marked as an initialization event
-
-#### Scenario: The block's index shifts during its addition
-- **GIVEN** while the `BlockAddedEvent` of block *X* at index 1 is dispatched, one listener inserts a block at index 0, and then the tool of *X* creates its missing `text` input
-- **WHEN** the events are dispatched
-- **THEN** the `DataNodeAddedEvent` for `text` in *X*, now at index 2, is marked as an initialization event
-
-#### Scenario: Another block's addition doesn't mark the input
-- **GIVEN** a listener creates a data node in block *Y* while the `BlockAddedEvent` of block *X* is dispatched
-- **WHEN** the event is dispatched
-- **THEN** it is not marked as an initialization event
-
-Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` and `src/EditorJSModel.integration.spec.ts`.
 
 ### Requirement: Events of removed blocks are not dispatched
 `EditorDocument` SHALL NOT bubble an event from a `BlockNode` that is no longer one of its blocks, such as a `DataNodeAddedEvent` from the construction microtask of a block that was removed in the same task.

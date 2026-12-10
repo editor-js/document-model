@@ -17,13 +17,13 @@ Every user action in the editor runs synchronously inside one browser task: a ke
 
 **This change builds on `add-data-node-operations` (#211)**, which is stacked on `fix-ot-client-convergence` (#210). It takes the following from #211 and doesn't specify them again:
 
-- `DataNodeAddedEvent.detail.isInitialization`, set for data nodes created while a `BlockNode` is constructed and kept through bubbling by `BaseDocumentEvent.withIndex()`; both managers skip marked events;
+- `DataNodeAddedEvent.detail.isInitialization`, set for data nodes created while a `BlockNode` is constructed and for inputs a tool creates while its block's `BlockAdded` is dispatched (#211 D9), and kept through bubbling by `BaseDocumentEvent.withIndex()`; both managers skip marked events;
 - synchronous, attributed `DataNodeAdded` from `createDataNode` on a constructed block;
 - `modifyData` and replace-on-insert for a `DataIndex`, which make `api.blocks.updateValue` replayable;
 - data-node and value operations in collaboration (`Insert`/`Delete`/`Modify` on a `DataIndex`), their transform rules, array positions included;
 - rebasing the collaboration stacks newest entry first, each in its own document.
 
-On top of that, this change groups steps in both managers, orders model events, resets history on a replaced document, and marks the inputs that tools register while a block is added as initialization too (D13).
+On top of that, this change groups steps in both managers, orders model events, and resets history on a replaced document. D13 says how #211's marking of tool-created inputs works with the event queue.
 
 ## Goals / Non-Goals
 
@@ -33,7 +33,7 @@ On top of that, this change groups steps in both managers, orders model events, 
 - Typing keeps today's batching, under one typing rule for both managers (D11).
 - A multi-change action is always kept separate from typing that comes before it.
 - No event-payload change. Public additions: the `core:document:replaced` event (D9) and the `UndoStepGrouper` export (D10). `EditorJSModel` gets a read-only `isDispatching` getter that core uses (D6); the plugin `DocumentAPI` is unchanged.
-- Data-node and value changes, made undoable and collaborative by #211, are grouped like any other change. Inputs that tools register while a block is added are never recorded or sent (D13).
+- Data-node and value changes, made undoable and collaborative by #211, are grouped like any other change. Inputs that tools register while a block is added are never recorded or sent (#211 D9, D13).
 
 **Non-Goals:**
 - **Grouping across tasks.** Async actions, such as a file paste that waits for an upload, can't be grouped this way.
@@ -227,25 +227,11 @@ What changes for users:
 - **The fold is still an approximation** (R9): it never moves a remote edit into a block operation's payload.
 - **Data-node and value operations come from #211** (D8, D14). The grouper groups them like any other operation. #211 notes that they are never batched; that stops being true once this change lands.
 
-### D13. Inputs that tools register while a block is added are initialization too
+### D13. Inputs that tools register while a block is added keep their marker in the queue
 
-#211 marks the `DataNodeAdded` events of `BlockNode#initialize` with `isInitialization`, and both managers skip them. That doesn't cover the inputs a block tool creates for itself. `BlockRenderer` constructs the tool synchronously in its `BlockAdded` listener, and tools such as Paragraph and Header call `adapter.registerTextInputKey()` / `registerValueKey()` in their constructor. When the key is missing, the adapter creates it with `api.blocks.createData()`, which is attributed to the local user and isn't marked. A key is missing whenever a block is added with partial data: Enter at the start or end of a block inserts `data: {}`, and a loaded or remote document may lack keys.
+#211 (D9) marks a `DataNodeAdded` for block *X* that is produced while the model dispatches the `BlockAddedEvent` of *X*, such as the `text` input Paragraph creates in its constructor when the block was added with `data: {}`. Both managers skip it, so Enter at the end of a paragraph stays one step with `BlockAdded` only, and redo doesn't replace the input.
 
-Recorded and sent as a local change, such an input breaks three things:
-
-- **Redo replaces the input.** After Enter at the end of a paragraph, the step holds `BlockAdded` and the tool's `DataNodeAdded` for `text`. Redo adds the block, the tool creates `text` again, and replaying the recorded `DataNodeAdded` goes through `insertData`, which #211 makes replace an existing key. That emits `DataNodeRemoved` and `DataNodeAdded`, so the adapter re-creates the DOM input, and collaboration sends a `Delete` and an `Insert` for it. Without #211's replace, it would throw `AlreadyExistingKeyError`.
-- **Remote blocks.** A remote block without the key makes the local tool create it as the local user. That clears the redo stack, records an undo step that would remove an input from another user's block, and sends an operation to the server.
-- **Loading a document** with missing keys records a step and sends an operation for each such block.
-
-**Rule.** A `DataNodeAdded` event for block *X* that is produced while the model dispatches the `BlockAddedEvent` of *X* is marked `isInitialization`, like the events of `BlockNode#initialize`. It keeps its `userId` and is delivered after `BlockAdded` through the queue (D6). *X* is matched by its `BlockNode`, not by the index in the event, because a listener may insert a block before *X* during that dispatch and shift its index. `EditorJSModel` sets the marker when it re-dispatches the event, because only it knows which event it is dispatching; listeners on a `BlockNode` or `EditorDocument` don't see the marker, and none of them needs it. The model knows which event it is dispatching, so this needs no API and covers every path: user actions, undo and redo replay, remote blocks, loading, and tools that call `api.blocks.createData()` directly in their constructor.
-
-Inputs that tools create this way aren't sent to the OT server; every client's tool creates the same key with the same default. That is what happens on `main` today, where these events lose their `userId`, and this rule makes it explicit.
-
-*Alternative considered: an explicit flag from the adapter (`registerTextInputKey`/`registerValueKey` pass `isInitialization` through `api.blocks.createData()`).* Rejected: it adds an option to the public `BlocksAPI`, and it misses tools that call `createData` directly.
-
-*Alternative considered: skip replaying a `DataNodeAdded` whose key already exists.* Not enough on its own: it removes only the replace on redo, and remote blocks and loading would still record steps, clear redo and send operations.
-
-**Relation to #211.** #211's "Data node event attribution" marks the nodes created while a `BlockNode` is constructed and attributes `createDataNode` on a constructed block. This rule adds a second marked case and changes neither: an event it marks still carries its `userId`, and `createDataNode` outside a `BlockAdded` dispatch of the same block is still unmarked. It is specified here, as its own model requirement, and could move into #211 later.
+With the event queue (D6), that event is no longer dispatched inside the `BlockAdded` dispatch: it is queued and delivered after `BlockAdded` has reached every listener. #211 decides the marker when the event is produced, not when it is delivered, so the queue only has to keep the event as it was captured, marker included, like it keeps its index and `userId`. The managers then see `BlockAdded` first and the marked input after it, in the same buffer.
 
 ### D14. Data-node operations and their transforms come from #211
 
@@ -264,7 +250,7 @@ This change used to specify its own rules for transforming data-node inserts and
 ## Risks / Trade-offs
 
 - **[R1] Grouping is implicit.** Two unrelated programmatic changes made in the same task become one step, for example a plugin that edits on `core:ready` while the document is initialized. → Acceptable: it's rare, and one step is usually what's wanted. If it matters, it can be revisited with the explicit API.
-- **[R2] Undo and redo depend on initialization events being skipped** (#211, D13). If a `DataNodeAdded` that belongs to building a block weren't marked, redo of a step that added the block would replace the tool's input (re-creating it in the DOM and, in collaboration, sending a `Delete` and an `Insert`), and undo of a block removal would record the re-created block's data nodes as a new step and clear the redo stack. A plugin that adds an input to a new block from its own `BlockAdded` listener has that input treated as initialization too: not undoable and not sent. → Spec scenarios and integration tests for both paths and for inputs that tools register (Enter at the end of a paragraph, a remote block, loading), in both managers. Microtasks are flushed explicitly in those tests (`await Promise.resolve()` with `queueMicrotask` left unfaked), so they can't pass without the events being dispatched.
+- **[R2] Undo and redo depend on initialization events being skipped** (#211 D1 and D9, D13). If a `DataNodeAdded` that belongs to building a block weren't marked, redo of a step that added the block would replace the tool's input (re-creating it in the DOM and, in collaboration, sending a `Delete` and an `Insert`), and undo of a block removal would record the re-created block's data nodes as a new step and clear the redo stack. A plugin that adds an input to a new block from its own `BlockAdded` listener has that input treated as initialization too: not undoable and not sent. → Spec scenarios and integration tests for both paths and for inputs that tools register (Enter at the end of a paragraph, a remote block, loading), in both managers. Microtasks are flushed explicitly in those tests (`await Promise.resolve()` with `queueMicrotask` left unfaked), so they can't pass without the events being dispatched.
 - **[R3] Behaviour change for existing multi-change actions** (Enter, block conversion, inline formatting across inputs if it emits several events in one task). → Intended. The spec scenarios cover Enter, and the proposal states the change.
 - **[R4] Existing tests that make several changes in one task.** Tests that dispatch one event and then call `undo()` still pass, because `undo()` records the buffer first (D4). Tests that make several changes synchronously and expect separate steps don't, because those changes are now one task:
   - unit tests such as "should NOT batch Added events at non-sequential positions" in `UndoRedoManager.spec.ts`;
