@@ -40,18 +40,17 @@ Grouping also exposes an ordering bug: a change that a model listener, such as t
 <!-- none -->
 
 ### Modified Capabilities
-- `core`: the "Local undo/redo" requirement now groups the local changes collected between two task-end timer callbacks into one undo step through the shared grouper, records only replayable events, and resets history on `core:document:replaced`. The new scenarios cover Enter, multi-change tasks around typing, undo while events are still buffered, changes made by other model listeners, the typing rule, and how the task timer and the debounce interact.
+- `core`: the "Local undo/redo" requirement now groups the local changes collected between two task-end timer callbacks into one undo step through the shared grouper, records only replayable events, and resets history on `core:document:replaced`. The new scenarios cover Enter, multi-change tasks around typing, undo while events are still buffered, changes made by other model listeners, the typing rule, and how the task timer and the debounce interact. New requirements cover undo and redo requested during a model dispatch (`DocumentAPI`) and `splitBlock` removing later inputs from last to first.
 - `collaboration-manager`: "Batching rapid local edits" now uses the shared grouper and allows steps of several operations; "Remote operations transform the in-progress local batch" records buffered operations first; "Undo/redo stack rebasing against remote edits" keeps a step while any of its operations remains.
 - `sdk`: new requirements for `UndoStepGrouper` and the `core:document:replaced` event.
 - `plugin-block-data`: "Plugin data API" no longer says a call that writes several keys is several undo steps; each key is still its own modification, but modifications made in one task are one step. "Plugin data changes are undoable" states that plugin data changes are grouped by the same rules.
 - `model`: new requirements that `Changed` and caret events are dispatched in the order the changes were applied, with a read-only `isDispatching` getter, and that events of removed blocks are not dispatched.
-- `core`: new requirements for undo and redo requested during a model dispatch (`DocumentAPI`) and for `splitBlock` removing later inputs from last to first.
 
 ## Impact
 
 - **Code:**
   - `@editorjs/sdk`: `UndoStepGrouper` and `DocumentReplacedCoreEvent`.
-  - `@editorjs/model`: the event queue (with caret events) and `isDispatching` in `EditorJSModel`, and the `isInitialization` marking of data nodes created while a block's `BlockAdded` is dispatched.
+  - `@editorjs/model`: the event queue (with caret events, keeping the `isInitialization` marker #211 sets) and `isDispatching` in `EditorJSModel`, and the guard for events of removed blocks in `EditorDocument`.
   - `@editorjs/core`: `UndoRedoManager` on top of the grouper, with formatting recorded in a replayable shape, `DocumentAPI.undo()`/`redo()` run in a microtask during a model dispatch, the input removal order in `splitBlock`, and the `core:document:replaced` dispatch in `BlocksManager.render()`/`clear()`.
   - `@editorjs/collaboration-manager`: `CollaborationManager` on top of the grouper, with redo clearing on any local change (initialization events excepted), `BatchedOperation.canAdd` replaced by the shared typing rule, and stack rebasing that keeps partly cancelled steps.
   - Tests: unit tests per package, integration tests with a real model, shared scenarios run against both managers, and OT tests for Enter and paste steps against remote edits. Existing tests that make several changes in one task and expect separate steps, including core's plugin-data integration tests, now end the task between changes.

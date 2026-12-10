@@ -23,10 +23,10 @@ The system SHALL group local operations into undo steps with the shared `UndoSte
 - **WHEN** `undo()` is called once
 - **THEN** the block is restored with both inputs and their text, because the removed input was recorded as a `Delete` operation on its `DataIndex`
 
-#### Scenario: Inputs a tool creates while its block is added are not recorded or sent
-- **GIVEN** a collaboration server is connected, and a block is added without its `text` key, by the local user's Enter at the end of a paragraph or by a remote user
-- **WHEN** the block's tool creates `text` in its constructor, and the local user later calls `undo()` and `redo()`
-- **THEN** no operation is sent for `text`, the redo stack isn't cleared by it, the Enter step holds only the block insert, and redo sends only the block insert, with no `Delete` or `Insert` for `text`
+#### Scenario: Enter at the end of a paragraph is a step of the block insert only
+- **GIVEN** a collaboration server is connected, and Enter at the end of a paragraph adds a block without its `text` key, whose tool creates `text` in its constructor
+- **WHEN** the task ends, and the local user later calls `undo()` and `redo()`
+- **THEN** the Enter step holds only the block insert, because the `text` input reaches the grouper marked as initialization and is skipped, and redo sends only the block insert
 
 #### Scenario: Any local change clears redo, replay doesn't
 - **GIVEN** a step has been undone, so the redo stack holds it
@@ -69,7 +69,7 @@ The system SHALL transform an open (not-yet-committed) local batch against any r
 - **THEN** the buffered operations are recorded into a step and transformed against the remote operation together with the rest of the stack, and none of them is lost
 
 ### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, each entry in its own document as `add-data-node-operations` specifies. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain.
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest, and the remote operation is carried back past each entry, by transforming it against the entry's inverse with `againstIsLater: true`, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a step SHALL be rebased the same way, in the order they apply. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain.
 
 #### Scenario: Undo scope depends on overlap with remote edits
 - **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
@@ -85,6 +85,16 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 - **GIVEN** a single (non-batched) local insert operation
 - **WHEN** a remote insert lands inside its range
 - **THEN** the entire local insert is undone as one unit
+
+#### Scenario: Older entries are rebased in their own document
+- **GIVEN** the local user typed `a` into an empty paragraph, then typed `b` at position 0 as a separate undo step, giving `ba`
+- **WHEN** a remote insert of `R` at position 1 arrives, giving `bRa`, and `undo()` is called twice
+- **THEN** the first undo removes `b` and the second removes `a`, leaving `R`
+
+#### Scenario: Redo after a remote edit
+- **GIVEN** the two undos of the previous scenario, leaving `R`
+- **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
+- **THEN** the text is `bRSa`
 
 #### Scenario: A step survives when only its first operation is cancelled
 - **GIVEN** a committed step from an Enter split: a text removal in block 0, then a block insert at 1

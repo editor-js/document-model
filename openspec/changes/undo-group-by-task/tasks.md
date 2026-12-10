@@ -58,12 +58,10 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 ## 4. Core integration tests (real model and BlocksManager)
 
 - [ ] 4.1 should undo a mid-paragraph Enter split in one step, and should undo an Enter in a block with three inputs in one step, restoring their order
-- [ ] 4.2 Write tests that pin why `DataNodeAddedEvent`s from building a block, including inputs that tools register, must be marked as initialization. Their comments should explain it (design D13, R2):
+- [ ] 4.2 Write tests that pin why `DataNodeAddedEvent`s from building a block must stay marked as initialization once steps are grouped by task (#211 tests the marking itself, including inputs that tools register). Their comments should explain it (design D13, R2):
   - should undo and redo a multi-change task that adds a block with text, emitting no `DataNodeRemoved` for its inputs on redo
   - should keep redo available after undoing a block removal, once the microtasks queued while re-adding the block have run
-  - should undo and redo Enter at the end of a paragraph, whose new block gets its `text` input from the Paragraph constructor, without replacing `text` on redo (no `DataNodeRemoved`)
   - should undo a mid-paragraph Enter from `onModelUpdate` on its `TextRemoved`, and dispatch no event with `blockIndex` `-1` when the new block's construction microtask runs (design D6)
-  - should not record a step or clear redo when a tool creates a missing input for a remote block or a loaded document
 - [ ] 4.3 Write tests for changes made from `onModelUpdate`, through a Core constructed with that callback (design D6):
   - should undo a listener's synchronous change in the same step as the user's change
   - should undo a listener's microtask change in the same step as the user's change
@@ -85,7 +83,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should send each local operation to the server before the step is decided
   - should clear the redo stack as soon as any local change arrives, including `api.blocks.updateValue` and a property change, but not with its own replay
   - should undo an Enter in a block with several inputs in one step
-  - should ignore `DataNodeAdded` events marked as initialization, including an input a tool creates for a block added by Enter or by a remote user: no operation sent, no step, redo kept
+  - should record Enter at the end of a paragraph as a step of the block insert only, with the input its tool creates skipped in the buffer (design D13)
   - should not clear the redo stack on remote changes or changes without a `userId`
   - should undo the whole Enter once when `onModelUpdate` calls `api.document.undo()` during its dispatch, through `Core` with the plugin registered
   - should record buffered operations before transforming the stacks against a remote operation

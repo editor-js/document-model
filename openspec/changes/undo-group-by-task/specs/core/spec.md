@@ -113,16 +113,6 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 - **WHEN** that step is undone, the microtasks queued while re-adding the block have run, and `redo()` is called
 - **THEN** the block is removed again, because the `DataNodeAddedEvent`s from re-adding the block are marked as initialization events, so they were not recorded as a new step and did not clear the redo stack
 
-#### Scenario: Enter at the end of a paragraph
-- **GIVEN** Enter at the end of a paragraph adds a block with `data: {}`, and its tool creates the `text` input in its constructor
-- **WHEN** `undo()` and then `redo()` are called
-- **THEN** the step holds only the `BlockAddedEvent`, undo removes the block, and redo adds it again without replacing its `text` input: no `DataNodeRemoved` is emitted for it
-
-#### Scenario: Inputs a tool creates for a remote or loaded block
-- **GIVEN** the redo stack holds a step
-- **WHEN** a block without its `text` key is added by a remote user or by loading a document, and its tool creates `text` in its constructor as the local user
-- **THEN** no undo step is recorded for it, and the redo stack still holds the step
-
 #### Scenario: Several plugin-data writes in one task are one undo step
 - **GIVEN** the local user's action writes plugin data several times in one task, for example by calling `updatePluginData` for two keys
 - **WHEN** the task ends and `undo()` is called once
