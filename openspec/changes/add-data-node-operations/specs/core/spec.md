@@ -17,3 +17,8 @@ The system SHALL record local `DataNodeAddedEvent`, `DataNodeRemovedEvent` and `
 - **GIVEN** collaboration is not enabled, and Enter at the end of a paragraph adds a block with `data: {}`, whose tool creates the `text` input in its constructor
 - **WHEN** `undo()` and then `redo()` are called
 - **THEN** undo removes the whole block, and redo adds it back with one `text` input, with no `DataNodeRemovedEvent` for `text`
+
+#### Scenario: Inputs a tool creates for a remote or loaded block are not recorded
+- **GIVEN** core's `UndoRedoManager` handles undo, and its redo stack holds a step
+- **WHEN** a block without its `text` key is added by a remote user or by loading a document, and its tool creates `text` in its constructor as the local user
+- **THEN** no undo step is recorded for it, and the redo stack still holds the step
