@@ -40,7 +40,7 @@
 ## 5. Undo/redo
 
 - [ ] 5.1 Write failing collaboration `UndoRedoManager` / `CollaborationManager` specs: undo/redo of a data Insert, Delete (subtree with text restored) and Modify; undo stack re-keyed by a remote array insert
-- [ ] 5.2 Write failing core `UndoRedoManager` specs: value change undone without collaboration; block insert records `BlockAddedEvent` only; undo and redo of Enter at the end of a paragraph leave one `text` input and emit no `DataNodeRemovedEvent` for it
+- [ ] 5.2 Write failing core `UndoRedoManager` specs: value change undone without collaboration; block insert records `BlockAddedEvent` only; undo and redo of Enter at the end of a paragraph leave one `text` input and emit no `DataNodeRemovedEvent` for it; a tool creating a missing input for a remote block or a loaded document records no step and keeps the redo stack
 - [ ] 5.3 Skip marked initialization events in core `UndoRedoManager#handleEvent`
 - [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for D8: two text entries at 0 then a remote insert at 1 (second undo removes the local character); the same with array elements; redo after a remote insert gives `bRSa`; a carried remote operation that becomes `Neutral` leaves older entries unchanged
 - [ ] 5.5 Rebase the stacks in `UndoRedoManager.transformStacks` from newest to oldest, carrying the remote operation back with `againstIsLater: true`; fold batch entries operation by operation in `BatchedOperation`
