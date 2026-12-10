@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers, @typescript-eslint/no-explicit-any */
 import { sliceFragments, mergeTextNodes } from './textUtils.js';
-import type { InlineFragment, InlineTreeNodeSerialized, TextNodeSerialized } from '@editorjs/model-types';
+import type { InlineFragment, FormattedTextSerialized, TextNodeSerialized } from '@editorjs/model-types';
 import type { InlineToolName } from '@editorjs/model-types';
 import { BlockChildType, NODE_TYPE_HIDDEN_PROP } from '@editorjs/model-types';
 
@@ -43,8 +43,10 @@ describe('textUtils', () => {
 
     it('should shift fragment ranges by the offset', () => {
       const fragments: InlineFragment[] = [
-        { tool: 'bold' as InlineToolName,
-          range: [3, 7] },
+        {
+          tool: 'bold' as InlineToolName,
+          range: [3, 7],
+        },
       ];
 
       const result = sliceFragments(fragments, 3);
@@ -88,7 +90,7 @@ describe('textUtils', () => {
 
   describe('mergeTextNodes()', () => {
     it('should return the initial accumulator unchanged when entries is empty', () => {
-      const initial: InlineTreeNodeSerialized = {
+      const initial: FormattedTextSerialized = {
         value: 'hello',
         fragments: [],
       };
@@ -99,7 +101,7 @@ describe('textUtils', () => {
     });
 
     it('should concatenate values separated by newlines', () => {
-      const initial: InlineTreeNodeSerialized = {
+      const initial: FormattedTextSerialized = {
         value: 'first',
         fragments: [],
       };
@@ -117,7 +119,7 @@ describe('textUtils', () => {
        * 'abc' is 3 chars long so 'def' starts at offset 3
        */
       const initialLength = 3;
-      const initial: InlineTreeNodeSerialized = {
+      const initial: FormattedTextSerialized = {
         value: 'abc',
         fragments: [],
       };
@@ -138,7 +140,7 @@ describe('textUtils', () => {
     });
 
     it('should handle multiple entries in order', () => {
-      const initial: InlineTreeNodeSerialized = {
+      const initial: FormattedTextSerialized = {
         value: 'a',
         fragments: [],
       };
@@ -153,7 +155,7 @@ describe('textUtils', () => {
     });
 
     it('should accept a custom joiner string between entries', () => {
-      const initial: InlineTreeNodeSerialized = {
+      const initial: FormattedTextSerialized = {
         value: 'first',
         fragments: [],
       };

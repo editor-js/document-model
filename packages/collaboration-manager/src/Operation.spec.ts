@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import type { BlockIndex, BlockNodeSerialized, DataKey, DocumentId, TextIndex } from '@editorjs/sdk';
-import { Index } from '@editorjs/sdk';
+import { createPluginDataName, Index, PluginDataIndex } from '@editorjs/sdk';
 import { describe } from '@jest/globals';
 import { type InsertOrDeleteOperationData, type ModifyOperationData, Operation, OperationType } from './Operation.js';
 
@@ -14,9 +14,11 @@ const createOperation = (
 ): Operation => {
   const index = Array.isArray(value)
     ? Index.block(startIndex)
-    : Index.text([{ blockIndex: 0,
+    : Index.text([{
+        blockIndex: 0,
         dataKey: 'text' as DataKey,
-        textRange: [startIndex, startIndex] }]);
+        textRange: [startIndex, startIndex],
+      }]);
 
   const data: InsertOrDeleteOperationData | ModifyOperationData = {
     payload: value as ArrayLike<never>,
@@ -36,10 +38,12 @@ describe('Operation', () => {
       const receivedOp = createOperation(OperationType.Insert, 0, 'abc');
       const localOp = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'text' as DataKey,
           textRange: [0, 0],
-          documentId: 'document2' as DocumentId }]),
+          documentId: 'document2' as DocumentId,
+        }]),
         { payload: 'def' },
         'user'
       );
@@ -52,9 +56,11 @@ describe('Operation', () => {
       const receivedOp = createOperation(OperationType.Insert, 0, 'abc');
       const localOp = new Operation(
         OperationType.Insert,
-        Index.text([{ blockIndex: 0,
+        Index.text([{
+          blockIndex: 0,
           dataKey: 'dataKey2' as DataKey,
-          textRange: [0, 0] }]),
+          textRange: [0, 0],
+        }]),
         { payload: 'def' },
         'user'
       );
@@ -313,8 +319,10 @@ describe('Operation', () => {
       const op = createOperation(OperationType.Modify, 0, { bold: true }, { bold: false });
       const inverted = op.inverse();
 
-      expect(inverted.data).toEqual({ payload: { bold: false },
-        prevPayload: { bold: true } });
+      expect(inverted.data).toEqual({
+        payload: { bold: false },
+        prevPayload: { bold: true },
+      });
     });
 
     it('should throw an error if unsupported operation type is provided', () => {
@@ -322,6 +330,47 @@ describe('Operation', () => {
       const op = createOperation('unsupported', 0, 'def');
 
       expect(() => op.inverse()).toThrow('Unsupported operation type');
+    });
+  });
+  describe('.serialize()', () => {
+    /**
+     * An operation reaches the OT server as JSON, and a key removal is a Modify whose payload
+     * is `undefined` -- which `JSON.stringify` drops entirely. The removal survives only
+     * because reading a key that is not there gives `undefined` back, which is worth asserting
+     * since nothing in the types says so.
+     */
+    it('should keep a plugin data removal through JSON serialization', () => {
+      const index = Index.pluginData(2, createPluginDataName('anchors'), 'visible');
+      const op = new Operation(OperationType.Modify, index, {
+        payload: undefined,
+        prevPayload: 'intro',
+      }, 'user-1');
+
+      op.rev = 7;
+
+      const received = JSON.parse(JSON.stringify(op.serialize())) as ReturnType<Operation['serialize']>;
+
+      expect((received.data as ModifyOperationData).payload).toBeUndefined();
+      expect('payload' in received.data).toBe(false);
+      expect((received.data as ModifyOperationData).prevPayload).toBe('intro');
+    });
+
+    it('should keep the plugin data index itself through JSON serialization', () => {
+      const index = Index.pluginData(2, createPluginDataName('anchors'), 'visible');
+      const op = new Operation(OperationType.Modify, index, {
+        payload: undefined,
+        prevPayload: 'intro',
+      }, 'user-1');
+
+      op.rev = 7;
+
+      const received = JSON.parse(JSON.stringify(op.serialize())) as ReturnType<Operation['serialize']>;
+      const parsed = Index.parse(received.index) as PluginDataIndex;
+
+      expect(parsed).toBeInstanceOf(PluginDataIndex);
+      expect(parsed.blockIndex).toBe(2);
+      expect(parsed.pluginName).toBe('anchors');
+      expect(parsed.pluginKey).toBe('visible');
     });
   });
 });
