@@ -12,3 +12,8 @@ The system SHALL record local `DataNodeAddedEvent`, `DataNodeRemovedEvent` and `
 - **GIVEN** collaboration is not enabled
 - **WHEN** the local user inserts a block with data
 - **THEN** the recorded undo step contains the `BlockAddedEvent` only, not the block's initialization `DataNodeAddedEvent`s
+
+#### Scenario: Inputs a tool creates while its block is added are not recorded
+- **GIVEN** collaboration is not enabled, and Enter at the end of a paragraph adds a block with `data: {}`, whose tool creates the `text` input in its constructor
+- **WHEN** `undo()` and then `redo()` are called
+- **THEN** undo removes the whole block, and redo adds it back with one `text` input, with no `DataNodeRemovedEvent` for `text`

@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Initialization marker on DataNodeAddedEvent
-The system SHALL expose on `DataNodeAddedEvent` a boolean `detail.isInitialization`, which is `true` for data nodes created while a `BlockNode` is being constructed and `false` otherwise. It SHALL be the fourth constructor parameter, after `userId`, and default to `false` when a constructor call omits it.
+The system SHALL expose on `DataNodeAddedEvent` a boolean `detail.isInitialization`, which is `true` for data nodes created while a `BlockNode` is being constructed or while the model dispatches that block's `BlockAddedEvent`, and `false` otherwise. It SHALL be the fourth constructor parameter, after `userId`, and default to `false` when a constructor call omits it.
 
 #### Scenario: Distinguishing initialization events
 - **GIVEN** a consumer of model events receives a `DataNodeAddedEvent`

@@ -18,6 +18,11 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **WHEN** the `DataNodeAddedEvent`s dispatched during its construction reach `CollaborationManager`
 - **THEN** no operation is sent, nothing is added to the undo stack, and the undo/redo stacks are not transformed
 
+#### Scenario: Inputs a tool creates for a new block produce no operation
+- **GIVEN** a block without its `text` key is added, by the local user, by a remote operation or by loading a document
+- **WHEN** the block's tool creates `text` in its constructor as the local user
+- **THEN** no operation is sent, nothing is added to the undo stack, and the redo stack is kept
+
 #### Scenario: Remote data operations are applied
 - **GIVEN** a remote `Insert`, `Delete` or `Modify` operation on a `DataIndex`
 - **WHEN** `applyOperation` is called with it

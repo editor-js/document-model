@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Data node event attribution
-The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on an already constructed `BlockNode` synchronously, so the event carries the `userId` of the `EditorJSModel` call that caused it. Data nodes created while a `BlockNode` is being constructed SHALL still dispatch `DataNodeAddedEvent` after the block's `BlockAddedEvent`, marked as initialization events. `BlockNode`, `EditorDocument` and `EditorJSModel` SHALL re-dispatch every child `BaseDocumentEvent` through `withIndex`, so the marker, and any other detail field an event class carries, is kept at every level.
+The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on an already constructed `BlockNode` synchronously, so the event carries the `userId` of the `EditorJSModel` call that caused it. Data nodes created while a `BlockNode` is being constructed SHALL still dispatch `DataNodeAddedEvent` after the block's `BlockAddedEvent`, marked as initialization events. A `createDataNode` call on a constructed block SHALL NOT be marked, except as "Inputs created while a block is added are initialization" specifies. `BlockNode`, `EditorDocument` and `EditorJSModel` SHALL re-dispatch every child `BaseDocumentEvent` through `withIndex`, so the marker, and any other detail field an event class carries, is kept at every level.
 
 #### Scenario: Explicit data node creation is attributed
 - **GIVEN** a block exists at index 0
@@ -12,6 +12,29 @@ The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on
 - **GIVEN** `addBlock` is called with data containing keys `style` and `items`
 - **WHEN** the block's events are dispatched
 - **THEN** `BlockAddedEvent` comes first, followed by one `DataNodeAddedEvent` per key, each marked as an initialization event
+
+### Requirement: Inputs created while a block is added are initialization
+`EditorJSModel` SHALL mark a `DataNodeAddedEvent` for a block as an initialization event when it is produced while the model dispatches that block's `BlockAddedEvent`, for example when the block's tool creates a missing input in its constructor. The block SHALL be matched by its `BlockNode`, not by the index in the event. The marked event SHALL keep its `userId`. A `DataNodeAddedEvent` produced at any other time SHALL NOT be marked by this rule.
+
+#### Scenario: A tool creates a missing input while its block is added
+- **GIVEN** a `Changed` listener creates data node `text` in block *X* with `createDataNode('user-1', …)` when it receives the `BlockAddedEvent` of *X*, which was added with `data: {}`
+- **WHEN** the resulting `DataNodeAddedEvent` for `text` is dispatched
+- **THEN** it is marked as an initialization event and carries `userId: 'user-1'`
+
+#### Scenario: Creating an input outside a block's addition
+- **GIVEN** a constructed block, and no `BlockAddedEvent` for it is being dispatched
+- **WHEN** the local user creates a data node in it
+- **THEN** the `DataNodeAddedEvent` is not marked as an initialization event
+
+#### Scenario: The block's index shifts during its addition
+- **GIVEN** while the `BlockAddedEvent` of block *X* at index 1 is dispatched, one listener inserts a block at index 0, and then the tool of *X* creates its missing `text` input
+- **WHEN** the events are dispatched
+- **THEN** the `DataNodeAddedEvent` for `text` in *X*, now at index 2, is marked as an initialization event
+
+#### Scenario: Another block's addition doesn't mark the input
+- **GIVEN** a listener creates a data node in block *Y* while the `BlockAddedEvent` of block *X* is dispatched
+- **WHEN** the event is dispatched
+- **THEN** it is not marked as an initialization event
 
 ### Requirement: Replaying data changes by index
 The system SHALL apply data changes addressed by a `DataIndex` through `EditorDocument.insertData`, `removeData` and `modifyData`:

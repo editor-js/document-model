@@ -28,7 +28,7 @@ Two undo managers consume model events. `core`'s `UndoRedoManager` records raw e
 
 `BlockNode#initialize` calls `createDataNode` once per top-level key. The resulting `DataNodeAddedEvent`s are the only signal `BlockToolAdapter` gets to dispatch `KeyAddedEvent`, which tools such as Paragraph use to create their inputs data-first. They must keep flowing. But they duplicate the `BlockAddedEvent` that precedes them. Turning them into operations would make every block insert also send N data-node inserts, and redo would throw `AlreadyExistingKeyError`.
 
-`DataNodeAddedEvent` therefore gets a boolean marker, `detail.isInitialization`. `BlockNode` sets it for events dispatched from `#initialize`. `CollaborationManager` and core's `UndoRedoManager` skip marked events entirely: no operation, no undo entry and no transform of the undo stacks. `BlockToolAdapter` does not look at the marker.
+`DataNodeAddedEvent` therefore gets a boolean marker, `detail.isInitialization`. `BlockNode` sets it for events dispatched from `#initialize`, and `EditorJSModel` sets it for inputs a tool creates while its block is added (D9). `CollaborationManager` and core's `UndoRedoManager` skip marked events entirely: no operation, no undo entry and no transform of the undo stacks. `BlockToolAdapter` does not look at the marker.
 
 The marker would be lost when the event bubbles. Every layer of the model re-creates a child's event with a wider index, and each does it differently:
 
@@ -153,8 +153,27 @@ A batch entry is rebased the same way, operation by operation, through its inver
 
 *Alternative*: a separate bug change on `main`. The fix needs the transform order argument from `fix-ot-client-convergence` for step 3, and this change is where it becomes reachable for structural edits, so it lives here.
 
+### D9. Inputs that tools create while their block is added are initialization too
+
+D1 marks the `DataNodeAddedEvent`s of `BlockNode#initialize`. That doesn't cover the inputs a block tool creates for itself. `BlockRenderer` constructs the tool synchronously in its `BlockAdded` listener, and tools such as Paragraph and Header call `adapter.registerTextInputKey()` / `registerValueKey()` in their constructor. When the key is missing, the adapter creates it with `api.blocks.createData()`. The block is constructed by then, so under D2 the event is synchronous, attributed to the local user and unmarked. A key is missing whenever a block is added with partial data: Enter at the start or end of a block inserts `data: {}`, and a loaded or remote document may lack keys.
+
+Recorded and sent as a local change, such an input breaks three things:
+
+- **Undo and redo of Enter.** Enter at the end of a paragraph records `BlockAdded`, then the tool's `DataNodeAdded` for `text` as a step of its own. The first undo removes the new block's input and leaves an empty block without it. Redo adds the block, the tool creates `text` again, and replaying the recorded `DataNodeAdded` goes through `insertData`, which D4 makes replace the existing key: the adapter re-creates the DOM input, and collaboration sends a `Delete` and an `Insert` for it.
+- **Remote blocks.** A remote block without the key makes the local tool create it as the local user. That clears the redo stack, records an undo step that would remove an input from another user's block, and sends an operation to the server.
+- **Loading a document** with missing keys records a step and sends an operation for each such block.
+
+**Rule.** A `DataNodeAddedEvent` for block *X* that is produced while `EditorJSModel` dispatches the `BlockAddedEvent` of *X* is marked `isInitialization`, like the events of `BlockNode#initialize`. It keeps its `userId`. `EditorJSModel` decides this when it re-creates the event (D1), because only it knows which `BlockAddedEvent` it is dispatching: it keeps the `BlockNode`s whose `BlockAddedEvent` is being dispatched, and resolves the event's `blockIndex` to its `BlockNode` at that moment. *X* is matched by its `BlockNode`, not by the index, because a listener may insert a block before *X* during that dispatch and shift its index. Listeners on a `BlockNode` or `EditorDocument` don't see the marker, and none of them needs it. This needs no API and covers every path: user actions, undo and redo replay, remote blocks, loading, and tools that call `api.blocks.createData()` directly in their constructor. A `createDataNode` at any other time, including on block *X* outside its `BlockAdded` dispatch, is still unmarked, as D2 says.
+
+Inputs that tools create this way aren't sent to the OT server; every client's tool creates the same key with the same default. That is what happens on `main` today, where these events lose their `userId`, and this rule makes it explicit.
+
+*Alternative considered: an explicit flag from the adapter (`registerTextInputKey`/`registerValueKey` pass `isInitialization` through `api.blocks.createData()`).* Rejected: it adds an option to the public `BlocksAPI`, and it misses tools that call `createData` directly.
+
+*Alternative considered: skip replaying a `DataNodeAdded` whose key already exists.* Not enough on its own: it removes only the replace on redo, and remote blocks and loading would still record steps, clear redo and send operations.
+
 ## Risks / Trade-offs
 
+- **A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization** (D9): it isn't recorded or sent. Such a plugin runs on every client too, so each client creates the input itself, like a tool would.
 - **Stale delete payloads.** A Delete carries a snapshot of the removed subtree. If a peer edits inside the element concurrently, the server still deletes the right element, but undoing the delete restores the snapshot without the peer's edit. Block deletes behave the same way today. This is accepted and documented.
 - **Undoing a Modify overwrites a newer remote value.** Undo stack entries are rebased with the default order (D8), so a remote Modify on the same key does not neutralize them. Undo then restores the local `prevPayload` over the peer's value. This is current behavior for data operations and is unchanged.
 - **A replaced value discards concurrent edits at or inside it.** Under D6, a write at `meta` wins over a concurrent write at `meta.url` even if the server orders the `meta.url` write later. It also wins over a concurrent Delete of `meta`, and a write at `caption` discards text typed into `caption` at the same time. This matches how deleting a member discards concurrent edits inside it.
