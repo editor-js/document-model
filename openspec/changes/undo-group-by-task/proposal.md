@@ -3,7 +3,7 @@
 Both undo managers only merge consecutive text inserts or removals in the same input (within a 500 ms debounce window) into one undo step: core's `UndoRedoManager`, and `collaboration-manager`'s own undo. Any action that makes several different model changes becomes several undo steps:
 
 - **Enter in the middle of a paragraph** is two steps today. `BlockManager.splitBlock` emits `TextRemoved`, a `DataNodeRemoved` for each later input of a block with several inputs, and then `BlockAdded`, and neither manager's typing rule accepts that sequence.
-- **The upcoming paste** (`clipboard-paste-plain-and-editorjs`) removes the selected text, splits the block and inserts blocks. That would be three or more steps.
+- **Pasting blocks** removes the selected text, splits the block or removes it, and inserts the pasted blocks. That would be three or more steps.
 
 From the user's point of view, each of these is a single action. They all have one thing in common: the model changes happen synchronously while the browser handles one input event. Grouping changes by browser task fixes all of them without asking tools or plugins to mark their changes.
 
@@ -59,5 +59,4 @@ Grouping also exposes an ordering bug: a change that a model listener, such as t
 - **Not covered:** asynchronous actions, such as a file paste that waits for an upload, which span several tasks and cannot be grouped this way. If they ever need to be one step, an explicit `api.document.group(fn)` can be added then (see `design.md`, "Alternatives").
 - **Known limitations:** formatting isn't restored when removed text is re-inserted, because `TextRemovedEvent` carries only a string (same as today). Property changes aren't undoable. In collaboration, a remote edit inside text that a step moved to a new block is lost on undo. Text committed in one go, including input-method commits, is its own step. Undoing an unformat brings the format back without its data (a link without its href). An undo requested from a model listener runs in a microtask, so a listener change queued after it becomes a new step. All are listed in `design.md` (R7, R8, R9, R11, R12, R14). A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization (R2).
 - **Docs:** `docs/diagrams/undo-redo-flow.mmd` and `docs/collaboration.md` describe the shared grouping in both managers. Nothing in `docs/` is superseded.
-- **Follow-up:** `clipboard-paste-plain-and-editorjs` relies on this behaviour for "a paste is one undo step", in the default editor as well. It needs no API from this change.
 - **Follow-ups:** fragments on `TextRemovedEvent` so undo restores formatting; `PropertyIndex` support in `EditorDocument.modifyData`; transforming block operations' payloads against remote text edits in collaboration; the removed format's data on `TextUnformattedEvent`.
