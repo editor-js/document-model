@@ -68,10 +68,10 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 - **WHEN** the manager's own replay dispatches model events, including a data node re-created by the replay
 - **THEN** the redo stack still holds the step
 
-#### Scenario: Undo called from inside a model listener
-- **GIVEN** `onModelUpdate` calls `api.document.undo()` while the model dispatches the event of a local change
-- **WHEN** the task's synchronous code has finished
-- **THEN** the undo runs then, in a microtask: the local change has been buffered and recorded first, the undo reverts it, and none of the replay's events is recorded as a new change
+#### Scenario: A deferred undo's replay is not recorded
+- **GIVEN** a local change made during a model dispatch is buffered, and `core:undo` arrives from `DocumentAPI`'s microtask after the dispatch has ended
+- **WHEN** the manager handles it
+- **THEN** it records the buffer, that change included, as a step and undoes it, and none of the replay's events is recorded as a new change, because they are dispatched at once while the manager is replaying
 
 #### Scenario: Splitting a block with Enter is one undo step
 - **GIVEN** the caret is in the middle of a paragraph and the user presses Enter, which splits the block
@@ -173,7 +173,7 @@ Implemented in `src/components/UndoRedoManager.ts` (on top of `UndoStepGrouper` 
 ## ADDED Requirements
 
 ### Requirement: Undo and redo requested during a model dispatch
-Core's `DocumentAPI.undo()` and `redo()` SHALL dispatch `core:undo`/`core:redo` at once when `EditorJSModel.isDispatching` is false, and otherwise in a microtask (`queueMicrotask`), so that an undo or redo requested from a model listener runs after the synchronous code of the current task, once every listener has received every change of the action.
+Core's `DocumentAPI.undo()` and `redo()` SHALL dispatch `core:undo`/`core:redo` at once when `EditorJSModel.isDispatching` is false, and otherwise in a microtask (`queueMicrotask`), so that an undo or redo requested from a model listener runs after the synchronous code of the current task, once every listener has received every change of the action. A request deferred this way SHALL be dropped, not dispatched, when the document is replaced (`core:document:replaced`) or core is destroyed after the request and before its microtask runs.
 
 #### Scenario: Undo outside a dispatch is synchronous
 - **GIVEN** no model event is being dispatched
@@ -190,7 +190,17 @@ Core's `DocumentAPI.undo()` and `redo()` SHALL dispatch `core:undo`/`core:redo` 
 - **WHEN** the task's synchronous code has finished
 - **THEN** the two undos run in the order they were requested, each reverting one step
 
-Implemented in `src/api/DocumentAPI/DocumentAPI.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
+#### Scenario: A deferred undo after the document is replaced
+- **GIVEN** a listener calls `api.document.undo()` during a dispatch, and then, in the same task, `render()` or `clear()` replaces the document and a change is made to the new one
+- **WHEN** the microtask runs
+- **THEN** `core:undo` is not dispatched, so the change to the new document is kept and stays undoable; an undo requested after the replacement runs as usual
+
+#### Scenario: A deferred undo after destroy
+- **GIVEN** a listener calls `api.document.undo()` during a dispatch, and core is destroyed in the same task
+- **WHEN** the microtask runs
+- **THEN** `core:undo` is not dispatched
+
+Implemented in `src/api/DocumentAPI/DocumentAPI.ts` and `Core.destroy()` in `src/index.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
 
 ### Requirement: Splitting a block removes later inputs from last to first
 `BlocksManager.splitBlock` SHALL remove the inputs after the split input in reverse order, so that undoing the split re-creates them in their original order.

@@ -146,6 +146,8 @@ Other `Changed` listeners on the model may react to a user's change by changing 
 
 **Limits of the microtask** (R14). It runs after microtasks queued before it in the same task, and before those queued after it. A change that a listener makes in a microtask queued after the undo request, for example an `await` continuation, is applied after the undo and recorded as a new step, which clears the redo stack. In an action whose handler `await`s, the undo may run between its parts; asynchronous actions are already a non-goal. Undo and redo must be requested through `api.document`: a `core:undo` event that a plugin dispatches on the event bus itself is handled at once, even during a dispatch.
 
+**A deferred request is dropped when the document is replaced or core is destroyed first.** `DocumentAPI` keeps a generation number, which it increments on `core:document:replaced` and in a `destroy()` that `Core.destroy()` calls. A deferred request remembers the number it was made with, and its microtask dispatches `core:undo`/`core:redo` only if the number is unchanged. Without it, this holds only by accident: after `destroy()` the managers' listeners are gone, and after `render()` or `clear()` the stacks are empty, but a change made to the new document in the same task would be buffered, recorded, and then undone by a request meant for the old one.
+
 **Construction microtasks of the same task run after the undo.** In an Enter, a listener that requests undo on `TextRemoved` queues the undo before `addBlock` builds the new block, so the block's construction microtask, which dispatches its `DataNodeAdded` events (#211 keeps it), runs after the undo has removed the block. Today `EditorDocument` would still bubble that event, with `blockIndex` `-1`, because a removed block's listener stays attached and `indexOf` no longer finds it. So `EditorDocument` drops events from a block that is no longer in the document (model spec, "Events of removed blocks are not dispatched"). The same happens today whenever a block is removed in the task that added it, so the guard fixes that too.
 
 **Grouping** follows when the listener's change runs:
@@ -200,7 +202,13 @@ The buffer and step rules move into a small generic class in `@editorjs/sdk`, `U
 
 When a step closes, it hands the step's items to a callback. Each manager keeps its own storage and replay: core pushes model events onto its stack and replays them through the model (D5), and collaboration wraps `Operation`s into a `BatchedOperation` and keeps its OT stacks.
 
-Each manager still decides what it records (D8). Both clear their redo stack as soon as any local change arrives, recorded or not (a property change too), **except the changes the manager makes itself while replaying an undo or redo**. Core already does this behind `#isApplying`. Collaboration today clears redo only when a batch is committed. It moves the clearing into `#handleEvent`: only for an event whose `userId` is the local user's, only when `#shouldHandleEvents` is true (not during its own replay), after the remote-operation branch, and before the early return for events that don't become operations, so a property change clears redo too. Remote events, events without a `userId`, and `DataNodeAdded` events marked `isInitialization` never clear it. Sending the operation to the server stays where it is, before the `#shouldHandleEvents` check.
+Each manager still decides what it records (D8). Both clear their redo stack as soon as any local change arrives, recorded or not (a property change too), **except the changes the manager makes itself while replaying an undo or redo**. Core already does this behind `#isApplying`. Collaboration today clears redo only when a batch is committed. It moves the clearing into `#handleEvent`, which splits on the event's `userId` before it checks whether the event became an operation. Today the `operation === null` return comes first, so a property change would never reach the clearing. The new order is:
+
+1. **Not the local user's** (remote, or without a `userId`): if the event became an operation, flush the grouper and transform the stacks; return either way.
+2. **Local, outside its own replay** (`#shouldHandleEvents` is true) **and not marked `isInitialization`:** clear the redo stack.
+3. **No operation** (a property `Modified`, or any other event it can't replay): return. Such events are ignored on purpose, without the `console.error('Unknown event type')` `#handleEvent` logs for them today.
+4. Send the operation to the server, then, outside replay, push it to the grouper.
+Remote events, events without a `userId`, and `DataNodeAdded` events marked `isInitialization` never clear it. Sending stays before the `#shouldHandleEvents` check, so the replay's operations are still sent.
 
 *Alternative considered: copy the rules into each manager.* Rejected: the two managers already drifted apart on the typing rule (D11), and the point of this change is that they can't.
 
@@ -212,7 +220,7 @@ A text change continues the one before it when both are inserts or both are remo
 - for an insert, it starts where the previous insert's text ended;
 - for a removal, it ends where the previous removal started (Backspace) or starts at the same offset (Delete).
 
-Modifications and non-text changes never continue anything. A **character** is one Unicode code point, so an emoji such as 😀 (two UTF-16 units) is one character. Requiring both changes to be one character keeps pasted or autocompleted text a step of its own, before and after typing.
+Modifications and non-text changes never continue anything. A **character** is one Unicode code point, so an emoji such as 😀 (two UTF-16 units) is one character. **Offsets**, though, are UTF-16 units, as the model's text offsets are, so a change ends at its start plus its text's `length`: after 😀 is inserted at offset 3, the next keystroke is at offset 5 and continues it. Requiring both changes to be one character keeps pasted or autocompleted text a step of its own, before and after typing.
 
 What changes for users:
 - **Core:** text longer than one character inserted right after typing (a paste) is now its own step, and typing right after it starts a new one.

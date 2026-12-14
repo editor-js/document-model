@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Plugin data API
-The system SHALL expose `BlocksAPI.getPluginData({ block, plugin })` and `BlocksAPI.updatePluginData({ block, plugin, data, userId? })`, where `block` is a block index or id. `updatePluginData` SHALL merge the given keys into the plugin's entry, attributing the change to `userId` or, when omitted, to the configured user. Each changed key SHALL be recorded as its own modification: one event, and one operation for collaborators, per key. Modifications made in one browser task SHALL form one undo step, so a call that writes several keys is undone as one step. `BlocksAPI.insert` and `insertMany` SHALL accept an initial `plugins` map per block.
+The system SHALL expose `BlocksAPI.getPluginData({ block, plugin })` and `BlocksAPI.updatePluginData({ block, plugin, data, userId? })`, where `block` is a block index or id. `updatePluginData` SHALL merge the given keys into the plugin's entry, attributing the change to `userId` or, when omitted, to the configured user. Each changed key SHALL be recorded as its own modification: one event, and one operation for collaborators, per key. Modifications SHALL be grouped into undo steps by core's rules ("Local undo/redo"), like any other change; a call makes all its modifications synchronously, so a call that writes several keys is undone as one step. `BlocksAPI.insert` and `insertMany` SHALL accept an initial `plugins` map per block.
 
 #### Scenario: Reading plugin data
 - **GIVEN** a block with id `b1` whose `plugins.anchors` is `{ id: "intro" }`
@@ -42,10 +42,10 @@ The system SHALL expose `BlocksAPI.getPluginData({ block, plugin })` and `Blocks
 
 #### Scenario: Writing several keys at once
 - **WHEN** `updatePluginData` is called with two keys in `data`
-- **THEN** both are applied, two modifications are recorded, and a single undo reverts both, because they were made in one task
+- **THEN** both are applied, two modifications are recorded, and a single undo reverts both, because they were recorded in the same step
 
 ### Requirement: Plugin data changes are undoable
-A plugin data change SHALL be recorded by local undo/redo like any other document modification, and SHALL be grouped into undo steps by the same rules: plugin data changes made in one browser task, together with any other changes of that task, SHALL form one undo step. Undoing it SHALL restore the previous value, including removing a key that did not exist before the change.
+A plugin data change SHALL be recorded by local undo/redo like any other document modification, and SHALL be grouped into undo steps by the same rules as any other change (core's "Local undo/redo"). Undoing it SHALL restore the previous value, including removing a key that did not exist before the change.
 
 #### Scenario: Undoing a first write
 - **GIVEN** a block with no `anchors` data, then `updatePluginData` writes `{ id: "intro" }` for `anchors`
