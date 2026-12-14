@@ -66,7 +66,7 @@ None.
   - `docs/input-handling.md`: a "Paste" section (the plugin's decision to handle or skip, and the `insertFromPaste` fallback).
   - The plugin's `README.md`, and the `## Purpose` of `openspec/specs/clipboard-plugin/spec.md`, which today describes copy only and isn't updated by the archive fold.
   - No existing document is superseded.
-- **Supersedes** the closed [#191](https://github.com/editor-js/document-model/pull/191) proposal (`clipboard-paste-plain-and-editorjs`), written before tunes were replaced by plugin data. #201 and #208 still refer to it (design, Open Questions).
+- **Supersedes** the closed [#191](https://github.com/editor-js/document-model/pull/191) proposal (`clipboard-paste-plain-and-editorjs`), written before tunes were replaced by plugin data. #208 still refers to it (design, Open Questions).
 - **Deferred to later changes:**
   - from #137: HTML parsing and sanitizing (R5, R6, R8–R10), the tool `pasteConfig` with tags, patterns and files (R1, R4, R11–R13, R17, R18), read-only mode (R2, which has nothing to attach to yet);
   - cut and drop;
