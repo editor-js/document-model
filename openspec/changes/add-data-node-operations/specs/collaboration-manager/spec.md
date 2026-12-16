@@ -137,10 +137,10 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** a remote Insert on `items.0` of the same block arrives and `undo()` is called
 - **THEN** the undo restores `prevPayload` on `items.3.checked`
 
-#### Scenario: Undo that replaces an existing key
+#### Scenario: Undoing a delete after a remote re-creation
 - **GIVEN** the local user deleted `meta` in block 0, and a remote Insert then re-created `meta`
 - **WHEN** `undo()` is called
-- **THEN** the client sends a `Delete` on `DataIndex(0, 'meta')` followed by an `Insert` of the deleted subtree at the same key, and the server and every client end with that subtree at `meta`
+- **THEN** the entry for the delete is not undone, nothing is sent for it, and `meta` keeps the collaborator's subtree
 
 #### Scenario: Remote replace rebases the stacks like a single insert
 - **GIVEN** an undo stack with entries at, under and outside `meta` in block 0
@@ -155,7 +155,7 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 ## MODIFIED Requirements
 
 ### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest, and the remote operation is carried back past each entry, by transforming it against the entry's inverse with `againstIsLater: true`, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order they apply.
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order they apply.
 
 #### Scenario: Undo scope depends on overlap with remote edits
 - **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
@@ -180,4 +180,9 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 #### Scenario: Redo after a remote edit
 - **GIVEN** the two undos of the previous scenario, leaving `R`
 - **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
-- **THEN** the text is `bRSa`
+- **THEN** the text is `bRaS`
+
+#### Scenario: Undo after a collaborator overwrote the value
+- **GIVEN** the local user changed `items.0.depth` of block 0 from `0` to `1` and then to `2`, as two undo steps, and a collaborator then set it to `5`
+- **WHEN** `undo()` is called
+- **THEN** both entries have been dropped and `items.0.depth` stays `5`; the same holds for a plugin data value

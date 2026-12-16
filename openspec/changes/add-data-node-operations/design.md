@@ -77,7 +77,9 @@ The model's `insertData` / `removeData` take the raw subtree for a `DataIndex`. 
   
   The direct `createDataNode` API keeps throwing `AlreadyExistingKeyError`. Only the replay path replaces.
 
-  A replace is therefore two events, not one. `CollaborationManager#handleEvent` sends every event from the current user, even while `#shouldHandleEvents` is off, so a replace caused by local undo or redo is sent as a Delete at the key followed by an Insert at it. A remote replace rebases the undo stacks twice, first against the Delete and then against the Insert. This is intended: under D5 and D6, transforming against "Delete `K`, then write `K`" gives the same result as against "write `K`" alone. Operations under `K` become `Neutral` either way, a write at `K` survives the Delete and then goes through last-writer-wins, and a Delete at `K` becomes `Neutral` either way. The costs are one extra operation on the wire and a `KeyRemoved` / `KeyAdded` pair for adapters, which recreates the input. A replace happens only on replay, for example when the local user undoes a Delete of `K` after a peer re-created `K`, so a dedicated replace event isn't worth a new event type across `model-types`, `sdk` and `core`.
+  A replace happens only when a remote Insert is applied over a key that exists, on the server or on a client: for example, two users create `K` at the same time and the later Insert replaces the earlier one. Undo and redo don't cause one, because an entry whose key a collaborator has written since is dropped (D8).
+
+  A replace is two events, not one, so it rebases the undo stacks twice, first against the Delete and then against the Insert. This is intended: under D5 and D6, transforming against "Delete `K`, then write `K`" gives the same result as against "write `K`" alone. Operations under `K` become `Neutral` either way, a write at `K` survives the Delete and then goes through last-writer-wins, and a Delete at `K` becomes `Neutral` either way. The cost is a `KeyRemoved` / `KeyAdded` pair for adapters, which recreates the input. A dedicated replace event isn't worth a new event type across `model-types`, `sdk` and `core`.
 - `removeData(DataIndex)` is unchanged (`removeDataNode`).
 
 Replacing on insert is what lets two concurrent creations of the same object key converge (D6). Without it, `ot-server` throws on the second one.
@@ -106,7 +108,7 @@ Prefixes nest: `P` itself may contain array segments (`rows.2.cells.0`). Only th
 
 - *Server.* Incoming `A` is reduced through history op `B` (default order), so `A` shifts. `B` stays at `i` and `A` goes to `i+1`.
 - *Author of `A`.* `OTClient` transforms incoming `B` against its unacknowledged `A` with `againstIsLater: true`, so `B` stays at `i`. The local `A` moves to `i+1` because the model splices, and the client rebases `A` against `B` with the default order. The result is the same order.
-- *Undo stacks.* An entry rebased against a remote insert at the same position (default order) shifts, which is correct: the remote element now sits in front of it. D8 covers how the stacks are rebased.
+- *Undo stacks.* The remote operation counts as later than every entry (D8). Undoing a local insert is a Delete, which shifts past a remote insert at the same position. Undoing a local delete is an Insert, which keeps its position, so the restored element lands in front of the remote one.
 
 ### D6. Conflicting writes on the same or overlapping keys
 
@@ -146,11 +148,13 @@ This already happens with text, independently of this change. Type `a` into an e
 `transformStacks` rebases each stack from the newest entry to the oldest, carrying the remote operation `r` back through the history:
 
 1. Take the entry's inverse `u`. It applies to the same document as `r`.
-2. Transform `u` against `r` with the default order (`r` counts as earlier), and store the inverse of the result as the new entry. An entry that becomes `Neutral` is dropped, as now.
-3. Transform `r` against `u` with `againstIsLater: true`. That expresses `r` in the document as it was before the entry, for the next older one. The flags in steps 2 and 3 are opposite, so a position tie resolves the same way in both.
+2. Transform `u` against `r` with `againstIsLater: true`, and store the inverse of the result as the new entry. An entry that becomes `Neutral` is dropped, as now.
+3. Transform `r` against `u` as it was before step 2, with the default order. That expresses `r` in the document as it was before the entry, for the next older one. The flags in steps 2 and 3 are opposite, so a position tie resolves the same way in both.
 4. If `r` becomes `Neutral`, it was entirely inside what the entry added. The older entries don't depend on it and are left unchanged.
 
 A batch entry is rebased the same way, operation by operation, through its inverse operations in the order they apply. Today's batches (contiguous typing or deleting) give the same result as before, but the fold keeps them correct for any sequence. The redo stack is rebased with the same procedure, starting from the original `r`, because its newest entry was also recorded in the current document.
+
+**Undo never overwrites a collaborator's newer value.** `fix-ot-client-convergence` sets this for the stacks, and the order in steps 2 and 3 keeps it. The local user sets `checked` to `true`, a collaborator sets it to `false`, and the local entry becomes `Neutral` and is dropped. `r` wins against `u` in step 3, so it is carried back unchanged and also drops older entries for the same value. The rule holds for plugin data, for data values and for object keys: undoing a Delete of `meta` after a collaborator re-created it leaves the collaborator's `meta`.
 
 *Alternative*: a separate bug change on `main`. The fix needs the transform order argument from `fix-ot-client-convergence` for step 3, and this change is where it becomes reachable for structural edits, so it lives here.
 
@@ -176,7 +180,6 @@ Inputs that tools create this way aren't sent to the OT server; every client's t
 
 - **A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization** (D9): it isn't recorded or sent. Such a plugin runs on every client too, so each client creates the input itself, like a tool would.
 - **Stale delete payloads.** A Delete carries a snapshot of the removed subtree. If a peer edits inside the element concurrently, the server still deletes the right element, but undoing the delete restores the snapshot without the peer's edit. Block deletes behave the same way today. This is accepted and documented.
-- **Undoing a Modify overwrites a newer remote value.** Undo stack entries are rebased with the default order (D8), so a remote Modify on the same key does not neutralize them. Undo then restores the local `prevPayload` over the peer's value. This is current behavior for data operations and is unchanged.
 - **A replaced value discards concurrent edits at or inside it.** Under D6, a write at `meta` wins over a concurrent write at `meta.url` even if the server orders the `meta.url` write later. It also wins over a concurrent Delete of `meta`, and a write at `caption` discards text typed into `caption` at the same time. This matches how deleting a member discards concurrent edits inside it.
 - **Dependency on `fix-ot-client-convergence`.** Until it lands, the server never transforms client operations and the client skips its in-flight operation, so concurrent array edits diverge exactly as concurrent text edits do today. The rules here are correct only on top of that fix.
 - **The numeric-segment convention** rules out digit-only object keys for array semantics. It is cheap to state, and no current tool uses such keys.

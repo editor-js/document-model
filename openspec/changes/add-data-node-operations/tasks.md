@@ -44,9 +44,9 @@
 - [ ] 5.1 Write failing collaboration `UndoRedoManager` / `CollaborationManager` specs: undo/redo of a data Insert, Delete (subtree with text restored) and Modify; undo stack re-keyed by a remote array insert
 - [ ] 5.2 Write failing core `UndoRedoManager` specs: value change undone without collaboration; block insert records `BlockAddedEvent` only; undo and redo of Enter at the end of a paragraph leave one `text` input and emit no `DataNodeRemovedEvent` for it; a tool creating a missing input for a remote block or a loaded document records no step and keeps the redo stack
 - [ ] 5.3 Skip marked initialization events in core `UndoRedoManager#handleEvent`
-- [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for D8: two text entries at 0 then a remote insert at 1 (second undo removes the local character); the same with array elements; redo after a remote insert gives `bRSa`; a carried remote operation that becomes `Neutral` leaves older entries unchanged
-- [ ] 5.5 Rebase the stacks in `UndoRedoManager.transformStacks` from newest to oldest, carrying the remote operation back with `againstIsLater: true`; fold batch entries operation by operation in `BatchedOperation`
-- [ ] 5.6 Write failing `CollaborationManager` specs for a replace on replay (D4): undoing a Delete of `meta` after a remote re-creation sends a Delete then an Insert and converges; a remote replace rebases the stacks to the same result as a single Insert at `meta`
+- [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for D8: two text entries at 0 then a remote insert at 1 (second undo removes the local character); the same with array elements; redo after a remote insert gives `bRaS`; two entries for the same data value or plugin data value are both dropped when a collaborator overwrites it; a carried remote operation that becomes `Neutral` leaves older entries unchanged
+- [ ] 5.5 Rebase the stacks in `UndoRedoManager.transformStacks` from newest to oldest: transform each entry's inverse with `againstIsLater: true`, and carry the remote operation back past the original inverse with the default order; fold batch entries operation by operation in `BatchedOperation`
+- [ ] 5.6 Write failing `CollaborationManager` specs for writes over an existing key (D4, D8): undoing a Delete of `meta` after a remote re-creation sends nothing and keeps the collaborator's `meta`; a remote replace rebases the stacks to the same result as a single Insert at `meta`
 
 ## 6. ot-server
 
