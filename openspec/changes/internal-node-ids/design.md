@@ -157,7 +157,7 @@ A caret whose index has a block stores an internal anchor instead of the block i
 
 ### Value updaters follow their node
 
-`registerValueKey` returns a function that updates the value. Today it remembers the key, so after a shift it writes to another element, and after a removal it writes to the next element or creates the value again. It remembers the node id instead and calls `resolveKey` on each call. When the node has been removed, it does nothing.
+`registerValueKey` returns a function that updates the value. Today it remembers the key, so after a shift it writes to another element, and after a removal it writes to the next element or creates the value again. It remembers the node id instead and calls `resolveKey` on each call. When the node has been removed, it does nothing. A node replaced at the same key is a new node, so a tool gets a new updater with `registerValueKey` on its `KeyAdded`, as it re-attaches inputs.
 
 ## Risks / Trade-offs
 

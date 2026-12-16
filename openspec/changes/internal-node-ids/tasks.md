@@ -29,7 +29,7 @@
 - [ ] 2.3 Pass `nodeIdentity` from core's `#initializeAdapter`, backed by `EditorJSModel.resolveId`/`resolveKey`, and hand it to `CaretAdapter` and `DOMBlockToolAdapter` in the DOM adapter plugin; `DOMBlockToolAdapter` passes it to the SDK's base `BlockToolAdapter`
 - [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, that `handleModelUpdate` runs before the tool is notified, and that the key in `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` is valid only while the event is handled, so tools must not store it; and that an input of a removed node may be detached only inside the `KeyRemoved` handler
 - [ ] 2.5 Write a failing test in `BlockToolAdapter.spec.ts` that `handleModelUpdate` runs before `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` are dispatched, then swap the order in the SDK base adapter
-- [ ] 2.6 Write failing tests in `BlockToolAdapter.spec.ts` for the function `registerValueKey` returns: after an insert above, it should update the value at the node's new key; after the node is removed, it should change and create nothing. Then make it remember the node id and call `resolveKey` on each call
+- [ ] 2.6 Write failing tests in `BlockToolAdapter.spec.ts` for the function `registerValueKey` returns: after an insert above, it should update the value at the node's new key; after the node is removed or replaced, it should change and create nothing, and calling `registerValueKey` again should return one for the new node. Then make it remember the node id and call `resolveKey` on each call
 
 ## 3. DOM adapters: id-keyed registry
 

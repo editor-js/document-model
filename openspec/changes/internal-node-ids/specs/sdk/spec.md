@@ -21,7 +21,7 @@ The system SHALL call a block tool adapter's `handleModelUpdate` for a model eve
 - **THEN** the adapter's `handleModelUpdate` runs before the tool's `KeyRemoved` listener
 
 ### Requirement: Value updaters follow their node
-The update function returned by `BlockToolAdapter.registerValueKey` SHALL update the node that was at the key when it was registered, at that node's current key, and SHALL do nothing once the node has been removed.
+The update function returned by `BlockToolAdapter.registerValueKey` SHALL update the node that was at the key when it was registered, at that node's current key, and SHALL do nothing once the node has been removed or replaced.
 
 #### Scenario: Updating a value after a shift
 - **GIVEN** a tool holding the update function it got for `items.1.checked`
