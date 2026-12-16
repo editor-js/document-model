@@ -12,8 +12,8 @@
 
 ## 2. Selection routing
 
-- [ ] 2.1 Write failing specs for resolving the document selection to `{ blockId, key, range, inputs }`: collapsed caret, selection across inputs of one block, inputs registered in a different order than they appear in the DOM (`inputs` follows the DOM, and the event goes to the input holding the selection start), selection across blocks (no result), selection outside registered inputs (no result), native event target other than the blocks holder while the selection is in an input — a plain `<button>`, a native `<input>`, and a `role="button" tabindex="0"` element inside a block, none under `contenteditable="false"` (no result)
-- [ ] 2.2 Implement the resolver on top of `InputsRegistry` and the existing range-clipping helpers, reading each key from the registry when the event is dispatched; order the touched inputs by DOM position, as `CaretAdapter` does, not by registry iteration order
+- [ ] 2.1 Write failing specs for resolving the document selection to `{ blockId, key, range, inputs }`: collapsed caret, selection across inputs of one block, inputs registered in a different order than they appear in the DOM (`inputs` follows the DOM, and the event goes to the input holding the selection start), selection across blocks (no result), selection starting in an input and ending in a block without inputs (no result), selection outside registered inputs (no result), native event target other than the blocks holder while the selection is in an input — a plain `<button>`, a native `<input>`, and a `role="button" tabindex="0"` element inside a block, none under `contenteditable="false"` (no result)
+- [ ] 2.2 Resolve the selection by calling the `Range` → `Index` logic from [#208](https://github.com/editor-js/document-model/pull/208) (task 6.1) with the current selection's range, then map its segments to block id, keys, ranges and input elements; return no result unless all segments are in one block and both ends of the range are inside its inputs. Don't add a second registry loop or sort
 
 ## 3. keydown forwarding
 
