@@ -8,7 +8,8 @@ That rules out any tool whose editing model is not "one block = one text field":
 
 - **`@editorjs/dom-adapters` forwards `keydown` to the block tool as a DOM event dispatched on the tool's input element.** `editor:keydown` is a `CustomEvent` that bubbles and is cancelable. It carries the real browser `KeyboardEvent` (`nativeEvent`) plus the model position of the selection: the data `key` of the input, the `range` inside it, and every input of the block the selection touches.
 - **Tools subscribe with plain `addEventListener`**, on an input or once on their wrapper (the event bubbles, `event.target` is the input element). No new tool interface, no SDK hook per key.
-- **Cancelling `editor:keydown` cancels the native `keydown`.** On desktop browsers that suppresses the `beforeinput` that would follow, so the editor's default (split on Enter, text deletion on Backspace) does not run; it also stops the browser default (focus moving on Tab), and `BlocksUI` and plugins treat the key as claimed.
+- **Cancelling `editor:keydown` cancels the native `keydown`.** On desktop browsers that suppresses the `beforeinput` that would follow, so the editor's default (split on Enter, text deletion on Backspace) does not run; it also stops the browser default (focus moving on Tab), and marks the key as claimed for `BlocksUI` and plugins.
+- **Plugins must skip claimed keys, starting with the shortcuts plugin.** Today that plugin runs its handler even when the native event is already default-prevented, so a tool could not override a shortcut. The rule — check `nativeEvent.defaultPrevented` before handling a key — is added to the sdk spec, the `KeydownUIEvent` JSDoc and `docs/plugins.md`, because the event bus does not enforce it for third-party plugins.
 - **The block's tool sees `keydown` before plugins.** Forwarding is driven by one listener the `DOMAdapters` plugin registers when it is constructed, which is before other plugins are initialized, so a tool that handles a key wins over a plugin shortcut bound to the same key.
 - **Nothing changes when no listener cancels**: today's behaviour is preserved for every existing tool.
 - Typed event name and detail are exported from `@editorjs/dom-adapters`, with an `HTMLElementEventMap` augmentation so `addEventListener('editor:keydown', e => e.detail…)` is typed.
@@ -30,9 +31,11 @@ None.
 ### Modified Capabilities
 
 - `dom-adapters`: a new requirement for forwarding `keydown` to tools as a cancelable DOM event.
+- `sdk`: a new requirement defining how `KeydownUIEvent` listeners claim a key and recognise a claimed one.
+- `shortcuts-plugin`: the plugin ignores keys that are already claimed.
 
 ## Impact
 
-- **Code**: `packages/dom-adapters/src/index.ts` (shared `ui:key-down` listener), `packages/dom-adapters/src/BlockToolAdapter/index.ts` (dispatch on the selection's input), new `packages/dom-adapters/src/events/` (event class, name, detail type, `HTMLElementEventMap` augmentation), exports from the package entry point; co-located specs.
-- **APIs**: additive. New exported event type in `@editorjs/dom-adapters`. No changes to `@editorjs/sdk`, `BlocksUI`, or existing tools.
-- **Docs**: `docs/input-handling.md` gains a section on tool-facing keyboard events; nothing it says today is superseded. `docs/events.md` lists bus events and is unaffected, since this is a DOM event, not a bus event.
+- **Code**: `packages/dom-adapters/src/index.ts` (shared `ui:key-down` listener), `packages/dom-adapters/src/BlockToolAdapter/index.ts` (dispatch on the selection's input), new `packages/dom-adapters/src/events/` (event class, name, detail type, `HTMLElementEventMap` augmentation), exports from the package entry point; `packages/plugins/shortcuts-plugin/src/index.ts` (skip claimed keys); `packages/sdk/src/entities/EventBus/events/ui/KeydownUIEvent.ts` (JSDoc only); co-located specs.
+- **APIs**: additive. New exported event type in `@editorjs/dom-adapters`. No API changes to `@editorjs/sdk`, and no changes to `BlocksUI` or existing tools. Plugins that listen to `ui:key-down` should check `defaultPrevented`; one that doesn't keeps working, but also acts on keys a tool has claimed.
+- **Docs**: `docs/input-handling.md` gains a section on tool-facing keyboard events; nothing it says today is superseded. `docs/plugins.md` ("Keyboard input") gains the rule for claimed keys. `docs/events.md` lists bus events and is unaffected, since this is a DOM event, not a bus event.

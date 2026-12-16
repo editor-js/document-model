@@ -16,7 +16,7 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 #### Scenario: A tool takes over Tab
 - **GIVEN** a block tool cancels `editor:keydown` events whose `nativeEvent.key` is `Tab`
 - **WHEN** the user presses Tab inside the tool's input
-- **THEN** the native `keydown` event is default-prevented, focus stays in the editor, and plugin listeners for `KeydownUIEvent` observe the key as already claimed
+- **THEN** the native `keydown` event is default-prevented, focus stays in the editor, and plugin listeners for `KeydownUIEvent` receive it with `nativeEvent.defaultPrevented === true`
 
 #### Scenario: The tool sees a key before plugins
 - **GIVEN** the shortcuts plugin has a shortcut registered for a key, and a block tool cancels `editor:keydown` for that same key

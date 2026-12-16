@@ -103,7 +103,9 @@ If the tool cancels `editor:keydown`, the adapter calls `nativeEvent.preventDefa
 
 - stops the browser default (focus moving on Tab);
 - on desktop browsers, suppresses the `beforeinput` that the key would produce, so `DOMBlockToolAdapter`'s default (split, delete) does not run;
-- makes `BlocksUI` and later plugin listeners treat the key as claimed — the existing `KeydownUIEvent` contract.
+- marks the key as claimed for everything that runs later. `BlocksUI` already checks `defaultPrevented` before undo/redo. The shortcuts plugin doesn't, so this change makes it return early on a claimed key.
+
+The event bus still delivers a claimed key to every listener, so this works only if each plugin checks `defaultPrevented` itself. Today `docs/plugins.md` tells plugin developers how to claim a key but not to check for one that is already claimed. This change writes the rule down where they will look: the sdk spec, the `KeydownUIEvent` JSDoc, and the "Keyboard input" section of `docs/plugins.md`.
 
 Not cancelled: everything runs exactly as today. No change to the adapter's `beforeinput` handling is needed.
 
