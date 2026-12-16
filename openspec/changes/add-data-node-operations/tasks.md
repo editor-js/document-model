@@ -1,6 +1,6 @@
 ## 0. Prerequisite
 
-- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, rebasing of pending operations)
+- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, rebasing of pending operations, `Operation.inverse()` of a text Insert covering the inserted range, a Delete covering text inserted inside it)
 
 ## 1. Event attribution and initialization marker
 

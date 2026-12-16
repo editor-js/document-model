@@ -147,7 +147,7 @@ This already happens with text, independently of this change. Type `a` into an e
 
 `transformStacks` rebases each stack from the newest entry to the oldest, carrying the remote operation `r` back through the history:
 
-1. Take the entry's inverse `u`. It applies to the same document as `r`.
+1. Take the entry's inverse `u`. It applies to the same document as `r`. For a text Insert, `u` is a Delete over the whole inserted range, which `fix-ot-client-convergence` provides. On `main` it keeps the Insert's empty range and doesn't shift correctly.
 2. Transform `u` against `r` with `againstIsLater: true`, and store the inverse of the result as the new entry. An entry that becomes `Neutral` is dropped, as now.
 3. Transform `r` against `u` as it was before step 2, with the default order. That expresses `r` in the document as it was before the entry, for the next older one. The flags in steps 2 and 3 are opposite, so a position tie resolves the same way in both.
 4. If `r` becomes `Neutral`, it was entirely inside what the entry added. The older entries don't depend on it and are left unchanged.
@@ -181,7 +181,7 @@ Inputs that tools create this way aren't sent to the OT server; every client's t
 - **A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization** (D9): it isn't recorded or sent. Such a plugin runs on every client too, so each client creates the input itself, like a tool would.
 - **Stale delete payloads.** A Delete carries a snapshot of the removed subtree. If a peer edits inside the element concurrently, the server still deletes the right element, but undoing the delete restores the snapshot without the peer's edit. Block deletes behave the same way today. This is accepted and documented.
 - **A replaced value discards concurrent edits at or inside it.** Under D6, a write at `meta` wins over a concurrent write at `meta.url` even if the server orders the `meta.url` write later. It also wins over a concurrent Delete of `meta`, and a write at `caption` discards text typed into `caption` at the same time. This matches how deleting a member discards concurrent edits inside it.
-- **Dependency on `fix-ot-client-convergence`.** Until it lands, the server never transforms client operations and the client never rebases its pending ones, so concurrent array edits diverge exactly as concurrent text edits do today. The rules here are correct only on top of that fix.
+- **Dependency on `fix-ot-client-convergence`.** Until it lands, the server never transforms client operations and the client never rebases its pending ones, so concurrent array edits diverge exactly as concurrent text edits do today. The rules here are correct only on top of that fix. D8 also needs two of its text fixes: `Operation.inverse()` of an Insert covers the inserted range, and a Delete covers text inserted inside it. Without them, the second undo in D8's `bRa` example removes `R`.
 - **The numeric-segment convention** rules out digit-only object keys for array semantics. It is cheap to state, and no current tool uses such keys.
 - **Wire compatibility.** An older `ot-server` silently ignores `DataIndex` Insert/Delete (no model support) and drops `Modify`. Clients and server deploy together, which is already the rule for this monorepo.
 
