@@ -62,6 +62,19 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **WHEN** the remote operation is transformed against the local one with `againstIsLater: true`
 - **THEN** its position is unchanged
 
+### Requirement: A delete covers text inserted inside its range
+The system SHALL, when a text Delete is transformed against an Insert strictly inside its range, extend the Delete's range by the inserted length and add the inserted text to its payload at the position it was inserted, so the payload always equals the text in the range.
+
+#### Scenario: Insert inside a concurrently deleted range
+- **GIVEN** the text `hello`, where client A deletes `ell` at [1, 4] and client B inserts `Q` at position 2 at the same revision, and the server processes B's operation first
+- **WHEN** the server transforms A's Delete against B's Insert
+- **THEN** the Delete has the range [1, 5] and the payload `eQll`, and the server and both clients end with `ho`
+
+#### Scenario: Undoing an insert a collaborator typed into
+- **GIVEN** the local user inserted `hello` as one operation, and a remote Insert of `world` at position 2 then arrived, giving `heworldllo`
+- **WHEN** `undo()` is called
+- **THEN** the text is empty
+
 ### Requirement: Transforming does not change its inputs
 The system SHALL return a new operation from `Operation.transform()` and leave both the transformed operation and the one it is transformed against unchanged, including their `data`.
 
