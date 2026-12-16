@@ -43,7 +43,7 @@ The system SHALL handle a `beforeinput` event for every registered input its tar
 - **THEN** text is removed from those two items and from no other
 
 ### Requirement: Detaching inputs
-The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for the key being removed, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key, and SHALL do nothing when the key has no node.
+The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for a key at or under the removed key, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key, and SHALL do nothing when the key has no node.
 
 #### Scenario: A tool detaches the input of a removed item
 - **GIVEN** inputs bound to `items.0.content`, `items.1.content` and `items.2.content` of a block
