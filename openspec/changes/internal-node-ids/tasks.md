@@ -20,6 +20,7 @@
 - [ ] 1.7 Expose `resolveId(blockId, key)` and `resolveKey(blockId, id)` on `EditorDocument` and `EditorJSModel`
 - [ ] 1.8 Write a `collaboration-manager` test: after an item is inserted above item B, typing into B should produce an operation with B's current key
 - [ ] 1.9 Write a core `UndoRedoManager` test: after an item is inserted above item B, typing into B and undoing should remove the text from B and leave the other items unchanged
+- [ ] 1.10 Write failing tests for the events queued while a block is built, with a `BlockAdded` listener that removes `items`, replaces it, or inserts an element into it. Then make the queued event keep the node instead of the key and data, read both when it runs, and skip it when the node has no key
 
 ## 2. SDK and core: node-identity service
 

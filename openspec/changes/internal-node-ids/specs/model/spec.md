@@ -74,3 +74,21 @@ The system SHALL anchor a caret whose index has a block internally as a list of 
 - **GIVEN** a selection across `items.0.content`, `items.1.content` and `items.2.content`
 - **WHEN** `items.1` is removed
 - **THEN** the selection covers `items.0.content` and `items.1.content`, the remaining items, with their ranges unchanged
+
+### Requirement: Initialization events reflect the current data
+A `DataNodeAddedEvent` queued while a block is being built SHALL carry the node's key and data as they are when the event is dispatched, and SHALL NOT be dispatched when the node has been removed or replaced by then.
+
+#### Scenario: Node removed before its event
+- **GIVEN** a block built with `items`
+- **WHEN** a `BlockAddedEvent` listener removes `items`
+- **THEN** no `DataNodeAddedEvent` is dispatched for `items`
+
+#### Scenario: Node replaced before its event
+- **GIVEN** a block built with `items`
+- **WHEN** a `BlockAddedEvent` listener removes `items` and creates it again
+- **THEN** one `DataNodeAddedEvent` is dispatched for `items`, carrying the new data
+
+#### Scenario: Data changed before its event
+- **GIVEN** a block built with one element in `items`
+- **WHEN** a `BlockAddedEvent` listener inserts another element into `items`
+- **THEN** the `DataNodeAddedEvent` for `items` carries both elements
