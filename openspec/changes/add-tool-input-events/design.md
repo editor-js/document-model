@@ -49,7 +49,7 @@ The remaining cost on the typing path — one selection lookup and one `CustomEv
 ```ts
 import type { DataKey, TextRange } from '@editorjs/sdk';
 
-export const EditorKeydownEventName = 'editor:keydown';
+export const EditorKeydownEventName = 'editorjs:keydown';
 
 export interface EditorInputEventDetail<E extends Event> {
   /** The real, trusted browser event */
@@ -66,12 +66,12 @@ export class EditorKeydownEvent extends CustomEvent<EditorInputEventDetail<Keybo
 
 declare global {
   interface HTMLElementEventMap {
-    'editor:keydown': EditorKeydownEvent;
+    'editorjs:keydown': EditorKeydownEvent;
   }
 }
 ```
 
-The detail type is generic over the native event so a later `editor:beforeinput` can reuse it.
+The detail type is generic over the native event so a later `editorjs:beforeinput` can reuse it.
 
 The adapter dispatches on the input element registered for `key` (`bubbles: true`, `cancelable: true`). So:
 
@@ -85,7 +85,7 @@ The adapter dispatches on the input element registered for `key` (`bubbles: true
 
 *Why not re-dispatch a copy of the native event (`new KeyboardEvent('keydown', …)`) on the element?* The copy would be untrusted, and a copy named `keydown` bubbling up to the holder would re-enter `BlocksUI`'s own listener. A distinct event type carrying the real event avoids both.
 
-*Why the `editor:` prefix:* it can't collide with native event names, and it reads like the bus channels (`ui:`, `core:`, `adapter:`) without being one.
+*Why the `editorjs:` prefix:* it can't collide with native event names, and it names the product, so it is unlikely to clash with events from other code on the page.
 
 ### 3. Routing follows the document selection
 
@@ -99,7 +99,7 @@ At `keydown` time the adapter first checks the native event's target, then reads
 
 ### 4. Cancelling cancels the native event
 
-If the tool cancels `editor:keydown`, the adapter calls `nativeEvent.preventDefault()`. That:
+If the tool cancels `editorjs:keydown`, the adapter calls `nativeEvent.preventDefault()`. That:
 
 - stops the browser default (focus moving on Tab);
 - on desktop browsers, suppresses the `beforeinput` that the key would produce, so `DOMBlockToolAdapter`'s default (split, delete) does not run;
@@ -113,7 +113,7 @@ Not cancelled: everything runs exactly as today. No change to the adapter's `bef
 
 `keydown` is the only signal for keys that don't change text (Tab, arrows, Escape), and on desktop it covers Enter and Backspace too. It is unreliable where text input doesn't come from physical keys: Android virtual keyboards report `Unidentified`/229 for Enter and Backspace, IME composition commits on Enter, and context-menu or voice edits fire no `keydown` at all. `beforeinput` names those actions by `inputType`.
 
-Shipping `keydown` first keeps this change small. An `editor:beforeinput` with the same detail shape can be added later without breaking tools that only listen to `editor:keydown`. The cost until then: on Android and during IME input, a tool's Enter/Backspace handling may not run and the editor's default applies.
+Shipping `keydown` first keeps this change small. An `editorjs:beforeinput` with the same detail shape can be added later without breaking tools that only listen to `editorjs:keydown`. The cost until then: on Android and during IME input, a tool's Enter/Backspace handling may not run and the editor's default applies.
 
 ### 6. Forwarding is registered once, by the `DOMAdapters` plugin, so tools run before plugins
 
@@ -125,12 +125,12 @@ The adapter does not forward a `keydown` when `nativeEvent.isComposing` is `true
 
 `keyCode === 229` is checked as well because WebKit is known to fire the `keydown` for the Enter that commits a composition after `compositionend`, with `isComposing` `false` but `keyCode` 229; checking `isComposing` alone would let that Enter through. This is documented browser behaviour, not verified here, since Playwright cannot drive a real IME.
 
-*Follow-up:* composing input becomes reachable for tools through `editor:beforeinput` (`insertCompositionText` and the commit), tracked on the board as "Forward beforeinput to block tools". Revisit this rule when that lands.
+*Follow-up:* composing input becomes reachable for tools through `editorjs:beforeinput` (`insertCompositionText` and the commit), tracked on the board as "Forward beforeinput to block tools". Revisit this rule when that lands.
 
 ## How a List tool would use it
 
 ```ts
-this.#wrapper.addEventListener('editor:keydown', (e) => {
+this.#wrapper.addEventListener('editorjs:keydown', (e) => {
   const { nativeEvent, key, range } = e.detail;   // composing keys are never forwarded
 
   switch (nativeEvent.key) {
@@ -160,5 +160,4 @@ this.#wrapper.addEventListener('editor:keydown', (e) => {
 
 ## Open Questions
 
-- Should `editor:keydown` also be forwarded for selections spanning blocks (to the block holding the focus end), for tools that want to react to, e.g., Tab over a block selection? Proposed: no, until a use case appears.
-- Event name: `editor:` vs `editorjs:` prefix.
+- Should `editorjs:keydown` also be forwarded for selections spanning blocks (to the block holding the focus end), for tools that want to react to, e.g., Tab over a block selection? Proposed: no, until a use case appears.
