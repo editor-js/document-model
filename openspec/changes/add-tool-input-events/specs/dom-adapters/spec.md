@@ -36,7 +36,7 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 #### Scenario: Selection spanning several inputs of one block
 - **GIVEN** a non-collapsed selection that starts in one input of a block and ends in another input of the same block
 - **WHEN** a key is pressed
-- **THEN** `editorjs:keydown` is dispatched once, on the input holding the selection start, with `inputs` listing every touched input of the block and its range
+- **THEN** `editorjs:keydown` is dispatched once, on the input holding the selection start, with `inputs` listing every touched input of the block and its range in document order, regardless of the order the inputs were registered in
 
 #### Scenario: Selection spanning blocks
 - **GIVEN** a selection that starts in one block and ends in another
