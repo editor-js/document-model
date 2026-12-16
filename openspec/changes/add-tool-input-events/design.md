@@ -28,7 +28,7 @@ Tools receive `adapter`, `api`, `data`, `config`; they do not receive the `Event
 - New defaults for line breaks. Block merging on Backspace/Delete is [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`), which lands before this change and adds it to the adapter's `beforeinput` handling.
 - Forwarding keys for selections spanning several blocks. Those stay with the editor's default handling.
 - Non-DOM adapters. This is a `@editorjs/dom-adapters` feature; keyboard input is a DOM concern.
-- Re-keying inputs when array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`). Independent of this change; a dependency of the List tool only.
+- Re-keying inputs when array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`). It lands after this change, which doesn't need it; the List tool needs both.
 
 ## Decisions
 
@@ -157,7 +157,7 @@ this.#wrapper.addEventListener('editorjs:keydown', (e) => {
 - **Tools can break baseline editing.** A tool that cancels every `keydown` blocks typing in its block on desktop. That is the point of the API; the docs must say "cancel only what you handle".
 - **Keyboard traps.** A tool cancelling Tab unconditionally keeps focus in the editor. The guidance is to cancel only when the tool actually acts, but it is not enforced.
 - **Bubbling across nested blocks.** If blocks are ever nested, an outer tool's wrapper listener would see inner blocks' events. Nothing is nested today; a tool can check `detail.key` or call `stopPropagation()`.
-- **`detail.key` correctness depends on [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`).** Until it lands, keys come from the `InputsRegistry`, so a tool with array data (List) gets stale keys for items after an inserted or removed one; `event.target` remains correct. #213 is independent of this change and a dependency of List only.
+- **`detail.key` correctness depends on [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`).** Until it lands, keys come from the `InputsRegistry`, so a tool with array data (List) gets stale keys for items after an inserted or removed one; `event.target` remains correct. #213 lands after this change and switches the keys to current ones; until then, only tools with array data, such as List, are affected.
 - **Ordering relies on plugin initialization order.** If core ever initializes the adapter after other plugins, tool-first ordering silently flips. A spec scenario pins it.
 
 ## Open Questions
