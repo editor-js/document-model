@@ -75,6 +75,19 @@ The system SHALL, when a text Delete is transformed against an Insert strictly i
 - **WHEN** `undo()` is called
 - **THEN** the text is empty
 
+### Requirement: Insert against delete transforms by position
+The system SHALL transform a text Insert against a text Delete by the Insert's start position only, and SHALL NOT trim its payload. An Insert at or before the start of the deleted range SHALL be returned unchanged, an Insert at or after its end SHALL move left by the deleted length, and an Insert strictly inside it SHALL become `Neutral`.
+
+#### Scenario: Delete right after a concurrent insert
+- **GIVEN** the text `hello`, where client A inserts `abc` at position 1 and client B deletes `ll` at [2, 4] at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's operation
+- **THEN** the Insert keeps the payload `abc` and position 1, and the server and both clients end with `habceo`
+
+#### Scenario: Long insert inside a concurrently deleted range
+- **GIVEN** the text `hello`, where client A inserts `QQQQ` at position 2 and client B deletes `ell` at [1, 4] at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's operation
+- **THEN** the Insert becomes `Neutral` where it is transformed against the Delete, the Delete covers the inserted text where it is transformed against the Insert, and the server and both clients end with `ho`
+
 ### Requirement: Transforming does not change its inputs
 The system SHALL return a new operation from `Operation.transform()` and leave both the transformed operation and the one it is transformed against unchanged, including their `data`.
 

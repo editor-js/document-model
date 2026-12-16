@@ -1,6 +1,6 @@
 ## Bug
 
-Two clients editing concurrently end up with different documents, and the server ends up with a third. Driving two `OTClient`s against a real `DocumentManager` reproduces it. Four defects combine, and four more surface once the first four are fixed:
+Two clients editing concurrently end up with different documents, and the server ends up with a third. Driving two `OTClient`s against a real `DocumentManager` reproduces it. Four defects combine, and five more surface once the first four are fixed:
 
 - `OTClient` never puts a revision on the operations it sends. `Operation.rev` is unset on local operations, so the server's conflict filter (`op.rev >= undefined`) matches nothing, and the server applies every operation untransformed, in arrival order.
 - The client's revision counter is off by one: it stores the last-seen history index, while the server expects the next one. It also ignores the revision in the handshake reply.
@@ -10,6 +10,7 @@ Two clients editing concurrently end up with different documents, and the server
 - `DocumentManager` throws `Unknown operation type` on a `Neutral` operation, after it has already advanced the revision and stored the operation. The rejected promise stays as the operation in processing, so every later operation on that document fails, and the sender never gets an acknowledgement. Once revisions are sent the server really transforms, and overlapping deletions, deletions of the same block and same-key value conflicts all produce `Neutral`.
 - Transforming an operation can change the original. `Operation.from()` copies the operation but shares its `data` object, and the text transforms then write a new payload into it. An Insert of `abc` transformed against an overlapping Delete leaves the original Insert with the payload `a`. The client's queue and the undo batch hold the same operations, so rebasing the queue would also corrupt undo entries.
 - A Delete that grows over text inserted inside its range still removes the old number of characters. `OperationsTransformer` extends the range but not the payload, and `EditorDocument.removeData` removes as many characters as the payload has. From `hello`, deleting `ell` concurrently with an Insert of `Q` at 2 leaves `hlo` on the server and `ho` for the deleting client.
+- An Insert is compared with a concurrent Delete by the space its text will take up, although that text isn't in the document yet. In `hello`, an Insert of `abc` at 1 transformed against a Delete of `ll` at 2 becomes `a` with the range `[1, -1]`. The author sees `habceo`, the server ends with `haeo`.
 
 ## Fix
 
@@ -22,3 +23,4 @@ Two clients editing concurrently end up with different documents, and the server
 - Transforming against a `Neutral` operation changes nothing. `OperationsTransformer` checks for it once, before it picks a rule by index type. Today the data-value and plugin-data rules compare only index and revision, so a `Neutral` operation in the client's pending queue could cancel a real operation on the same key.
 - A transform never changes its inputs: `Operation.from()` gives the copy its own `data` object.
 - A Delete transformed against an Insert inside its range takes the inserted text into its payload at the same position, so it removes its whole range, and inverting it restores that text as well. Undoing a local Insert that a collaborator typed into depends on this, because inserts no longer merge payloads. Other operations on a text range, such as formatting, only extend the range, as they do now.
+- An Insert transformed against a Delete compares its start position only, and its payload is never trimmed. At or before the start of the deleted range it is unchanged, at or after the end it moves left by the deleted length, and strictly inside it becomes `Neutral`, because the Delete takes that text into its own range.
