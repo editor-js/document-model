@@ -1,7 +1,11 @@
 ## MODIFIED Requirements
 
 ### Requirement: Block-level DOM binding and input translation
-The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contenteditable element for a model data key, which intercepts `beforeinput` events and applies model text-add/remove events back into the DOM. A target range SHALL be treated as crossing blocks when its model `Index` has segments in more than one block. Deletions that cross a block boundary — a target range spanning blocks, or a collapsed caret at the start of a block's first text input or the end of its last text input with a delete input type — SHALL be performed by exactly one adapter: through a single `api.blocks.merge()` call when the blocks on both sides have text inputs, after which the adapter SHALL place the caret at the returned junction, or through `api.blocks.delete({ block })` with the neighbouring block's id when that block has no text inputs, after which the adapter SHALL re-set the caret to the same block id, key and offset. Whether a neighbouring block has text inputs SHALL be decided from the model with `api.blocks.getTextKeys()`, not from the inputs registered in the DOM, which stay empty until the block has rendered. Adapters SHALL NOT clip cross-block ranges or join blocks themselves, and every follow-up after `merge()` SHALL address the block id it returns, since the merge may remove the acting adapter's own block.
+The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contenteditable element for a model data key, which intercepts `beforeinput` events and applies model text-add/remove events back into the DOM. A target range SHALL be treated as crossing blocks when its model `Index` has segments in more than one block, after dropping a last segment that only touches the start of the next block: one that is collapsed at offset 0 of its block's first text input, when the range starts at offset 0 of the first text input of its block, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's.
+
+For a backward or forward delete type with a collapsed DOM selection, the adapter whose input holds the caret SHALL act, whether or not the reported target range includes that input, and the event SHALL NOT be treated as crossing blocks. A range across several inputs of one block SHALL have its text removed from each of them without removing the block, and the caret placed at the start of the range. For every non-formatting input type, removing a selected range SHALL be followed by the type's usual action, if it has one, at the place where the range started. A block's first, last, previous and next text input SHALL be determined with `api.blocks.getTextKeys()`.
+
+Deletions that cross a block boundary — a target range spanning blocks, or a collapsed caret at the start of a block's first text input or the end of its last text input with a delete input type — SHALL be performed by exactly one adapter: through a single `api.blocks.merge()` call when the blocks on both sides have text inputs, after which the adapter SHALL place the caret at the returned junction, or through `api.blocks.delete({ block })` with the neighbouring block's id when that block has no text inputs, after which the adapter SHALL re-set the caret to the same block id, key and offset. Whether a neighbouring block has text inputs SHALL be decided from the model with `api.blocks.getTextKeys()`, not from the inputs registered in the DOM, which stay empty until the block has rendered. Adapters SHALL NOT clip cross-block ranges or join blocks themselves, and every follow-up after `merge()` SHALL address the block id it returns, since the merge may remove the acting adapter's own block.
 
 #### Scenario: Text insertion via beforeinput
 - **GIVEN** a `beforeinput` event of type `insertText`, `insertCompositionText`, `insertFromPaste`, `insertFromDrop`, or `insertReplacementText`
@@ -14,14 +18,39 @@ The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contented
 - **THEN** only the adapter whose input contains the range start acts, converting the target range to an `Index` and calling `api.blocks.merge({ index })` once; no adapter calls `api.blocks.delete` or `api.text.remove` for that event, and the caret is placed at the returned junction
 
 #### Scenario: Typing over a cross-block selection
-- **GIVEN** a `beforeinput` event of an insert type whose target range spans blocks
+- **GIVEN** a `beforeinput` event of type `insertText`, `insertCompositionText`, `insertFromPaste`, `insertFromDrop` or `insertReplacementText` whose target range spans blocks
 - **WHEN** it fires
 - **THEN** the adapter owning the range start calls `api.blocks.merge({ index })` and then inserts the data at the returned junction
+
+#### Scenario: Other input types over a cross-block selection
+- **GIVEN** a `beforeinput` event of type `deleteByCut`, `deleteByDrag`, `deleteEntireSoftLine` or `insertLineBreak` whose target range spans blocks
+- **WHEN** it fires
+- **THEN** the adapter owning the range start calls `api.blocks.merge({ index })` and places the caret at the returned junction, and nothing is inserted
+
+#### Scenario: Typing over a paragraph selected up to the start of the next block
+- **GIVEN** a paragraph "Hello" followed by a header "Title", and a target range from offset 0 of the paragraph to offset 0 of the header, as a triple-click can produce
+- **WHEN** an `insertText` `beforeinput` event with "x" fires
+- **THEN** the paragraph's text becomes "x", the header is unchanged, and `api.blocks.merge()` is not called
+
+#### Scenario: Deleting from the middle of a block to the start of the next one
+- **GIVEN** a paragraph "Hello" followed by a paragraph "World", and a target range from offset 3 of the first to offset 0 of the second
+- **WHEN** a delete `beforeinput` event fires
+- **THEN** the adapter calls `api.blocks.merge({ index })` and the blocks are joined into "HelWorld"
+
+#### Scenario: Selection ending in a block without text inputs
+- **GIVEN** a target range that starts in a paragraph and ends in a block without text inputs
+- **WHEN** a delete `beforeinput` event fires
+- **THEN** the selected text is removed from the paragraph and the block without text inputs stays
 
 #### Scenario: Backspace at the start of a block
 - **GIVEN** the DOM selection is collapsed at offset 0 of a block's first text input, the input type is `deleteContentBackward`, `deleteWordBackward`, `deleteSoftLineBackward` or `deleteHardLineBackward`, and the previous block has a text input in the model
 - **WHEN** the `beforeinput` event fires
 - **THEN** the adapter calls `api.blocks.merge({ block })` with its own block and places the caret at the returned junction, regardless of the target range reported by the browser
+
+#### Scenario: Word delete whose target range reaches the previous block
+- **GIVEN** the DOM selection is collapsed at offset 0 of a paragraph, and a `deleteWordBackward` event reports a target range lying in or reaching into the previous paragraph
+- **WHEN** the `beforeinput` event fires
+- **THEN** the adapter of the block holding the caret calls `api.blocks.merge({ block })` with its own block, and no text is removed from the previous paragraph
 
 #### Scenario: Delete at the end of a block
 - **GIVEN** the DOM selection is collapsed at the end of a block's last text input, the input type is the forward counterpart of a backward delete type, and the next block has a text input in the model
@@ -49,12 +78,12 @@ The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contented
 - **THEN** the range is not treated as crossing blocks and the adapter calls `api.text.remove` for that input
 
 #### Scenario: Selection across inputs of one block
-- **GIVEN** a target range spanning two text inputs of the same block
+- **GIVEN** a target range spanning two or more text inputs of the same block, including one with an input lying completely inside the range
 - **WHEN** a delete `beforeinput` event fires
-- **THEN** the block's adapter removes the selected text from each input with `api.text.remove` and does not call `api.blocks.merge()`
+- **THEN** the block's adapter removes the selected text from each input with `api.text.remove`, calls neither `api.blocks.delete` nor `api.blocks.merge()`, so the block and all its inputs stay, and places the caret at the start of the range
 
 #### Scenario: Acting adapter's block is removed by the merge
-- **GIVEN** Backspace at the start of a block merges that block into the previous one, or a cross-block range starting at offset 0 of its first block makes that block give way
+- **GIVEN** Backspace at the start of a block merges that block into the previous one, or a cross-block range starting in an empty block makes that block give way
 - **WHEN** the adapter that called `api.blocks.merge()` performs its follow-up
 - **THEN** the caret placement and any `text.insert`/`blocks.split` address the block id returned by `merge()` and succeed although the acting adapter's own block no longer exists
 

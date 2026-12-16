@@ -1,7 +1,9 @@
 ## MODIFIED Requirements
 
 ### Requirement: EditorAPI surface
-The system SHALL expose an `EditorAPI` aggregating `BlocksAPI` (insert/insertMany/delete/move/render/clear/getBlocksCount/getIndexById/getIdByIndex/getData/createData/removeData/updateValue/split/convert/merge/getTextKeys), `SelectionAPI` (applyInlineTool, selectedBlocks), `DocumentAPI` (serialized data, onUpdate, insertData/removeData/modifyData, undo/redo), and `TextAPI` (insert/remove/format/unformat/getFragments/get) to tools, plugins, and adapters.
+The system SHALL expose an `EditorAPI` aggregating `BlocksAPI` (insert/insertMany/delete/move/render/clear/getBlocksCount/getIndexById/getIdByIndex/getToolByIndex/getData/createData/removeData/updateValue/getPluginData/updatePluginData/split/convert/merge/getTextKeys), `SelectionAPI` (applyInlineTool, selectedBlocks), `DocumentAPI` (serialized data, onUpdate, insertData/removeData/modifyData, undo/redo), and `TextAPI` (insert/remove/format/unformat/getFragments/get) to tools, plugins, and adapters.
+
+`BlocksAPI` SHALL offer a reader for a single block's tool name, so that a caller needing one scalar about one block does not reach for `DocumentAPI.data` — which serializes every block, every text node and every inline fragment tree in the document, and would do so on each open of a menu.
 
 #### Scenario: Deleting with no block selected
 - **GIVEN** no block is currently selected/no caret is set
@@ -13,6 +15,21 @@ The system SHALL expose an `EditorAPI` aggregating `BlocksAPI` (insert/insertMan
 - **WHEN** the operation is attempted
 - **THEN** it throws an error identifying the missing key or tool
 
+#### Scenario: Inserting a block with plugin data
+- **GIVEN** `BlocksAPI.insert` is called with both `data` and `plugins: { anchors: { id: 'intro' } }`
+- **WHEN** the block is added to the model
+- **THEN** the serialized block carries both its tool data and that plugin data, each under its own key
+
+#### Scenario: Reading a block's tool name
+- **GIVEN** a document whose block at index 1 was inserted with tool `header`
+- **WHEN** `BlocksAPI.getToolByIndex(1)` is called
+- **THEN** it returns `"header"`
+
+#### Scenario: Reading the tool name of a block that is not there
+- **GIVEN** an index outside the document, or a negative one
+- **WHEN** `BlocksAPI.getToolByIndex` is called with it
+- **THEN** it returns `undefined` rather than throwing, matching `getIdByIndex`
+
 Implemented in `src/api/index.ts`, `src/api/BlocksAPI.ts`, `src/api/SelectionAPI.ts`, `src/api/DocumentAPI/DocumentAPI.ts`, `src/api/TextAPI.ts`, `src/components/BlockManager.ts`, validated by co-located `.spec.ts`/`.integration.spec.ts` files.
 
 ## ADDED Requirements
@@ -23,13 +40,13 @@ The system SHALL provide `BlocksManager.mergeBlocks()`, exposed as `BlocksAPI.me
 - `{ block }` SHALL merge the given block into the block immediately before it.
 - `{ index }` SHALL accept a text `Index` that starts in one block and ends in a later block; it SHALL remove the content inside the range, remove every block strictly between the two, and merge the end block into the start block at the range start. `{ block }` SHALL behave exactly as `{ index }` over the empty range from the end of the previous block's last text input to the start of the given block's first text input.
 
-Merging SHALL keep the first block with its id and tool and convert the second block into it: the second block's content selected by its tool's `conversionConfig.export` — the text input at that key path with its inline fragments when it is a key path, the export function's plain-string result when it is a function, or its first text input with its inline fragments, read from the model without calling `exportTextContent`, when it is absent — SHALL be appended to the first block's text input at the junction (the last text input for `{ block }`, the range's start input for `{ index }`), and the second block SHALL be removed. Appended text SHALL NOT inherit formatting from the text before the junction. When the first block has no text content left, the first block SHALL be removed instead and the second block kept with its id and tool. A block without text inputs SHALL be unmergeable. A `conversionConfig.export` key path that does not resolve to a text input of the second block SHALL absorb nothing, the second block still being removed.
+Merging SHALL keep the first block with its id and tool and convert the second block into it: the second block's content selected by its tool's `conversionConfig.export` — the text input at that key path with its inline fragments when it is a key path, the export function's plain-string result when it is a function, or its first text input with its inline fragments, read from the model without calling `exportTextContent`, when it is absent — SHALL be appended to the first block's text input at the junction (the last text input for `{ block }`, the range's start input for `{ index }`), and the second block SHALL be removed. Appended text SHALL NOT inherit formatting from the text before the junction. When the first block had text inputs but no text in any of them before the merge, the first block SHALL be removed instead and the second block kept with its id and tool; a first block whose text is only removed by the merge itself SHALL be kept. The surviving block SHALL keep its own plugin data, and the removed block's plugin data SHALL be dropped. A block without text inputs SHALL be unmergeable. A `conversionConfig.export` key path that does not resolve to a text input of the second block SHALL absorb nothing, the second block still being removed.
 
 The blocks involved SHALL be resolved to their ids before the first mutation, and each later mutation SHALL address its block by id, so that removing a block does not make a later step act on a shifted index.
 
-`merge()` SHALL return the junction `{ block, key, offset }` — the id of the surviving block, the data key and the offset where the merged content starts. It SHALL NOT let its own text events move the caret of `userId`: a caret lying in blocks the merge does not change, or in the first block at or before the junction, SHALL be left at the same block ids, keys and offsets; any other caret of that user SHALL be placed at the junction. It SHALL throw, leaving the document unchanged, when `{ block }` does not resolve to a block or resolves to the first block, when `{ index }` is not a text index or does not start and end in different blocks, or when either block to be joined has no text inputs. Blocks without text inputs lying strictly between the edges of `{ index }` SHALL be removed and SHALL NOT make the call throw. `merge()` SHALL be composed of synchronous model operations only, so that every event it causes is dispatched before it returns.
+`merge()` SHALL return the junction `{ block, key, offset }` — the id of the surviving block, the data key and the offset where the merged content starts. It SHALL NOT let its own text events move the caret of `userId`: a caret lying in blocks the merge does not change, or in the first block at or before the junction, SHALL be left at the same block ids, keys and offsets; any other caret of that user SHALL be placed at the junction. `merge()` SHALL throw, leaving the document unchanged, when `{ block }` does not resolve to a block or resolves to the first block, when `{ index }` is not a text index, does not start and end in different blocks, has segments not ordered by block, or has a segment naming a block that does not exist, a data key that is not a text input of its block, an input already named by another segment, or a text range outside the input's length, when the second block's tool is not registered, or when either block to be joined has no text inputs. Blocks without text inputs lying strictly between the edges of `{ index }` SHALL be removed and SHALL NOT make the call throw. `merge()` SHALL be composed of synchronous model operations only, so that, unless it is called while the model is dispatching an event, every event it causes is dispatched before it returns. These checks SHALL be made before the first mutation; an error thrown by an export function is passed on without reverting the changes already made.
 
-The system SHALL provide `BlocksAPI.getTextKeys({ block })`, returning the data keys of the block's text inputs in the model in document order, or an empty array for a block without text inputs, and throwing for an unknown block.
+The system SHALL provide `BlocksAPI.getTextKeys({ block })`, returning the data keys of the block's text inputs in the order of the block's data in the model, or an empty array for a block without text inputs, and throwing for an unknown block.
 
 #### Scenario: Merging a paragraph into the previous paragraph
 - **GIVEN** two paragraphs "First" and "Second"
@@ -87,19 +104,39 @@ The system SHALL provide `BlocksAPI.getTextKeys({ block })`, returning the data 
 - **THEN** blocks 1 and 2 are removed, block 3's remaining content is merged into block 0, and block 3 itself is removed — no other block is
 
 #### Scenario: Merge events are dispatched before it returns
-- **GIVEN** a listener on model events
+- **GIVEN** a listener on model events, and no model event being dispatched
 - **WHEN** `merge()` is called
 - **THEN** every event the merge causes has been received when `merge()` returns
 
 #### Scenario: Range starting at the beginning of the first block
 - **GIVEN** a paragraph "Hello" followed by a header "World" and an index from offset 0 of the paragraph to offset 2 of the header
 - **WHEN** `merge({ index })` is called
+- **THEN** the paragraph keeps its id and tool with text "rld", the header is removed, and the result points at offset 0 of the paragraph
+
+#### Scenario: Range covering all the text of both blocks
+- **GIVEN** a paragraph "Hello" followed by a header "World" and an index covering both texts completely
+- **WHEN** `merge({ index })` is called
+- **THEN** an empty paragraph with the first block's id is left, and the result points at its offset 0
+
+#### Scenario: Range starting in an empty block
+- **GIVEN** an empty paragraph followed by a header "World" and an index from the paragraph to offset 2 of the header
+- **WHEN** `merge({ index })` is called
 - **THEN** the paragraph is removed, the header keeps its id and tool with text "rld", and the result points at offset 0 of the header
+
+#### Scenario: Plugin data of the merged blocks
+- **GIVEN** two non-empty paragraphs, each with its own plugin data
+- **WHEN** the second is merged into the first
+- **THEN** the remaining block has the first block's plugin data, unchanged, and nothing from the second's
 
 #### Scenario: Invalid merge arguments
 - **GIVEN** `{ block }` resolves to no block or to the first block, or `{ index }` is not a text index or starts and ends in the same block
 - **WHEN** `merge()` is called
 - **THEN** it throws an error describing the problem and the document is unchanged
+
+#### Scenario: Invalid segment in a range
+- **GIVEN** an index across three blocks whose first segment names a data key that is not a text input, or an offset past the end of its input
+- **WHEN** `merge({ index })` is called
+- **THEN** it throws, and no block or text has been removed, in any of the three blocks
 
 #### Scenario: Merging keeps a caret in an untouched block
 - **GIVEN** real DOM adapters and the user's caret in a block after the two blocks being merged
