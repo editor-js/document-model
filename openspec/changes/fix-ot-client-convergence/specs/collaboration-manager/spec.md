@@ -62,6 +62,14 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **WHEN** the remote operation is transformed against the local one with `againstIsLater: true`
 - **THEN** its position is unchanged
 
+### Requirement: Neutral operations do not affect others
+The system SHALL return an operation unchanged when it is transformed against a `Neutral` operation, whatever the index types and the transform order.
+
+#### Scenario: Remote change after the local operation became Neutral
+- **GIVEN** a local plugin data change on block 1 is in flight, and a remote deletion of block 1 turned it into `Neutral`, so the former block 2 is now block 1
+- **WHEN** a remote change of the same plugin data key on the new block 1 arrives before the local operation is acknowledged
+- **THEN** the remote change is returned unchanged by the transform and is applied; the same holds for a data value
+
 ### Requirement: Transform order of the undo and redo stacks
 The system SHALL treat a remote operation as later than every entry of the undo and redo stacks. `UndoRedoManager` SHALL transform the inverse of each entry against the remote operation with `againstIsLater: true` and store the inverse of the result, dropping the entry if it becomes `Neutral`. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
 

@@ -7,6 +7,7 @@
 - [ ] 1.5 Add failing `DocumentManager` specs for `Neutral`: overlapping deletions from two clients leave the model as the first deletion left it, advance the revision by two and resolve both operations, and a later operation is still applied
 - [ ] 1.6 Add failing `OTClient` specs: a `Neutral` remote operation advances the revision without calling `onRemoteOperation`, and a queued operation neutralized by rebasing is dropped instead of sent
 - [ ] 1.7 Add failing specs for the stacks: `Operation.inverse()` of a text Insert covers the inserted range, and undoing `world` after a remote `hello` at the same position leaves `hello`; keep the existing spec that drops a plugin data entry a collaborator has overwritten, and add the same one for a data value
+- [ ] 1.8 Add failing `OperationsTransformer` specs: text, block, data-value and plugin-data operations are returned unchanged when transformed against a `Neutral` one at the same index, with either transform order
 
 ## 2. Implementation
 
@@ -17,7 +18,8 @@
 - [ ] 2.5 In `OTClient`, advance the revision for `Neutral` remote operations and drop queued operations that rebasing neutralizes
 - [ ] 2.6 Remove the unused `#resolvedOperations`
 - [ ] 2.7 In `UndoRedoManager.transformStack`, transform the inverse of each entry with `againstIsLater: true` and store the inverse of the result; make `Operation.inverse()` of a text Insert return a Delete over the inserted range
+- [ ] 2.8 In `OperationsTransformer`, return the operation unchanged when `against` is `Neutral`, before dispatching on the index type
 
 ## 3. Verify
 
-- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.7 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
+- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.8 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
