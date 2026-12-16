@@ -25,7 +25,7 @@ Tools receive `adapter`, `api`, `data`, `config`; they do not receive the `Event
 **Non-Goals:**
 
 - Forwarding `beforeinput`. See decision 5.
-- New defaults: line breaks, the cross-input delete fix. Block merging on Backspace/Delete is [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`), which lands before this change and adds it to the adapter's `beforeinput` handling.
+- New defaults for line breaks. Block merging on Backspace/Delete is [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`), which lands before this change and adds it to the adapter's `beforeinput` handling.
 - Forwarding keys for selections spanning several blocks. Those stay with the editor's default handling.
 - Non-DOM adapters. This is a `@editorjs/dom-adapters` feature; keyboard input is a DOM concern.
 - Re-keying inputs when array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`). Independent of this change; a dependency of the List tool only.
