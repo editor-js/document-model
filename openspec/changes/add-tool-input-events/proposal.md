@@ -13,6 +13,7 @@ That rules out any tool whose editing model is not "one block = one text field":
 - **The block's tool sees `keydown` before plugins.** Forwarding is driven by one listener the `DOMAdapters` plugin registers when it is constructed, which is before other plugins are initialized, so a tool that handles a key wins over a plugin shortcut bound to the same key.
 - **Nothing changes when no listener cancels**: today's behaviour is preserved for every existing tool.
 - Typed event name and detail are exported from `@editorjs/dom-adapters`, with an `HTMLElementEventMap` augmentation so `addEventListener('editorjs:keydown', e => e.detail…)` is typed.
+- **The e2e suite also runs in Firefox.** Forwarding relies on `keydown` targeting the blocks holder, which is confirmed only in Chromium and WebKit, the two browsers the suite runs today.
 
 Not in scope:
 - Keys during IME composition (`isComposing`, or `keyCode` 229) are not forwarded at all; tools get composing input once `editorjs:beforeinput` exists.
@@ -20,7 +21,7 @@ Not in scope:
 - Backspace/Delete merging at a block boundary. [#208](https://github.com/editor-js/document-model/pull/208) (`merge-blocks-on-delete`) adds it in the adapter's own `beforeinput` handling, in the same change, so it is not a follow-up of this one. **#208 lands first**; this change is written against an adapter that already merges on Backspace/Delete. Together they leave a gap: on desktop a tool pre-empts the merge by cancelling `editorjs:keydown` (no `beforeinput` follows), but on Android and during IME input `keydown` is unreliable, so a List cannot pre-empt it and Backspace at the start of an item merges the **blocks** instead of the items. The gap closes only when `editorjs:beforeinput` is forwarded.
 - `insertLineBreak` handling (still a `@todo` default).
 - Deleting a selection that spans three or more inputs of one block. On `main` the default deletes the whole block, because an input lying strictly between the selection edges triggers `api.blocks.delete`; with two inputs only the text is removed. [#208](https://github.com/editor-js/document-model/pull/208) removes that path, so no separate fix is needed.
-- Verifying the key target in Firefox, which the e2e suite doesn't run yet. Follow-up: "Run the e2e suite in Firefox" on the project board.
+- Fixing existing editor bugs that the suite uncovers in Firefox and that don't affect key forwarding. Those tests are marked as expected failures with a reason, and each bug is reported separately.
 - Re-keying inputs after array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`), which re-keys `InputsRegistry` by node id and adds `resolveKey`. It is independent of this change — neither needs the other to land — but the List tool depends on it: until it lands, `detail.key` is read from the registry and goes stale for items after an inserted or removed one. Once it lands, `detail.key` and `inputs[].key` are computed with `resolveKey` at dispatch time.
 
 ## Capabilities
@@ -38,5 +39,6 @@ None.
 ## Impact
 
 - **Code**: `packages/dom-adapters/src/index.ts` (shared `ui:key-down` listener), `packages/dom-adapters/src/BlockToolAdapter/index.ts` (dispatch on the selection's input), new `packages/dom-adapters/src/events/` (event class, name, detail type, `HTMLElementEventMap` augmentation), exports from the package entry point; `packages/plugins/shortcuts-plugin/src/index.ts` (skip claimed keys); `packages/sdk/src/entities/EventBus/events/ui/KeydownUIEvent.ts` (JSDoc only); co-located specs.
+- **E2e and CI**: a `firefox` project in `packages/editorjs/playwright.config.ts`; `.github/actions/e2e-tests/action.yml` installs Firefox and changes its browser cache key; `packages/editorjs/e2e/README.md`. The e2e job gets longer by one browser.
 - **APIs**: additive. New exported event type in `@editorjs/dom-adapters`. No API changes to `@editorjs/sdk`, and no changes to `BlocksUI` or existing tools. Plugins that listen to `ui:key-down` should check `defaultPrevented`; one that doesn't keeps working, but also acts on keys a tool has claimed.
 - **Docs**: `docs/input-handling.md` gains a section on tool-facing keyboard events; nothing it says today is superseded. `docs/plugins.md` ("Keyboard input") gains the rule for claimed keys. `docs/events.md` lists bus events and is unaffected, since this is a DOM event, not a bus event.
