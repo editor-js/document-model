@@ -22,7 +22,7 @@ Not in scope:
 - `insertLineBreak` handling (still a `@todo` default).
 - Deleting a selection that spans three or more inputs of one block. On `main` the default deletes the whole block, because an input lying strictly between the selection edges triggers `api.blocks.delete`; with two inputs only the text is removed. [#208](https://github.com/editor-js/document-model/pull/208) removes that path, so no separate fix is needed.
 - Fixing existing editor bugs that the suite uncovers in Firefox and that don't affect key forwarding. Those tests are marked as expected failures with a reason, and each bug is reported separately.
-- Re-keying inputs after array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`), which re-keys `InputsRegistry` by node id and adds `resolveKey`. It is independent of this change — neither needs the other to land — but the List tool depends on it: until it lands, `detail.key` is read from the registry and goes stale for items after an inserted or removed one. Once it lands, `detail.key` and `inputs[].key` are computed with `resolveKey` at dispatch time.
+- Re-keying inputs after array data shifts: [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`), which re-keys `InputsRegistry` by node id and adds `resolveKey`. It is independent of this change — neither needs the other to land — but the List tool depends on it: this change reads `detail.key` and `inputs[].key` from the registry, and they go stale for items after an inserted or removed one. #213 switches that lookup to `resolveKey`.
 
 ## Capabilities
 

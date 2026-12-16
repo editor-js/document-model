@@ -79,7 +79,7 @@ The adapter dispatches on the input element registered for `key` (`bubbles: true
 - a multi-input tool (List) listens once on its wrapper, and reads which item from `event.target` (DOM) or `detail.key` (model);
 - `dispatchEvent` returning `false` is the "handled" signal.
 
-`detail.key` and every `inputs[].key` are computed when the event is dispatched, never stored. Once [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`) lands, the adapter reads each input's node id from the registry and gets its current key with `resolveKey(blockId, nodeId)`; until then it reads the key the registry holds.
+`detail.key` and every `inputs[].key` are read from `InputsRegistry` when the event is dispatched, never stored. [#213](https://github.com/editor-js/document-model/pull/213) (`internal-node-ids`) changes the registry to hold node ids, so it also switches this lookup to `resolveKey(blockId, nodeId)`.
 
 *Why not dispatch on the adapter (`adapter.addEventListener('adapter:keydown', …)`)?* It would work, but makes tool authors subscribe to a non-DOM object. Dispatching on the element costs the same: the adapter already knows the element via `InputsRegistry`.
 
