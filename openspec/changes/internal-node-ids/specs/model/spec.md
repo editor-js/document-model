@@ -23,12 +23,64 @@ The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `N
 - **WHEN** the node is removed from the block and its id is translated to a key
 - **THEN** no key is returned and the removed node dispatches no further events
 
+#### Scenario: A node created by inserting text is found
+- **GIVEN** a key with no node, already looked up and resolved to no id
+- **WHEN** text is inserted at that key, creating the node
+- **THEN** resolving the key returns the new node's id
+
 #### Scenario: Ids are not serialized
 - **WHEN** a block with text and value nodes is serialized
 - **THEN** the serialized data contains no node ids
 
-### Requirement: Carets anchored by node identity
+### Requirement: Initialization events reflect the current data
+A `DataNodeAddedEvent` queued while a block is being built SHALL carry the node's key and data as they are when the event is dispatched, and SHALL NOT be dispatched when the node has been removed or replaced by then.
+
+#### Scenario: Node removed before its event
+- **GIVEN** a block built with `items`
+- **WHEN** a `BlockAddedEvent` listener removes `items`
+- **THEN** no `DataNodeAddedEvent` is dispatched for `items`
+
+#### Scenario: Node replaced before its event
+- **GIVEN** a block built with `items`
+- **WHEN** a `BlockAddedEvent` listener removes `items` and creates it again
+- **THEN** one `DataNodeAddedEvent` is dispatched for `items`, carrying the new data
+
+#### Scenario: Data changed before its event
+- **GIVEN** a block built with one element in `items`
+- **WHEN** a `BlockAddedEvent` listener inserts another element into `items`
+- **THEN** the `DataNodeAddedEvent` for `items` carries both elements
+
+## MODIFIED Requirements
+
+### Requirement: EditorJSModel public facade
+The system SHALL expose `EditorJSModel` as the single entry point wrapping `EditorDocument` and `CaretManager`, providing block/data/text/caret CRUD, tagging mutations with the acting `_userId`, and re-dispatching document events as `ModelEvents`.
+
+#### Scenario: Local caret follows own edits
+- **GIVEN** a user's caret is positioned within a text range
+- **WHEN** that same user inserts or removes text before the caret
+- **THEN** the caret's position updates to remain consistent with the new text length
+
+#### Scenario: Remote text edits shift local caret
+- **GIVEN** a remote user's `TextAddedEvent` or `TextRemovedEvent` affects a block/data key at or before the local caret's `textRange`
+- **WHEN** the event is applied to the model
+- **THEN** the local caret's `textRange` shifts by the inserted/removed length; if the change occurs after the caret's position, the caret is left unchanged
+
+#### Scenario: Remote block structure changes shift local caret
+- **GIVEN** the local caret is in a block
+- **WHEN** a remote `BlockAddedEvent` or `BlockRemovedEvent` changes that block's index
+- **THEN** the local caret's `blockIndex` is the block's new index; if the caret's own block is removed, the caret moves to the block before it, or to no index when there is none; otherwise it is left unchanged
+
+Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` and `src/EditorJSModel.integration.spec.ts`.
+
+### Requirement: Caret management
+The system SHALL provide `CaretManager` as a per-user-id registry of `Caret`s (create/get/update/remove, dispatching Added/Updated/Removed events) and `Caret` as a holder of the user's position, set and read as a nullable `Index`, whose `update()` dispatches a `CaretUpdatedEvent` and which serializes via `toJSON()`.
+
 The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
+
+#### Scenario: Registering a new user's caret
+- **GIVEN** a user with no existing caret in the document
+- **WHEN** `CaretManager` creates a caret for that user id
+- **THEN** a `CaretManagerCaretAddedEvent` is dispatched carrying the serialized caret
 
 #### Scenario: The caret stays in its item after an insert above it
 - **GIVEN** a caret at offset 2 of `items.1.content`
@@ -55,15 +107,15 @@ The system SHALL anchor a caret whose index has a block internally as a list of 
 - **WHEN** another user inserts a block at index 0
 - **THEN** the caret's index points to the same block at index 3, and a caret update event is dispatched
 
+#### Scenario: A block is inserted directly above the caret's block
+- **GIVEN** the current user's caret in the block at index 2
+- **WHEN** another user inserts a block at index 2
+- **THEN** the caret's index points to the same block, now at index 3
+
 #### Scenario: The caret's block is removed
 - **GIVEN** a caret in the block at index 2
 - **WHEN** that block is removed
 - **THEN** the caret's index points to the block at index 1, and a caret update event is dispatched
-
-#### Scenario: A node created by inserting text is found
-- **GIVEN** a key with no node, already looked up and resolved to no id
-- **WHEN** text is inserted at that key, creating the node
-- **THEN** resolving the key returns the new node's id
 
 #### Scenario: A selection across items follows them
 - **GIVEN** a selection from offset 2 of `items.1.content` to offset 3 of `items.2.content`
@@ -75,20 +127,4 @@ The system SHALL anchor a caret whose index has a block internally as a list of 
 - **WHEN** `items.1` is removed
 - **THEN** the selection covers `items.0.content` and `items.1.content`, the remaining items, with their ranges unchanged
 
-### Requirement: Initialization events reflect the current data
-A `DataNodeAddedEvent` queued while a block is being built SHALL carry the node's key and data as they are when the event is dispatched, and SHALL NOT be dispatched when the node has been removed or replaced by then.
-
-#### Scenario: Node removed before its event
-- **GIVEN** a block built with `items`
-- **WHEN** a `BlockAddedEvent` listener removes `items`
-- **THEN** no `DataNodeAddedEvent` is dispatched for `items`
-
-#### Scenario: Node replaced before its event
-- **GIVEN** a block built with `items`
-- **WHEN** a `BlockAddedEvent` listener removes `items` and creates it again
-- **THEN** one `DataNodeAddedEvent` is dispatched for `items`, carrying the new data
-
-#### Scenario: Data changed before its event
-- **GIVEN** a block built with one element in `items`
-- **WHEN** a `BlockAddedEvent` listener inserts another element into `items`
-- **THEN** the `DataNodeAddedEvent` for `items` carries both elements
+Implemented in `src/CaretManagement/CaretManager.ts`, `src/CaretManagement/Caret/Caret.ts`, validated by their co-located `.spec.ts` files.
