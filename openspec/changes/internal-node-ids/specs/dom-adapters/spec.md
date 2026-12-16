@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Shared input registry
-The system SHALL maintain an `InputsRegistry` singleton mapping `(blockId, nodeId)` to the corresponding `HTMLElement`, plus a reverse lookup from element to node id, as the single source of truth queried and mutated by both `DOMBlockToolAdapter` and `CaretAdapter`. Adapters SHALL translate data keys to node ids and back through the `NodeIdentityAPI` when they need them, resolving the key of a model event when they handle it, and SHALL NOT store data keys of bound inputs, so inserting or removing array elements requires no update of the registry. On a `DataNodeRemovedEvent`, the adapter SHALL unregister the inputs of the block whose node ids no longer resolve to a key.
+The system SHALL maintain an `InputsRegistry` singleton mapping `(blockId, nodeId)` to the corresponding `HTMLElement`, plus a reverse lookup from element to block id and node id, as the single source of truth queried and mutated by both `DOMBlockToolAdapter` and `CaretAdapter`. Adapters SHALL translate data keys to node ids and back through the `NodeIdentityAPI` when they need them, resolving the key of a model event when they handle it, and SHALL NOT store data keys of bound inputs, so inserting or removing array elements requires no update of the registry. On a `DataNodeRemovedEvent`, the adapter SHALL unregister the inputs of the block whose node ids no longer resolve to a key.
 
 #### Scenario: Looking up a bound input element
 - **GIVEN** a tool has previously bound an `HTMLElement` to a data key of a block via `setInput`
@@ -35,10 +35,10 @@ The system SHALL bind an input passed to `setInput` to the node at the data key,
 - **THEN** the element is bound only to the node at `items.1.content`
 
 ### Requirement: Input events use current keys
-The system SHALL handle a `beforeinput` event for every registered input its target ranges cover, resolving each input's node id to its current data key right before the model is updated.
+While handling a `beforeinput` event, the system SHALL resolve the node id of each registered input it acts on to its current data key right before the model is updated, and SHALL skip an input whose node no longer has a key.
 
 #### Scenario: Deleting a selection across shifted items
-- **GIVEN** inputs of three items, and an item inserted above them after they were bound
+- **GIVEN** inputs of three items of one block, and an item inserted above them after they were bound
 - **WHEN** the user deletes a selection from the first of the three inputs to the second
 - **THEN** text is removed from those two items and from no other
 

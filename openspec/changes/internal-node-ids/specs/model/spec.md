@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Internal identity of block data nodes
-The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `NodeId` string when the node is created, unique within the model instance, and SHALL never put it into serialized block data, model events, collaboration operations or `EditorAPI` results. The model SHALL compute a node's current key from the node's position in the data tree whenever the key is needed, instead of storing it, and SHALL translate a key to a node id and a node id to a key, caching both translations per block and clearing the block's cache, before the change's event is dispatched, on every data node insert or remove, including nodes created by `insertText` or `updateValue` on a missing key.
+The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `NodeId` string when the node is created, unique within the model instance, and SHALL never put it into serialized block data, model events, collaboration operations or `EditorAPI` results. The model SHALL compute a node's current key from the node's position in the data tree whenever the key is needed, instead of storing it, and SHALL translate a key to a node id and a node id to a key, caching both translations per block and clearing the block's cache, before the change's event is dispatched, on every data node insert or remove, including nodes created by `insertText` or `updateValue` on a missing key. Both translations SHALL return no result, and SHALL NOT throw, for a block that doesn't exist.
 
 #### Scenario: Events of a node after an array insert before it
 - **GIVEN** a block with items `A`, `B`, `C` at `items.0`, `items.1`, `items.2`
@@ -22,6 +22,16 @@ The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `N
 - **GIVEN** a node's id
 - **WHEN** the node is removed from the block and its id is translated to a key
 - **THEN** no key is returned and the removed node dispatches no further events
+
+#### Scenario: Looking up ids in a removed block
+- **GIVEN** the id of a node
+- **WHEN** its block is removed and the id is translated to a key
+- **THEN** no key is returned and nothing is thrown
+
+#### Scenario: A node created together with its parents
+- **GIVEN** a block without `items`
+- **WHEN** a node is created at `items.0.content` and text is inserted into it
+- **THEN** the text event carries the key `items.0.content`
 
 #### Scenario: A node created by inserting text is found
 - **GIVEN** a key with no node, already looked up and resolved to no id
@@ -56,14 +66,14 @@ A `DataNodeAddedEvent` queued while a block is being built SHALL carry the node'
 The system SHALL expose `EditorJSModel` as the single entry point wrapping `EditorDocument` and `CaretManager`, providing block/data/text/caret CRUD, tagging mutations with the acting `_userId`, and re-dispatching document events as `ModelEvents`.
 
 #### Scenario: Local caret follows own edits
-- **GIVEN** a user's caret is positioned within a text range
-- **WHEN** that same user inserts or removes text before the caret
-- **THEN** the caret's position updates to remain consistent with the new text length
+- **GIVEN** the current user's caret is positioned within a text range
+- **WHEN** that same user inserts or removes text
+- **THEN** the model leaves the caret's range as it is, and the adapter or the caller that made the edit sets the caret to its new position
 
 #### Scenario: Remote text edits shift local caret
-- **GIVEN** a remote user's `TextAddedEvent` or `TextRemovedEvent` affects a block/data key at or before the local caret's `textRange`
-- **WHEN** the event is applied to the model
-- **THEN** the local caret's `textRange` shifts by the inserted/removed length; if the change occurs after the caret's position, the caret is left unchanged
+- **GIVEN** the local caret has a `textRange` in a text node
+- **WHEN** a remote user's `TextAddedEvent` or `TextRemovedEvent` for that node is applied to the model
+- **THEN** the parts of the `textRange` after the edit shift by the inserted or removed length, and parts inside a removed range move to its start; if the change occurs after the caret's position, the caret is left unchanged
 
 #### Scenario: Remote block structure changes shift local caret
 - **GIVEN** the local caret is in a block
@@ -75,7 +85,7 @@ Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` 
 ### Requirement: Caret management
 The system SHALL provide `CaretManager` as a per-user-id registry of `Caret`s (create/get/update/remove, dispatching Added/Updated/Removed events) and `Caret` as a holder of the user's position, set and read as a nullable `Index`, whose `update()` dispatches a `CaretUpdatedEvent` and which serializes via `toJSON()`.
 
-The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When text is inserted or removed before a caret's position in its node, the system SHALL shift the caret's text range and dispatch a caret update event, for every caret except the one of the user who made the edit. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
+The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When text in a caret's node changes, the system SHALL adjust the caret's text range and dispatch a caret update event if it changed, for every caret except the current user's on their own edits. Each end of the range SHALL move independently: an insert SHALL move an end after it, and a collapsed caret or a range start at its position, by the inserted length; a removal SHALL move an end after the removed range back by the removed length, and an end inside it to its start. Carets SHALL be updated before the event of the change is dispatched, and caret update events SHALL be dispatched after it. `update()` SHALL drop segments whose block or node doesn't exist, and SHALL fall back as for a removed node when none is left. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
 
 #### Scenario: Registering a new user's caret
 - **GIVEN** a user with no existing caret in the document
@@ -101,6 +111,30 @@ The system SHALL anchor a caret whose index has a block internally as a list of 
 - **GIVEN** the current user's caret in an item whose key has shifted since the caret was set
 - **WHEN** another user inserts text before the caret in that item
 - **THEN** the caret's offset moves by the inserted length
+
+#### Scenario: A remote author's caret moves with their own removal
+- **GIVEN** another user's caret at offset 8 of a text node
+- **WHEN** that user removes the characters from 5 to 8
+- **THEN** that caret is at offset 5
+
+#### Scenario: Text is removed across the caret
+- **GIVEN** the current user's caret at offset 3
+- **WHEN** another user removes the characters from 0 to 5
+- **THEN** the caret is at offset 0
+
+#### Scenario: Text is removed inside a selection
+- **GIVEN** the current user's selection from 2 to 8
+- **WHEN** another user removes the characters from 4 to 6
+- **THEN** the selection is from 2 to 6
+
+#### Scenario: The caret event follows the change
+- **GIVEN** the current user's caret at offset 2 of a text node
+- **WHEN** another user inserts 3 characters at offset 0
+- **THEN** listeners receive the `TextAddedEvent` before the caret update event, and the caret is already at offset 5 when they receive the first
+
+#### Scenario: Setting the caret to a missing key
+- **WHEN** a caret is updated with an index whose key has no node
+- **THEN** nothing is thrown and that segment is not part of the caret's index
 
 #### Scenario: The caret's node is removed
 - **GIVEN** a caret in `items.1.content`
