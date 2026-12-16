@@ -53,3 +53,16 @@ The direct `createDataNode` method SHALL keep throwing `AlreadyExistingKeyError`
 - **GIVEN** block 0 has a value node at `meta`
 - **WHEN** `insertData(DataIndex(0, 'meta'), newSubtree)` is called
 - **THEN** `meta` holds `newSubtree`, no error is thrown, and `DataNodeRemovedEvent` then `DataNodeAddedEvent` are dispatched
+
+### Requirement: Checking whether a data key exists
+The system SHALL provide `hasDataNode(blockIndexOrId, dataKey)` on `EditorJSModel` and `EditorDocument`, and `hasDataNode(dataKey)` on `BlockNode`, returning whether the key exists in the block's data, whatever it holds.
+
+#### Scenario: A value node holding undefined exists
+- **GIVEN** `items.1.checked` of block 0 was set to `true` and then back to `undefined`
+- **WHEN** `hasDataNode(0, 'items.1.checked')` and `getDataNode(0, 'items.1.checked')` are called
+- **THEN** the first returns `true` and the second returns `undefined`
+
+#### Scenario: A missing key
+- **GIVEN** block 0 has no `items.1.checked`
+- **WHEN** `hasDataNode(0, 'items.1.checked')` is called
+- **THEN** it returns `false`

@@ -19,6 +19,8 @@
 - [ ] 2.2 Implement the `DataIndex` branch of `modifyData` via `updateValue`
 - [ ] 2.3 Write failing specs for `insertData` on a `DataIndex`: array splice, absent key, existing object key replaced (Removed then Added event, no throw); `createDataNode` still throws for an existing key
 - [ ] 2.4 Implement replace-on-insert in the `DataIndex` branch of `insertData`
+- [ ] 2.5 Write failing specs for `hasDataNode` on `BlockNode`, `EditorDocument` and `EditorJSModel` (a node holding `undefined` exists, a missing key doesn't), and for `BlockToolAdapter`: registering a key after undoing its first change, registering a value key twice without initial data, and removing a key that holds `undefined`
+- [ ] 2.6 Implement `hasDataNode`, add `BlocksAPI.hasData({ block, key })` in `sdk` and `core`, and use it in `BlockToolAdapter#createDataNode` and `removeKey`
 
 ## 3. Operations
 
