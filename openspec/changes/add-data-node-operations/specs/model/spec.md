@@ -38,16 +38,21 @@ The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on
 
 ### Requirement: Replaying data changes by index
 The system SHALL apply data changes addressed by a `DataIndex` through `EditorDocument.insertData`, `removeData` and `modifyData`:
-- `modifyData` SHALL set the value at the key via `updateValue`;
+- `modifyData` SHALL set the value at the key via `updateValue`, or, when the key holds an object, an array or a `Text`, replace that node with a value node, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent`;
 - `insertData` SHALL splice the subtree in when the key's parent is an array, create it when the key is absent, and replace the existing node otherwise, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent`;
 - `removeData` SHALL remove the node at the key.
 
-The direct `createDataNode` method SHALL keep throwing `AlreadyExistingKeyError` for an existing key.
+The direct `createDataNode` method SHALL keep throwing `AlreadyExistingKeyError` for an existing key, and `updateValue` SHALL keep throwing for a key that doesn't hold a value.
 
 #### Scenario: Modifying a value by index
 - **GIVEN** block 0 has value `1` at `items.0.depth`
 - **WHEN** `modifyData(DataIndex(0, 'items.0.depth'), { value: 0, previous: 1 })` is called
 - **THEN** the value at `items.0.depth` is `0` and a `ValueModifiedEvent` is dispatched
+
+#### Scenario: Modifying a key that holds an object replaces it
+- **GIVEN** block 0 holds the object `{ url: 'a' }` at `meta`
+- **WHEN** `modifyData(DataIndex(0, 'meta'), { value: 'b', previous: undefined })` is called
+- **THEN** `meta` holds the value `'b'`, no error is thrown, and `DataNodeRemovedEvent` then `DataNodeAddedEvent` are dispatched
 
 #### Scenario: Inserting over an existing object key replaces it
 - **GIVEN** block 0 has a value node at `meta`

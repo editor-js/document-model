@@ -1,6 +1,6 @@
 ## 0. Prerequisite
 
-- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, rebasing of pending operations, `Operation.inverse()` of a text Insert covering the inserted range, a Delete covering text inserted inside it)
+- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, rebasing of pending operations, undo stacks rebased in each entry's own document, the spec that checks every pair)
 
 ## 1. Event attribution and initialization marker
 
@@ -15,8 +15,8 @@
 
 ## 2. Model replay by DataIndex
 
-- [ ] 2.1 Write failing `EditorDocument` specs for `modifyData` on a `DataIndex` (set value, emits `ValueModifiedEvent`; setting `undefined` on a node created by a first change keeps the node, and the serialized block omits the field)
-- [ ] 2.2 Implement the `DataIndex` branch of `modifyData` via `updateValue`
+- [ ] 2.1 Write failing `EditorDocument` specs for `modifyData` on a `DataIndex` (set value, emits `ValueModifiedEvent`; setting `undefined` on a node created by a first change keeps the node, and the serialized block omits the field; a key holding an object, an array or a `Text` is replaced, Removed then Added event, while `updateValue` still throws)
+- [ ] 2.2 Implement the `DataIndex` branch of `modifyData` via `updateValue`, replacing a node that isn't a value
 - [ ] 2.3 Write failing specs for `insertData` on a `DataIndex`: array splice, absent key, existing object key replaced (Removed then Added event, no throw); `createDataNode` still throws for an existing key
 - [ ] 2.4 Implement replace-on-insert in the `DataIndex` branch of `insertData`
 - [ ] 2.5 Write failing specs for `hasDataNode` on `BlockNode`, `EditorDocument` and `EditorJSModel` (a node holding `undefined` exists, a missing key doesn't), and for `BlockToolAdapter`: registering a key after undoing its first change, registering a value key twice without initial data, and removing a key that holds `undefined`
@@ -24,9 +24,9 @@
 
 ## 3. Operations
 
-- [ ] 3.1 Write failing specs for `toModelData(operation)`: unwraps `[subtree]` for a `DataIndex` Insert/Delete, passes other payloads through
+- [ ] 3.1 Write failing specs for `toModelData(operation)`: unwraps `[subtree]` for a `DataIndex` Insert/Delete, gives `undefined` for an empty array, passes other payloads through
 - [ ] 3.2 Implement and export `toModelData`; use it in `CollaborationManager.applyOperation`
-- [ ] 3.3 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes; marked initialization events, including an input a tool creates for a new block, produce no operation, no undo entry and no stack transform; a `Modify` with `payload` or `prevPayload` undefined survives a serialize/deserialize round trip as `undefined`
+- [ ] 3.3 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes, with an empty payload for a node holding `undefined`, which reaches a peer as `undefined` and not `null`; marked initialization events, including an input a tool creates for a new block, produce no operation, no undo entry and no stack transform; a `Modify` with `payload` or `prevPayload` undefined survives a serialize/deserialize round trip as `undefined`
 - [ ] 3.4 Map the three events in `#handleEvent` and skip marked events before the local/remote branch
 
 ## 4. Transformer
@@ -37,15 +37,15 @@
 - [ ] 4.4 Write failing specs for overlapping writes (D6), transforming each pair in both directions: data and text operations under a written key become `Neutral` in both orders and the write is unchanged; a Delete or text operation at exactly a written object key becomes `Neutral` and the write (Insert or Modify) is unchanged; a Delete at an array position still wins over a Modify at it; a sibling key with a shared string prefix (`meta` / `metadata`) does not overlap
 - [ ] 4.5 Implement a key-relation helper (common prefix by segments, array position at that depth) and extend `#transformAgainstDataOperation` to handle Insert/Delete against operations and overlapping writes, re-keying `DataIndex` and `TextIndex` via a new data-key copy method
 - [ ] 4.6 Add cases to `packages/ot-server/src/convergence.spec.ts` (added by `fix-ot-client-convergence`): concurrent same-position inserts, an insert vs. a text edit in a later element, `meta` vs. `meta.url`, and an Insert vs. a Delete at `meta`, each in both server orders
+- [ ] 4.7 Extend the spec that checks every pair (added by `fix-ot-client-convergence`) with data operations: Insert, Delete and Modify at array positions, in nested arrays, at object keys and under them, and text edits inside them, for both convergence and undo
 
 ## 5. Undo/redo
 
 - [ ] 5.1 Write failing collaboration `UndoRedoManager` / `CollaborationManager` specs: undo/redo of a data Insert, Delete (subtree with text restored) and Modify; undo stack re-keyed by a remote array insert
 - [ ] 5.2 Write failing core `UndoRedoManager` specs: value change undone without collaboration; block insert records `BlockAddedEvent` only; undo and redo of Enter at the end of a paragraph leave one `text` input and emit no `DataNodeRemovedEvent` for it; a tool creating a missing input for a remote block or a loaded document records no step and keeps the redo stack
 - [ ] 5.3 Skip marked initialization events in core `UndoRedoManager#handleEvent`
-- [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for D8: two text entries at 0 then a remote insert at 1 (second undo removes the local character); the same with array elements; redo after a remote insert gives `bRaS`; two entries for the same data value or plugin data value are both dropped when a collaborator overwrites it; a carried remote operation that becomes `Neutral` leaves older entries unchanged
-- [ ] 5.5 Rebase the stacks in `UndoRedoManager.transformStacks` from newest to oldest: transform each entry's inverse with `againstIsLater: true`, and carry the remote operation back past the original inverse with the default order; fold batch entries operation by operation in `BatchedOperation`
-- [ ] 5.6 Write failing `CollaborationManager` specs for writes over an existing key (D4, D8): undoing a Delete of `meta` after a remote re-creation sends nothing and keeps the collaborator's `meta`; a remote replace rebases the stacks to the same result as a single Insert at `meta`
+- [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for data operations (D8): two elements inserted at `items.0` and then a remote insert at `items.1` (the second undo removes the local element); two entries for one data value are both dropped when a collaborator overwrites it
+- [ ] 5.5 Write failing `CollaborationManager` specs for writes over an existing key (D4, D8): undoing a Delete of `meta` after a remote re-creation sends nothing and keeps the collaborator's `meta`; a remote replace rebases the stacks to the same result as a single Insert at `meta`
 
 ## 6. ot-server
 

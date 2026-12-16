@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Data node and value operations
-The system SHALL convert a `DataNodeAddedEvent` that is not an initialization event into an `Insert` operation, a `DataNodeRemovedEvent` into a `Delete` operation, and a `ValueModifiedEvent` into a `Modify` operation, each addressed by the event's `DataIndex`. Insert and Delete SHALL carry the removed or added subtree as a one-element `payload` array. Modify SHALL carry the new value as `payload` and the previous value as `prevPayload`, where either may be any JSON value. The system SHALL ignore `DataNodeAddedEvent`s marked as initialization events: it creates no operation, records nothing for undo, and does not transform the undo/redo stacks against them. `applyOperation` and `ot-server` SHALL convert an operation to model data through one shared helper that unwraps the one-element payload of a `DataIndex` Insert/Delete.
+The system SHALL convert a `DataNodeAddedEvent` that is not an initialization event into an `Insert` operation, a `DataNodeRemovedEvent` into a `Delete` operation, and a `ValueModifiedEvent` into a `Modify` operation, each addressed by the event's `DataIndex`. Insert and Delete SHALL carry the removed or added subtree as a one-element `payload` array, or an empty array when the node holds `undefined`, so that it survives JSON. Modify SHALL carry the new value as `payload` and the previous value as `prevPayload`, where either may be any JSON value. The system SHALL ignore `DataNodeAddedEvent`s marked as initialization events: it creates no operation, records nothing for undo, and does not transform the undo/redo stacks against them. `applyOperation` and `ot-server` SHALL convert an operation to model data through one shared helper that unwraps the payload of a `DataIndex` Insert/Delete, where an empty array means `undefined`.
 
 #### Scenario: Local value change is sent and recorded
 - **GIVEN** the local user calls `updateValue` for key `items.1.checked` on block 0, changing `false` to `true`
@@ -12,6 +12,11 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **GIVEN** the local user creates a data node at `items.1` of block 0, whose `items` is an array
 - **WHEN** `CollaborationManager` handles the resulting `DataNodeAddedEvent`
 - **THEN** it sends an `Insert` operation on `DataIndex(0, 'items.1')` whose `payload` is a one-element array holding the serialized element
+
+#### Scenario: A value key created without initial data
+- **GIVEN** a tool registers the value key `caption` on an existing block without initial data
+- **WHEN** the `Insert` operation is sent and a peer applies it
+- **THEN** the key exists on both sides and holds `undefined`, not `null`, and neither serialized block has a `caption` field
 
 #### Scenario: Initialization events produce no operation
 - **GIVEN** a block is added, locally or by a remote operation
@@ -152,37 +157,7 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** a remote Insert of element R at `items.1` arrives, giving `[L2, R, L1]`, and `undo()` is called twice
 - **THEN** the first undo removes L2 and the second removes L1, leaving `[R]`
 
-## MODIFIED Requirements
-
-### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order they apply.
-
-#### Scenario: Undo scope depends on overlap with remote edits
-- **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
-- **WHEN** a remote insert of "hello" at index 0 arrives before the local user calls `undo()`
-- **THEN** `undo()` removes only "world", leaving "hello" — because the stacks were rebased against the remote operation before the undo was applied
-
-#### Scenario: Undo scope narrows when a remote edit lands inside a char-by-char batch
-- **GIVEN** a local batch built from individual character inserts
-- **WHEN** a remote insert lands inside that batch's range
-- **THEN** only the portion of the batch not affected by the remote insert is undone
-
-#### Scenario: Undo scope covers the whole insert when unbatched
-- **GIVEN** a single (non-batched) local insert operation
-- **WHEN** a remote insert lands inside its range
-- **THEN** the entire local insert is undone as one unit
-
-#### Scenario: Older entries are rebased in their own document
-- **GIVEN** the local user typed `a` into an empty paragraph, then typed `b` at position 0 as a separate undo step, giving `ba`
-- **WHEN** a remote insert of `R` at position 1 arrives, giving `bRa`, and `undo()` is called twice
-- **THEN** the first undo removes `b` and the second removes `a`, leaving `R`
-
-#### Scenario: Redo after a remote edit
-- **GIVEN** the two undos of the previous scenario, leaving `R`
-- **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
-- **THEN** the text is `bRaS`
-
 #### Scenario: Undo after a collaborator overwrote the value
 - **GIVEN** the local user changed `items.0.depth` of block 0 from `0` to `1` and then to `2`, as two undo steps, and a collaborator then set it to `5`
 - **WHEN** `undo()` is called
-- **THEN** both entries have been dropped and `items.0.depth` stays `5`; the same holds for a plugin data value
+- **THEN** both entries have been dropped and `items.0.depth` stays `5`
