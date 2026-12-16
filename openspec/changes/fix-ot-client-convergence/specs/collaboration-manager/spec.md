@@ -88,6 +88,39 @@ The system SHALL transform a text Insert against a text Delete by the Insert's s
 - **WHEN** the server processes the two operations in either order, and each client transforms the other's operation
 - **THEN** the Insert becomes `Neutral` where it is transformed against the Delete, the Delete covers the inserted text where it is transformed against the Insert, and the server and both clients end with `ho`
 
+### Requirement: Concurrent formatting with the same inline tool
+The system SHALL treat two text Modify operations as conflicting when they address the same block, data key and inline tool and their ranges overlap, whether they format or unformat. When `against` comes later, the transformed operation SHALL lose the overlapping part of its range: it becomes `Neutral` if nothing is left, and a `BatchedOperation` of the two remaining parts if `against` is strictly inside its range. When `against` comes earlier, it SHALL be returned unchanged. Modify operations of different inline tools SHALL NOT affect each other. A `BatchedOperation` SHALL be treated as `Neutral` only when all of its operations are `Neutral`.
+
+#### Scenario: Two users change the same link
+- **GIVEN** a link on [0, 5], where client A sets its URL to `a.com` and client B sets it to `b.com` at the same revision, and the server processes A's operation first
+- **WHEN** both operations are processed and delivered
+- **THEN** the server and both clients end with `b.com` on [0, 5]
+
+#### Scenario: Partly overlapping links
+- **GIVEN** client A links [0, 5] to `a.com` and client B links [2, 8] to `b.com` at the same revision, and the server processes A's operation first
+- **WHEN** both operations are processed and delivered
+- **THEN** the server and both clients end with `a.com` on [0, 2] and `b.com` on [2, 8]
+
+#### Scenario: The later link is inside the earlier one
+- **GIVEN** client A links [0, 8] to `a.com` and client B links [2, 5] to `b.com` at the same revision, and the server processes A's operation first
+- **WHEN** client B receives A's operation while its own is in flight
+- **THEN** it applies `a.com` to [0, 2] and [5, 8] only, and the server and both clients end with the same three links
+
+#### Scenario: Removing a link while its URL changes
+- **GIVEN** a link on [0, 5], where client A removes it and client B changes its URL at the same revision
+- **WHEN** both operations are processed and delivered
+- **THEN** the server and both clients end with the result of the operation the server processed later
+
+#### Scenario: Different inline tools
+- **GIVEN** client A makes [0, 5] bold and client B links [0, 5] at the same revision
+- **WHEN** both operations are processed and delivered
+- **THEN** the server and both clients end with [0, 5] both bold and linked
+
+#### Scenario: Undo after a collaborator changed the link
+- **GIVEN** the local user linked [0, 5] to `a.com`, and a collaborator then changed the URL to `b.com`
+- **WHEN** `undo()` is called
+- **THEN** the entry has been dropped and the link keeps `b.com`
+
 ### Requirement: Transforming does not change its inputs
 The system SHALL return a new operation from `Operation.transform()` and leave both the transformed operation and the one it is transformed against unchanged, including their `data`.
 

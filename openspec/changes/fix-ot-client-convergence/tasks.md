@@ -11,6 +11,8 @@
 - [ ] 1.9 Add failing specs that a transform leaves both input operations unchanged (an Insert of `abc` at 1 against a Delete of `ll` at 2 in `hello`), and that `OTClient.send()` doesn't set a revision on the operation it is given
 - [ ] 1.10 Add failing specs that a Delete of `ell` at [1, 4] transformed against an Insert of `Q` at 2 has the range [1, 5] and the payload `eQll`, and that its inverse inserts `eQll`; add the same case to `convergence.spec.ts` (`ho` everywhere), in both server orders. Keep the existing spec "should undo all changes if remote user inserts inside of the local user inserted text" passing
 - [ ] 1.11 Add failing `OperationsTransformer` specs for an Insert against a Delete: before, at the start, strictly inside (with a payload shorter and longer than the rest of the range), at the end and after it; add the `habceo` and `QQQQ` cases to `convergence.spec.ts` in both server orders. Update the existing specs that expect an Insert to be trimmed
+- [ ] 1.12 Add failing `OperationsTransformer` specs for two text Modify operations of the same inline tool with `againstIsLater: true`: equal ranges, covered, overlapping on the left and on the right, and strictly inside (a `BatchedOperation` of two); with the default order, with different tools and with non-overlapping ranges the operation is unchanged. Cover format against unformat. Add the link scenarios to `convergence.spec.ts` in both server orders, and an `UndoRedoManager` spec for the undo one
+- [ ] 1.13 Add failing specs that a batch whose first operation becomes `Neutral` keeps its other operations in `OTClient` and in the undo stack
 
 ## 2. Implementation
 
@@ -25,7 +27,9 @@
 - [ ] 2.9 In `Operation.from()`, copy the `data` object instead of sharing it
 - [ ] 2.10 In `#transformAgainstTextInsert`, add the inserted text to the payload of a Delete whose range contains it
 - [ ] 2.11 In `#transformAgainstTextDelete`, and in the early-exit check of `#transformAgainstTextOperation`, use the start position of an Insert instead of its effective range
+- [ ] 2.12 In `OperationsTransformer`, add the formatting rule for text Modify against text Modify, reading the tool from `payload` or `prevPayload`; let `Operation.transform` return a `BatchedOperation`, and flatten it when an operation inside a batch is split
+- [ ] 2.13 In `OTClient` and `UndoRedoManager`, drop a batch only when all of its operations are `Neutral`
 
 ## 3. Verify
 
-- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.11 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
+- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.13 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
