@@ -11,7 +11,7 @@ The system SHALL provide `OTClient`, which performs a handshake with the OT serv
 #### Scenario: Stamping the base revision
 - **GIVEN** the client has applied `n` server operations, counting the handshake revision, acknowledgements and remote operations
 - **WHEN** it transmits a local operation
-- **THEN** the message carries `rev: n`, so the server transforms it against exactly the operations the client has not seen
+- **THEN** the message carries `rev: n`, so the server transforms it against exactly the operations the client has not seen, and the operation passed to `send()` is left without a revision
 
 #### Scenario: Filtering and transforming incoming remote operations
 - **GIVEN** a remote operation message arrives while a local operation is in flight and others are queued
@@ -61,6 +61,14 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **GIVEN** a remote Insert at position 0 and an unacknowledged local Insert at position 0
 - **WHEN** the remote operation is transformed against the local one with `againstIsLater: true`
 - **THEN** its position is unchanged
+
+### Requirement: Transforming does not change its inputs
+The system SHALL return a new operation from `Operation.transform()` and leave both the transformed operation and the one it is transformed against unchanged, including their `data`.
+
+#### Scenario: Text insert transformed against an overlapping delete
+- **GIVEN** an Insert and a Delete whose ranges overlap
+- **WHEN** each is transformed against the other
+- **THEN** the index, payload and revision of both original operations are the same as before
 
 ### Requirement: Neutral operations do not affect others
 The system SHALL return an operation unchanged when it is transformed against a `Neutral` operation, whatever the index types and the transform order.

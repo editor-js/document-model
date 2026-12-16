@@ -8,18 +8,20 @@
 - [ ] 1.6 Add failing `OTClient` specs: a `Neutral` remote operation advances the revision without calling `onRemoteOperation`, and a queued operation neutralized by rebasing is dropped instead of sent
 - [ ] 1.7 Add failing specs for the stacks: `Operation.inverse()` of a text Insert covers the inserted range, and undoing `world` after a remote `hello` at the same position leaves `hello`; keep the existing spec that drops a plugin data entry a collaborator has overwritten, and add the same one for a data value
 - [ ] 1.8 Add failing `OperationsTransformer` specs: text, block, data-value and plugin-data operations are returned unchanged when transformed against a `Neutral` one at the same index, with either transform order
+- [ ] 1.9 Add failing specs that a transform leaves both input operations unchanged (an Insert of `abc` at 1 against a Delete of `ll` at 2 in `hello`), and that `OTClient.send()` doesn't set a revision on the operation it is given
 
 ## 2. Implementation
 
 - [ ] 2.1 Thread `againstIsLater` through `Operation.transform`, `BatchedOperation.transform` and `OperationsTransformer`, and use it for the text-insert tie and the last-writer-wins rules of data values and plugin data
-- [ ] 2.2 In `OTClient`: set the revision from the handshake, ack (`rev + 1`) and remote operations (`rev + 1`); stamp it on sent operations; while transforming an incoming operation through `#pendingOperations` (the in-flight operation is its head), rebase each of them against it as transformed through the older ones, using the pending operation as it was before rebasing for the next step
+- [ ] 2.2 In `OTClient`: set the revision from the handshake, ack (`rev + 1`) and remote operations (`rev + 1`); stamp it on the serialized message, not on the `Operation`, which the undo batch shares; while transforming an incoming operation through `#pendingOperations` (the in-flight operation is its head), rebase each of them against it as transformed through the older ones, using the pending operation as it was before rebasing for the next step
 - [ ] 2.3 In `OperationsTransformer`, transform Insert against Insert by start position only (earlier shifts, later leaves it unchanged, tie follows `againstIsLater`) and stop merging the other payload; base the early-exit check in `#transformAgainstTextOperation` on the start position for Inserts instead of the effective range
 - [ ] 2.4 In `DocumentManager`, treat `Neutral` as a no-op: skip the model, store it, advance the revision and resolve with it so `OTServer` broadcasts it
 - [ ] 2.5 In `OTClient`, advance the revision for `Neutral` remote operations and drop queued operations that rebasing neutralizes
 - [ ] 2.6 Remove the unused `#resolvedOperations`
 - [ ] 2.7 In `UndoRedoManager.transformStack`, transform the inverse of each entry with `againstIsLater: true` and store the inverse of the result; make `Operation.inverse()` of a text Insert return a Delete over the inserted range
 - [ ] 2.8 In `OperationsTransformer`, return the operation unchanged when `against` is `Neutral`, before dispatching on the index type
+- [ ] 2.9 In `Operation.from()`, copy the `data` object instead of sharing it
 
 ## 3. Verify
 
-- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.8 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
+- [ ] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; flip the 1.4–1.9 specs to passing; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
