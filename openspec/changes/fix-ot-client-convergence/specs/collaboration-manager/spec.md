@@ -45,7 +45,7 @@ Implemented in `src/client/OTClient.ts`, `src/client/Message.ts`, `src/client/Me
 ## ADDED Requirements
 
 ### Requirement: Explicit transform order
-The system SHALL let the caller of `Operation.transform(against, againstIsLater)` state whether `against` is ordered before (default) or after the transformed operation, and SHALL NOT infer that order from revisions. When `against` comes earlier, an Insert at the same text position shifts after it and a value Modify on the same key is kept. When `against` comes later, the Insert keeps its position and the Modify becomes `Neutral`.
+The system SHALL let the caller of `Operation.transform(against, againstIsLater)` state whether `against` is ordered before (default) or after the transformed operation, and SHALL NOT infer that order from revisions. When `against` comes earlier, an Insert at the same text position shifts after it and a Modify of the same data value or the same plugin data key is kept. When `against` comes later, the Insert keeps its position and the Modify becomes `Neutral`.
 
 #### Scenario: Server rebases an incoming insert at the same position
 - **GIVEN** an Insert at position 0 and a history Insert at position 0
@@ -56,6 +56,19 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **GIVEN** a remote Insert at position 0 and an unacknowledged local Insert at position 0
 - **WHEN** the remote operation is transformed against the local one with `againstIsLater: true`
 - **THEN** its position is unchanged
+
+### Requirement: Transform order of the undo and redo stacks
+The system SHALL treat a remote operation as later than every entry of the undo and redo stacks. `UndoRedoManager` SHALL transform the inverse of each entry against the remote operation with `againstIsLater: true` and store the inverse of the result, dropping the entry if it becomes `Neutral`. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
+
+#### Scenario: Undo does not overwrite a collaborator's newer value
+- **GIVEN** the local user set the plugin data key `anchors.color` of block 0 to `red`, and a collaborator then set it to `blue`
+- **WHEN** `undo()` is called
+- **THEN** the overwritten entry is not undone, and the value stays `blue`; the same holds for a data value
+
+#### Scenario: Undo after a remote insert at the same position
+- **GIVEN** the local user typed `world` into an empty input, and a remote Insert of `hello` at position 0 then arrived
+- **WHEN** `undo()` is called
+- **THEN** the text is `hello`
 
 ### Requirement: Insert against insert transforms by position
 The system SHALL transform a text Insert against a concurrent text Insert in the same input by comparing their start positions only, and SHALL NOT merge the other Insert's payload into the transformed one. If the other Insert starts earlier, the transformed Insert shifts right by the other payload's length; if it starts later, the transformed Insert is unchanged; if both start at the same position, the order given by `againstIsLater` decides.
