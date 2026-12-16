@@ -1,5 +1,130 @@
 ## MODIFIED Requirements
 
+### Requirement: Operation transformation rules
+The system SHALL implement OT transform rules for colliding block/text/data index operations (insert vs. insert, insert vs. delete, modify vs. modify, etc.) via `OperationsTransformer`. Where the result depends on which operation comes first, the order SHALL be the one the caller states (see "Explicit transform order"), not one inferred from revisions.
+
+#### Scenario: Transforming two colliding operations
+- **GIVEN** two operations that touch overlapping or adjacent indexes
+- **WHEN** `OperationsTransformer` transforms one against the other
+- **THEN** it returns an adjusted operation whose index/range accounts for the other operation's effect, per the OT rule for that combination of operation types
+
+#### Scenario: Every pair of concurrent operations converges
+- **GIVEN** any two operations `A` and `B` on the same document: text Insert, Delete and Modify, block Insert and Delete, and plugin data Modify
+- **WHEN** one document applies `A` and then `B` transformed against `A` with the default order, and another applies `B` and then `A` transformed against `B` with `againstIsLater: true`
+- **THEN** both documents hold the same blocks, text and plugin data, and the same formats except on text inserted concurrently with a formatting or deletion next to it (see the known limitation)
+
+#### Scenario: Block inserted where another is deleted
+- **GIVEN** client A inserts a block at index 1 while client B deletes the block at index 1, at the same revision
+- **WHEN** the server processes the two operations in either order
+- **THEN** the server and both clients keep A's block and lose the deleted one
+
+**Known limitation**: inserted text takes the formats of its neighbour when it is applied, so formats on text typed at the edge of a concurrently formatted range, or next to concurrently deleted text, can differ between clients.
+
+Implemented in `src/OperationsTransformer.ts`, validated by `src/OperationsTransformer.spec.ts`.
+
+### Requirement: Plugin data operations
+`CollaborationManager` SHALL translate a `PluginDataModifiedEvent` into a `Modify` `Operation` on its `PluginDataIndex`, with `payload` set to the new value and `prevPayload` to the previous value. `OperationsTransformer` SHALL shift a plugin data operation's block index against block insertions and removals the same way it does for data index operations, SHALL turn it into a `Neutral` operation when its block is removed, and SHALL resolve two concurrent writes to the same block, plugin and key the same way it resolves two concurrent writes to the same data key: the operation being transformed becomes `Neutral` when the caller states that the operation it is transformed against is the later of the two (`againstIsLater`). `OTClient` SHALL state so for a local operation the server has not acknowledged. A local operation SHALL count as unacknowledged for the whole round trip, not merely until it leaves for the server, so the client SHALL keep it among the operations an incoming one is transformed against until its acknowledgement arrives. The acknowledgement is what establishes the server's order: while it is outstanding, every remote operation the server delivers was ordered before the local one, and once it arrives, everything after it was ordered later. Writes to different blocks, different plugins or different keys SHALL be left untransformed, since one cannot shift another's position. An undo or redo stack entry SHALL lose to a remote operation on the same key, because the remote operation has already been applied to the document. Keeping it would leave an undo step that writes a value the document has moved on from, and whose recorded previous value is older still, so undoing a local write that a collaborator had overwritten would delete the collaborator's value. Transformation SHALL also accept a plugin data operation as the operation being transformed *against*, rather than rejecting its index kind. The `Modify` operation payload type SHALL admit any JSON value, including primitives.
+
+#### Scenario: Local plugin data change becomes an operation
+- **GIVEN** the local user changes `anchors.visible` on block 1 from `true` to `false`
+- **WHEN** `CollaborationManager` handles the resulting event
+- **THEN** it sends a `Modify` operation on `Index.pluginData(1, 'anchors', 'visible')` with `payload` `false` and `prevPayload` `true`, rather than logging an unknown event
+
+#### Scenario: Inverting a plugin data operation
+- **GIVEN** a plugin data `Modify` operation with `payload` `false` and `prevPayload` `true`
+- **WHEN** `inverse()` is called
+- **THEN** it returns a `Modify` operation on the same index with `payload` `true` and `prevPayload` `false`
+
+#### Scenario: Transforming against a block insertion
+- **GIVEN** a plugin data operation on block 2 and a concurrent block insertion at index 0
+- **WHEN** the plugin data operation is transformed against the insertion
+- **THEN** its index targets block 3
+
+#### Scenario: A plugin data operation as the against-operation
+- **GIVEN** any pending or stacked operation and a plugin data `Modify` operation to transform it against
+- **WHEN** the transformation runs — as it does for pending operations on the client, for the undo/redo stacks on every remote plugin data event, and for conflicting operations on the server
+- **THEN** it completes and returns an operation, rather than throwing an unsupported-index error
+
+#### Scenario: A scalar payload
+- **GIVEN** a plugin data change whose value is a boolean
+- **WHEN** the operation is constructed
+- **THEN** the payload type admits it, so scalar plugin data is representable in an operation
+
+#### Scenario: Transforming against removal of its block
+- **GIVEN** a plugin data operation on block 2 and a concurrent removal of block 2
+- **WHEN** the plugin data operation is transformed against the removal
+- **THEN** it becomes a `Neutral` operation
+
+#### Scenario: Two clients write the same key concurrently
+- **GIVEN** clients A and B both write `anchors.visible` on block 1, and the server applies A before B
+- **WHEN** B receives A's operation while its own write is still unacknowledged
+- **THEN** A's operation is transformed to `Neutral` on B, so B keeps the value the server will end up holding rather than being left on A's
+
+#### Scenario: A collaborator writes while the local write is in flight
+- **GIVEN** the local client has sent a write of `anchors.color` and is waiting for its acknowledgement
+- **WHEN** a collaborator's write to the same key arrives before that acknowledgement
+- **THEN** it is transformed to `Neutral` and not applied, since the server will apply the local write after it -- and a client's own operations are not echoed back to it, so nothing would restore the value the server ends up holding
+
+#### Scenario: A collaborator writes once the local write is acknowledged
+- **GIVEN** the local client's write of `anchors.color` has been acknowledged
+- **WHEN** a collaborator's write to the same key arrives
+- **THEN** it is applied, because the server ordered it after the local write
+
+#### Scenario: Undoing a write a collaborator overwrote
+- **GIVEN** the local user wrote `anchors.color` on block 0, and a collaborator then overwrote the same key
+- **WHEN** the undo stack is transformed against the collaborator's operation
+- **THEN** the entry is dropped, so undo reaches past it rather than writing a value that is gone and deleting the collaborator's
+
+#### Scenario: Undoing a write to a key nobody else touched
+- **GIVEN** the local user wrote `anchors.color` and a collaborator wrote `anchors.label` on the same block
+- **WHEN** the undo stack is transformed against the collaborator's operation
+- **THEN** the entry survives, because the two do not describe the same value
+
+#### Scenario: Concurrent writes to different keys
+- **GIVEN** a plugin data operation on `anchors.visible` and a concurrent one on `anchors.id` of the same block
+- **WHEN** one is transformed against the other
+- **THEN** it is returned unchanged, because the two do not describe the same value
+
+### Requirement: Undo/redo stack rebasing against remote edits
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. A remote operation SHALL count as later than every entry. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order their inverses apply. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
+
+#### Scenario: Undo scope depends on overlap with remote edits
+- **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
+- **WHEN** a remote insert of "hello" at index 0 arrives before the local user calls `undo()`
+- **THEN** `undo()` removes only "world", leaving "hello" — because the stacks were rebased against the remote operation before the undo was applied
+
+#### Scenario: Undo scope narrows when a remote edit lands inside a char-by-char batch
+- **GIVEN** a local batch built from individual character inserts
+- **WHEN** a remote insert lands inside that batch's range
+- **THEN** only the portion of the batch not affected by the remote insert is undone
+
+#### Scenario: Undo scope covers the whole insert when unbatched
+- **GIVEN** a single (non-batched) local insert operation
+- **WHEN** a remote insert lands inside its range
+- **THEN** the entire local insert is undone as one unit
+
+#### Scenario: Undo does not overwrite a collaborator's newer value
+- **GIVEN** the local user set the plugin data key `anchors.color` of block 0 to `red` and then to `green`, as two undo steps, and a collaborator then set it to `blue`
+- **WHEN** `undo()` is called
+- **THEN** both entries have been dropped and the value stays `blue`; the same holds for a data value
+
+#### Scenario: Older entries are rebased in their own document
+- **GIVEN** the local user typed `a` into an empty paragraph, then typed `b` at position 0 as a separate undo step, giving `ba`
+- **WHEN** a remote insert of `R` at position 1 arrives, giving `bRa`, and `undo()` is called twice
+- **THEN** the first undo removes `b` and the second removes `a`, leaving `R`
+
+#### Scenario: Redo after a remote edit
+- **GIVEN** the two undos of the previous scenario, leaving `R`
+- **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
+- **THEN** the text is `bRaS`
+
+#### Scenario: Undoing a run of backspaces after a remote insert
+- **GIVEN** the text `abcd`, where the local user removed `c`, `b` and `a` with Backspace as one batch, leaving `d`
+- **WHEN** a remote insert of `Y` at position 0 arrives, giving `Yd`, and `undo()` is called
+- **THEN** the text is `abcYd`: the restored characters stay together
+
+Implemented in `src/UndoRedoManager.ts`, validated by `src/UndoRedoManager.spec.ts`.
+
 ### Requirement: OT WebSocket client
 The system SHALL provide `OTClient`, which performs a handshake with the OT server, serializes outgoing operations behind an acknowledgement gate, stamps each outgoing operation with the number of server operations the client has applied, and transforms incoming remote operations against the in-flight operation and every queued local operation, rebasing those local operations against the incoming one, before delivering it. It SHALL do so step by step over the pending operations, oldest first (the in-flight one, then the queued ones): rebase the pending operation against the incoming operation as transformed so far, then transform the incoming operation against that pending operation as it was before rebasing, and continue with the next.
 
@@ -50,7 +175,7 @@ Implemented in `src/client/OTClient.ts`, `src/client/Message.ts`, `src/client/Me
 ## ADDED Requirements
 
 ### Requirement: Explicit transform order
-The system SHALL let the caller of `Operation.transform(against, againstIsLater)` state whether `against` is ordered before (default) or after the transformed operation, and SHALL NOT infer that order from revisions. When `against` comes earlier, an Insert at the same text position shifts after it and a Modify of the same data value or the same plugin data key is kept. When `against` comes later, the Insert keeps its position and the Modify becomes `Neutral`.
+The system SHALL let the caller of `Operation.transform(against, againstIsLater)` state whether `against` is ordered before (default) or after the transformed operation, and SHALL NOT infer that order from revisions. When `against` comes earlier, a text Insert at the same position or a block Insert at the same index shifts after it, and a Modify of the same data value or the same plugin data key is kept. When `against` comes later, the Insert keeps its position and the Modify becomes `Neutral`.
 
 #### Scenario: Server rebases an incoming insert at the same position
 - **GIVEN** an Insert at position 0 and a history Insert at position 0
@@ -61,6 +186,19 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **GIVEN** a remote Insert at position 0 and an unacknowledged local Insert at position 0
 - **WHEN** the remote operation is transformed against the local one with `againstIsLater: true`
 - **THEN** its position is unchanged
+
+#### Scenario: Two users insert a block at the same index
+- **GIVEN** clients A and B each insert a block at index 1 at the same revision, and the server processes A's operation first
+- **WHEN** both operations are processed and delivered
+- **THEN** the server and both clients hold A's block at index 1 and B's block at index 2
+
+### Requirement: A block insert survives a delete at the same index
+The system SHALL return a block Insert unchanged when it is transformed against a Delete of the block at the same index, whatever the transform order. Other operations on the deleted block SHALL become `Neutral`, as before.
+
+#### Scenario: Insert transformed against a delete at its index
+- **GIVEN** a block Insert at index 1 and a block Delete at index 1
+- **WHEN** the Insert is transformed against the Delete
+- **THEN** it still inserts at index 1
 
 ### Requirement: A delete covers text inserted inside its range
 The system SHALL, when a text Delete is transformed against an Insert strictly inside its range, extend the Delete's range by the inserted length and add the inserted text to its payload at the position it was inserted, so the payload always equals the text in the range.
@@ -136,19 +274,6 @@ The system SHALL return an operation unchanged when it is transformed against a 
 - **GIVEN** a local plugin data change on block 1 is in flight, and a remote deletion of block 1 turned it into `Neutral`, so the former block 2 is now block 1
 - **WHEN** a remote change of the same plugin data key on the new block 1 arrives before the local operation is acknowledged
 - **THEN** the remote change is returned unchanged by the transform and is applied; the same holds for a data value
-
-### Requirement: Transform order of the undo and redo stacks
-The system SHALL treat a remote operation as later than every entry of the undo and redo stacks. `UndoRedoManager` SHALL transform the inverse of each entry against the remote operation with `againstIsLater: true` and store the inverse of the result, dropping the entry if it becomes `Neutral`. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
-
-#### Scenario: Undo does not overwrite a collaborator's newer value
-- **GIVEN** the local user set the plugin data key `anchors.color` of block 0 to `red`, and a collaborator then set it to `blue`
-- **WHEN** `undo()` is called
-- **THEN** the overwritten entry is not undone, and the value stays `blue`; the same holds for a data value
-
-#### Scenario: Undo after a remote insert at the same position
-- **GIVEN** the local user typed `world` into an empty input, and a remote Insert of `hello` at position 0 then arrived
-- **WHEN** `undo()` is called
-- **THEN** the text is `hello`
 
 ### Requirement: Insert against insert transforms by position
 The system SHALL transform a text Insert against a concurrent text Insert in the same input by comparing their start positions only, and SHALL NOT merge the other Insert's payload into the transformed one. If the other Insert starts earlier, the transformed Insert shifts right by the other payload's length; if it starts later, the transformed Insert is unchanged; if both start at the same position, the order given by `againstIsLater` decides.
