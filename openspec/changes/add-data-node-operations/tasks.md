@@ -1,6 +1,6 @@
 ## 0. Prerequisite
 
-- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, in-flight rebasing)
+- [ ] 0.1 Confirm `fix-ot-client-convergence` has landed (explicit transform order, revision stamping, rebasing of pending operations)
 
 ## 1. Event attribution and initialization marker
 
@@ -24,11 +24,10 @@
 
 ## 3. Operations
 
-- [ ] 3.1 Widen `ModifyOperationData` payload/prevPayload to any JSON value and narrow the text transformer's `payload.length` reads to `InsertOrDeleteOperationData` (skip if #192 has landed)
-- [ ] 3.2 Write failing specs for `toModelData(operation)`: unwraps `[subtree]` for a `DataIndex` Insert/Delete, passes other payloads through
-- [ ] 3.3 Implement and export `toModelData`; use it in `CollaborationManager.applyOperation`
-- [ ] 3.4 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes; marked initialization events, including an input a tool creates for a new block, produce no operation, no undo entry and no stack transform; a `Modify` with `payload` or `prevPayload` undefined survives a serialize/deserialize round trip as `undefined`
-- [ ] 3.5 Map the three events in `#handleEvent` and skip marked events before the local/remote branch
+- [ ] 3.1 Write failing specs for `toModelData(operation)`: unwraps `[subtree]` for a `DataIndex` Insert/Delete, passes other payloads through
+- [ ] 3.2 Implement and export `toModelData`; use it in `CollaborationManager.applyOperation`
+- [ ] 3.3 Write failing `CollaborationManager` specs: the three events map to Insert/Delete/Modify with the D3 shapes; marked initialization events, including an input a tool creates for a new block, produce no operation, no undo entry and no stack transform; a `Modify` with `payload` or `prevPayload` undefined survives a serialize/deserialize round trip as `undefined`
+- [ ] 3.4 Map the three events in `#handleEvent` and skip marked events before the local/remote branch
 
 ## 4. Transformer
 

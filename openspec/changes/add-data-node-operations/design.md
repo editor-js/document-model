@@ -59,7 +59,7 @@ The microtask in `createDataNode` exists only to order initialization events aft
 | `DataNodeRemovedEvent` | `Delete` | `DataIndex` | `{ payload: [subtree] }` |
 | `ValueModifiedEvent` | `Modify` | `DataIndex` | `{ payload: value, prevPayload: previous }` |
 
-`subtree` is the event's `BlockNodeDataSerializedValue`. Wrapping it in a one-element array keeps `InsertOrDeleteOperationData.payload` `ArrayLike`, matching block operations (`[BlockNodeSerialized]`). It also means the text transformer's `payload.length` reads never see an arbitrary object. `ModifyOperationData.payload` / `prevPayload` widen from `Record<any, any>` to any JSON value (`depth: 2`, `checked: false`), the same widening #192 makes for plugin data.
+`subtree` is the event's `BlockNodeDataSerializedValue`. Wrapping it in a one-element array keeps `InsertOrDeleteOperationData.payload` `ArrayLike`, matching block operations (`[BlockNodeSerialized]`). It also means the text transformer's `payload.length` reads never see an arbitrary object. `ModifyOperationData.payload` / `prevPayload` already accept any JSON value (`depth: 2`, `checked: false`).
 
 The model's `insertData` / `removeData` take the raw subtree for a `DataIndex`. A single exported helper, `toModelData(operation)`, unwraps `[subtree]` for a `DataIndex` Insert/Delete and returns `payload` unchanged otherwise. `CollaborationManager.applyOperation` and `ot-server`'s `DocumentManager#applyOperationToModel` both call it, so there is one source of truth for the shape.
 
@@ -181,7 +181,7 @@ Inputs that tools create this way aren't sent to the OT server; every client's t
 - **A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization** (D9): it isn't recorded or sent. Such a plugin runs on every client too, so each client creates the input itself, like a tool would.
 - **Stale delete payloads.** A Delete carries a snapshot of the removed subtree. If a peer edits inside the element concurrently, the server still deletes the right element, but undoing the delete restores the snapshot without the peer's edit. Block deletes behave the same way today. This is accepted and documented.
 - **A replaced value discards concurrent edits at or inside it.** Under D6, a write at `meta` wins over a concurrent write at `meta.url` even if the server orders the `meta.url` write later. It also wins over a concurrent Delete of `meta`, and a write at `caption` discards text typed into `caption` at the same time. This matches how deleting a member discards concurrent edits inside it.
-- **Dependency on `fix-ot-client-convergence`.** Until it lands, the server never transforms client operations and the client skips its in-flight operation, so concurrent array edits diverge exactly as concurrent text edits do today. The rules here are correct only on top of that fix.
+- **Dependency on `fix-ot-client-convergence`.** Until it lands, the server never transforms client operations and the client never rebases its pending ones, so concurrent array edits diverge exactly as concurrent text edits do today. The rules here are correct only on top of that fix.
 - **The numeric-segment convention** rules out digit-only object keys for array semantics. It is cheap to state, and no current tool uses such keys.
 - **Wire compatibility.** An older `ot-server` silently ignores `DataIndex` Insert/Delete (no model support) and drops `Modify`. Clients and server deploy together, which is already the rule for this monorepo.
 
