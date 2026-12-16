@@ -13,6 +13,11 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 - **WHEN** the user presses Enter inside the tool's input
 - **THEN** the native `keydown` event is default-prevented, so no `insertParagraph` input is produced and `api.blocks.split` is not called
 
+#### Scenario: A tool takes over Backspace and Delete at a block boundary
+- **GIVEN** a block tool with a text block before and after it cancels `editorjs:keydown` events whose `nativeEvent.key` is `Backspace` or `Delete`
+- **WHEN** the user presses Backspace with the caret at the start of the tool's first input, or Delete with the caret at the end of its last input
+- **THEN** the native `keydown` event is default-prevented, no delete input is produced, `api.blocks.merge` is not called, and the number of blocks and their content are unchanged
+
 #### Scenario: A tool takes over Tab
 - **GIVEN** a block tool cancels `editorjs:keydown` events whose `nativeEvent.key` is `Tab`
 - **WHEN** the user presses Tab inside the tool's input
