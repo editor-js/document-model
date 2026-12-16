@@ -150,13 +150,16 @@ A caret whose index has a block stores an internal anchor instead of the block i
 - **Block inserts and removes:** the computed block index follows the block, so the block-index shift on `BlockAdded`/`BlockRemoved` in `#updateUserCaretByRemoteChange` is removed. That shift skips changes at the caret's own block index, so a remote insert directly above leaves the caret in the new block; this fixes it.
 - **Structure changes:** after a data node or block insert or remove, the model dispatches `CaretUpdated` for every caret whose computed index changed. The `CaretManager` keeps each caret's last dispatched index to compare, and lets the model go over all carets.
 - **Order:** the model updates anchors and offsets before it dispatches the event of the change, and dispatches `CaretUpdated` after it. Today the caret event goes first, so `CaretAdapter` places the DOM caret in text that doesn't have the change yet, and the browser then moves it again when the text is inserted. `undo-group-by-task` (#201) queues both kinds of events and keeps this order.
-- **An index that doesn't resolve:** `update(index)` drops the segments whose block or node doesn't exist, and falls back as for a removed node when none is left. It can happen after a split, where the adapter sets the caret with the old block's key while the new block may use another one.
+- **An index that doesn't resolve:** `update(index)` drops the segments whose block or node doesn't exist, and the caret has no index when none is left. It can happen after a split, where the adapter sets the caret with the old block's key while the new block may use another one.
 - **Who uses the events:** the current user's are used by `SelectionManager`, which turns them into `SelectionChanged` for the inline toolbar, and by `CaretAdapter`, which restores the selection. Both ignore other users' carets. Plugins subscribed through `SelectionAPI.onCaretUpdate` get the updates of every caret and tell them apart by `userId`. Carets aren't synced between clients yet, so for now only the current user's caret exists in practice; a future caret sync gets correct carets without changing the model.
-- **An anchored node is removed:** its segment drops out of the anchor, and the caret dispatches `CaretUpdated`. When the last segment goes, the caret falls back to that segment's block (a block index without a data key). Tools that remove the item holding the caret, such as merging on Backspace, set the caret explicitly afterwards anyway.
-- **An anchored block is removed:** the segments in it drop out. When none are left, the caret falls back to the block before the removed one, or to no index when there is none, and dispatches `CaretUpdated`. This resolves the existing `@todo` in `#updateUserCaretByRemoteChange`.
+- **An anchored node or block is removed:** its segments drop out of the anchor. When none is left, the caret's index becomes null, and the caret dispatches `CaretUpdated`. Code that removes the item holding the caret, such as merging on Backspace, sets the caret explicitly afterwards anyway.
 - **Carets without a block** (document level) keep their `Index` as today.
 
 **Alternative:** shift the caret's key on structure events. Rejected, it is the shift rule again.
+
+**Alternatives for a caret with nothing left to point at:**
+- **Keep only the block**, or the previous one when the block was removed. Rejected: `InlineToolbar` and `SelectionManager.applyInlineTool` expect a text position and would throw on a block index, and for the current user the next DOM selection change resets the caret to null anyway.
+- **Move to the nearest text.** Better for users, but it is about placing the caret, not about ids: moving or converting a block is a remove and an add, so both would have to restore the caret once the new block has rendered. See Follow-up.
 
 ### Inputs bind only to existing nodes
 
@@ -178,7 +181,7 @@ A caret whose index has a block stores an internal anchor instead of the block i
 
 ## Risks / Trade-offs
 
-- **Moving or converting a block doesn't keep the carets in it.** Both are a remove and an add, which create new nodes, so those carets fall back as for a removed block. → The block is re-rendered as well, which loses the DOM selection today. A caller that wants the caret kept sets it afterwards.
+- **Moving or converting a block doesn't keep the carets in it.** Both are a remove and an add, which create new nodes, so those carets end up without an index, as for a removed block. → The block is re-rendered as well, which loses the DOM selection today. A caller that wants the caret kept sets it afterwards.
 - **Two places still keep a position across time.** The link tool remembers the caret index when its input opens and applies the link with it on Enter, and the adapter's split handling sets the caret by block index in the next frame. A change in between can shift either. → Not fixed here: a tool can't hold an id, and both need a way to keep a position outside the model, which belongs with comment anchors.
 
 - **A tool can still store a key itself**, for example from `KeyAdded`, and that copy goes stale when elements shift. → Tools can't see ids, so state in the adapter contract that keys are valid only while the event is handled: tools take the key from their current element order, or from `editorjs:keydown`.
@@ -186,8 +189,8 @@ A caret whose index has a block stores an internal anchor instead of the block i
 - **Adapters must handle events synchronously.** An event handled after a later structure change could have a key that now points to another node. → Adapters already handle model events synchronously. Document it in the adapter contract.
 - **A listener can change the document while an event is being delivered.** Inserting or removing array items or blocks at that moment leaves the key or block index in the event out of date for the listeners that get it later, and `undo-group-by-task` (#201) queues events with the key and index from when the change was made. → State in the adapter contract that a listener must not shift items or blocks while it handles a model event. Creating a missing node, as tools do in `KeyAdded`, shifts nothing and is fine. No tool in the repo breaks the rule. The block case already exists on `main` and is not fixed here; see Follow-up.
 - **Unregistering on removal calls `resolveKey` for every input of the block**, right after the cache was cleared: O(inputs × depth × array length), so quadratic in a List's length. → Only on `DataNodeRemoved`, and well under a millisecond for typical lists. Removed ids answer at once, because they are pruned; the cost is in the inputs that stay. If it shows up, a cache miss can fill the block's whole cache in one walk of its tree.
-- **Undo gives restored data new ids.** Nothing holding an id can follow a removed node back. → Inputs don't care: the tool attaches a new input on `KeyAdded`. Carets have already fallen back to the block. Only future id holders such as comment anchors need it, and they are a follow-up.
-- **Undo doesn't bring the caret back** into a restored node: the caret fell back to its block on removal. → Same as today; restoring the caret on undo is a separate concern of the undo manager.
+- **Undo gives restored data new ids.** Nothing holding an id can follow a removed node back. → Inputs don't care: the tool attaches a new input on `KeyAdded`. Carets have already lost their position. Only future id holders such as comment anchors need it, and they are a follow-up.
+- **Undo doesn't bring the caret back** into a restored node: the caret lost its index on removal. → Same as today; restoring the caret on undo is a separate concern of the undo manager.
 - **`resolveKey` costs O(depth × array length) on a cache miss.** → Misses only happen after a structure change in that block.
 - **Removing `getAttachedInputs()` and `getInput(key)`** breaks an external tool that calls them on its `DOMBlockToolAdapter`. → Neither was part of the SDK adapter contract or the docs, and nothing in the repo calls them. Mention it in the release notes.
 
@@ -206,6 +209,10 @@ A plugin that reacts to a text event by removing the block it happened in, such 
 Preferred option: when a change is made, the model privately remembers the block id and the node ids behind the event's keys, in a `WeakMap` keyed by the event, and adapters ask the identity service for them. Events still expose no ids. While a tool handles `KeyAdded`, its `setInput` for a key in that event binds to the remembered node, or does nothing if the node is already gone.
 
 Rejected: giving tools the current key instead of the original one, which breaks tools that keep their own list of items, and delaying the change itself, because calls such as `text.remove` and `merge` return a result.
+
+### The caret after its item or block is removed
+
+This change leaves the caret without an index, which is what the current user effectively gets today. Whether it should move to the nearest text instead, and how moving and converting a block would then keep it, is still to be decided. The `@todo` about it in `#updateUserCaretByRemoteChange` stays until then.
 
 ### Node ids after undo
 

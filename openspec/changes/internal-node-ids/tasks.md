@@ -54,14 +54,13 @@
   - each end of a range should move on its own: an insert before, at and inside a range, a removal before, across and inside it, and a removal across a collapsed caret
   - updating a caret with a key or block that doesn't exist should drop that segment and not throw
   - the caret update event should come after the event of the change, with the caret already updated when that one is dispatched
-  - it should fall back to its block when its node is removed
+  - its index should become null when its node or its block is removed
   - a selection across items should follow them after an insert above, and drop the segment of a removed item
   - it should follow its block when a block is inserted or removed above it, including an insert directly above, at the caret's own block index, which today leaves the caret in the new block
-  - it should fall back to the previous block when its block is removed
   - a caret update event should be dispatched for every caret, the current user's and others', when its computed index changes, after a data node or a block insert or remove
 - [ ] 4.2 Store an internal anchor in `Caret` for indexes with a block, as a list of segments (`blockId`, plus `nodeId` and `textRange` for text segments) built from single and composite indexes, compute `index` and `toJSON()` from it through a resolver `CaretManager` gets from `EditorJSModel`, and translate in `update(index)`
 - [ ] 4.3 In `EditorJSModel`, match text events to carets by resolving the event's key to an id, adjust every caret except the current user's on their own edits (`CaretManager` exposes its carets for this), move each end of a range independently, remove the block-index shift on `BlockAdded`/`BlockRemoved`, and dispatch caret updates for carets whose computed index changed after a data node or block insert or remove. Update carets before the document event is dispatched and dispatch caret updates after it
-- [ ] 4.4 Drop the segments of removed nodes and blocks; when none are left, fall back to the block, or to the previous block when the block was removed
+- [ ] 4.4 Drop the segments of removed nodes and blocks; when none are left, the index is null. Keep the `@todo` about moving the caret after its block is removed
 - [ ] 4.5 Write a `dom-adapters` test: with the caret at offset 2, a remote insert of 3 characters at offset 0 should leave the DOM caret at offset 5
 
 ## 5. Core: splitting
@@ -78,6 +77,6 @@
 ## 7. Docs and wrap-up
 
 - [ ] 7.1 Update `docs/input-handling.md`, `docs/model.md` and `docs/diagrams/block-adapter-input-flow.mmd`: inputs are bound by internal node id, keys are translated at the boundaries
-- [ ] 7.2 Update `docs/diagrams/caret-selection-flow.mmd` and `docs/model.md`: carets are anchored by block and node id and fall back to their block, or the previous block, when the node or block is removed
+- [ ] 7.2 Update `docs/diagrams/caret-selection-flow.mmd` and `docs/model.md`: carets are anchored by block and node id and have no index once the node or block is removed
 - [ ] 7.3 Run `yarn lint` and the tests of `model`, `model-types`, `sdk`, `core`, `dom-adapters`, `collaboration-manager`
 - [ ] 7.4 Run `openspec validate internal-node-ids --type change`, then check off this task
