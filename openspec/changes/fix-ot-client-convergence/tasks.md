@@ -1,6 +1,6 @@
 ## 1. Tests
 
-- [ ] 1.1 Add `packages/ot-server/src/convergence.spec.ts`, which drives two `OTClient`s against a real `DocumentManager`, with three failing tests: insert during an in-flight op, same-position inserts, and a queued op rebased against a remote insert
+- [ ] 1.1 Add `packages/ot-server/src/convergence.spec.ts`, which drives two `OTClient`s against a real `DocumentManager`, with four failing tests: insert during an in-flight op, same-position inserts, a queued op rebased against a remote insert, and a remote insert arriving with one op in flight and two queued (`xxhyeRlloz`)
 - [ ] 1.2 Add failing `OTClient` specs: sent operations carry the base revision taken from the handshake, acks and remote operations; pending operations are rebased against an incoming one. Keep the existing coverage that an incoming operation is transformed against the in-flight one (it already works on `main`)
 - [ ] 1.3 Add failing `OperationsTransformer` specs for `againstIsLater` on text-insert ties and same-key value conflicts, and replace the specs pinning order by revision ("against op has no revision → Neutral") for data values and plugin data
 - [ ] 1.4 Add failing regression specs for concurrent inserts at different positions: an `OperationsTransformer` spec where an Insert of `abc` at 2 is transformed against an Insert of `Z` at 3 and keeps its position and payload, and a `convergence.spec.ts` case where both clients and the server end with `heabclZlo`
@@ -11,7 +11,7 @@
 ## 2. Implementation
 
 - [ ] 2.1 Thread `againstIsLater` through `Operation.transform`, `BatchedOperation.transform` and `OperationsTransformer`, and use it for the text-insert tie and the last-writer-wins rules of data values and plugin data
-- [ ] 2.2 In `OTClient`: set the revision from the handshake, ack (`rev + 1`) and remote operations (`rev + 1`); stamp it on sent operations; while transforming an incoming operation through `#pendingOperations` (the in-flight operation is its head), rebase each of them against it
+- [ ] 2.2 In `OTClient`: set the revision from the handshake, ack (`rev + 1`) and remote operations (`rev + 1`); stamp it on sent operations; while transforming an incoming operation through `#pendingOperations` (the in-flight operation is its head), rebase each of them against it as transformed through the older ones, using the pending operation as it was before rebasing for the next step
 - [ ] 2.3 In `OperationsTransformer`, transform Insert against Insert by start position only (earlier shifts, later leaves it unchanged, tie follows `againstIsLater`) and stop merging the other payload; base the early-exit check in `#transformAgainstTextOperation` on the start position for Inserts instead of the effective range
 - [ ] 2.4 In `DocumentManager`, treat `Neutral` as a no-op: skip the model, store it, advance the revision and resolve with it so `OTServer` broadcasts it
 - [ ] 2.5 In `OTClient`, advance the revision for `Neutral` remote operations and drop queued operations that rebasing neutralizes

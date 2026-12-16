@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: OT WebSocket client
-The system SHALL provide `OTClient`, which performs a handshake with the OT server, serializes outgoing operations behind an acknowledgement gate, stamps each outgoing operation with the number of server operations the client has applied, and transforms incoming remote operations against the in-flight operation and every queued local operation, rebasing those local operations against the incoming one, before delivering it.
+The system SHALL provide `OTClient`, which performs a handshake with the OT server, serializes outgoing operations behind an acknowledgement gate, stamps each outgoing operation with the number of server operations the client has applied, and transforms incoming remote operations against the in-flight operation and every queued local operation, rebasing those local operations against the incoming one, before delivering it. It SHALL do so step by step over the pending operations, oldest first (the in-flight one, then the queued ones): rebase the pending operation against the incoming operation as transformed so far, then transform the incoming operation against that pending operation as it was before rebasing, and continue with the next.
 
 #### Scenario: Serialized send with ack-gating
 - **GIVEN** a local operation has been sent and is awaiting server acknowledgement
@@ -16,7 +16,12 @@ The system SHALL provide `OTClient`, which performs a handshake with the OT serv
 #### Scenario: Filtering and transforming incoming remote operations
 - **GIVEN** a remote operation message arrives while a local operation is in flight and others are queued
 - **WHEN** the message is processed
-- **THEN** it is transformed against the in-flight operation and then each queued operation, those local operations are rebased against it, and it is surfaced via `onRemoteOperation`; if the transform reduces it to Neutral, the callback is not invoked; messages originating from the client's own `userId`, or of a non-`Operation` message type, are ignored outright
+- **THEN** it is transformed against the in-flight operation and then each queued operation, each of those is rebased against it as transformed through the older ones, and it is surfaced via `onRemoteOperation`; if the transform reduces it to Neutral, the callback is not invoked; messages originating from the client's own `userId`, or of a non-`Operation` message type, are ignored outright
+
+#### Scenario: Rebasing several pending operations
+- **GIVEN** the text `hello`, a local Insert of `xx` at position 0 in flight, and local Inserts of `y` at position 3 and `z` at position 8 queued, giving `xxhyelloz`
+- **WHEN** a remote Insert of `R` at position 2, based on `hello`, arrives
+- **THEN** the remote Insert moves past `xx` to position 4 before it is compared with `y`, so `y` stays at position 3 and `z` moves to position 9, and the client and the server end with `xxhyeRlloz`
 
 #### Scenario: Neutral remote operation still advances the revision
 - **GIVEN** the server broadcasts a `Neutral` operation, or a remote operation is reduced to `Neutral` by the client's transform
