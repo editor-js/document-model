@@ -75,7 +75,7 @@ Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` 
 ### Requirement: Caret management
 The system SHALL provide `CaretManager` as a per-user-id registry of `Caret`s (create/get/update/remove, dispatching Added/Updated/Removed events) and `Caret` as a holder of the user's position, set and read as a nullable `Index`, whose `update()` dispatches a `CaretUpdatedEvent` and which serializes via `toJSON()`.
 
-The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
+The system SHALL anchor a caret whose index has a block internally as a list of segments, one per input the selection covers, each holding the block's id and, for a text node, the node's id and the text range, and SHALL compute the caret's key-based `Index` from that anchor whenever it is read or serialized. After a data node or block insert or remove, the system SHALL dispatch a caret update event for every caret whose computed index changed. When text is inserted or removed before a caret's position in its node, the system SHALL shift the caret's text range and dispatch a caret update event, for every caret except the one of the user who made the edit. When an anchored node or block is removed, its segments SHALL drop out of the anchor. When no segment is left, the caret SHALL fall back to the last segment's block without a data key, or, if that block was removed, to the block before it, or to no index when there is none.
 
 #### Scenario: Registering a new user's caret
 - **GIVEN** a user with no existing caret in the document
@@ -90,7 +90,12 @@ The system SHALL anchor a caret whose index has a block internally as a list of 
 #### Scenario: A remote caret follows a local removal
 - **GIVEN** another user's caret in `items.2.content`
 - **WHEN** the local user removes `items.0`
-- **THEN** that caret's index is in `items.1.content`
+- **THEN** that caret's index is in `items.1.content`, and a caret update event for that user is dispatched
+
+#### Scenario: A remote caret follows local text edits
+- **GIVEN** another user's caret at offset 5 of a text node
+- **WHEN** the local user inserts 3 characters at offset 0 of that node
+- **THEN** that caret is at offset 8, and a caret update event for that user is dispatched
 
 #### Scenario: Remote text changes are matched by node, not by key
 - **GIVEN** the current user's caret in an item whose key has shifted since the caret was set
