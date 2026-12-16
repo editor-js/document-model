@@ -1,14 +1,15 @@
 ## Context
 
-Block data is a tree of objects and arrays whose leaves are `TextNode`s and `ValueNode`s, addressed by dot-path keys (`items.2.content`). Three things hold keys today:
+Block data is a tree of objects and arrays whose leaves are `TextNode`s and `ValueNode`s, addressed by dot-path keys (`items.2.content`). Four things hold keys today:
 
 - `BlockNode` captures a node's key in its event listener when the node is created, and re-dispatches the node's events with it.
 - `InputsRegistry` maps `(blockId, dataKey)` to the input element.
+- The update function returned by `BlockToolAdapter.registerValueKey` remembers the key it was created with.
 - The caret stores a key in its `Index`.
 
 Array inserts and removes shift the keys of later elements, and none of those holders follow. Writes into the model are not affected, because they resolve the key against the current tree. Everything recorded from events is: a node in a shifted element emits the key it was created with, so undo entries and collaboration operations built from its events carry a wrong key from the start. Computing keys at dispatch fixes them too.
 
-Fixing this by shifting the stored keys would need the same shift rule in every place that stores a key: the model's listeners, the registry, the carets, and every future holder such as comment anchors. Each one is a copy that can miss a case, like nested arrays or batched changes, and drift from the tree. Ids don't change when elements shift, so nothing has to follow, and keys are computed from the tree when they're needed.
+Fixing this by shifting the stored keys would need the same shift rule in every place that stores a key: the model's listeners, the registry, the value updaters, the carets, and every future holder such as comment anchors. Each one is a copy that can miss a case, like nested arrays or batched changes, and drift from the tree. Ids don't change when elements shift, so nothing has to follow, and keys are computed from the tree when they're needed.
 
 Collaboration operations, undo and saved data are key-based, and this change leaves them as they are. It builds on `add-data-node-operations` (#211), which turns data node inserts, removes and value changes into operations and makes them undoable; before it, array changes are local only. Undo is implemented twice: core's `UndoRedoManager` for single-user editing calls the model directly, and the collaboration manager, an external plugin, applies inverse operations through `EditorAPI`. In both, undoing a removal is a plain insert of the removed data, indistinguishable from any other insert.
 
@@ -17,7 +18,7 @@ Collaboration operations, undo and saved data are key-based, and this change lea
 **Goals:**
 
 - Inputs stay attached to their own node across array inserts and removes, whether the change is local, remote or an undo.
-- No key is stored inside the model's event dispatch, the carets or the adapters, so nothing has to be re-keyed.
+- No key is stored inside the model's event dispatch, the carets or the adapters (including value updaters), so nothing has to be re-keyed.
 - Carets, local and remote, stay in their own text node across array inserts and removes.
 - Node ids never leave the model and adapter layer: tools, `EditorAPI`, operations and saved data keep using keys.
 
@@ -89,22 +90,22 @@ interface NodeIdentityAPI {
 }
 ```
 
-`EditorAPI` doesn't get it, so tools can't see ids. Only adapters translate between keys and ids. The DOM adapter plugin hands the service to what needs it (`DOMBlockToolAdapter`, `CaretAdapter`), for example by binding it in its IoC container as it does for `CaretAdapter` and `FormattingAdapter`.
+`EditorAPI` doesn't get it, so tools can't see ids. Only adapters translate between keys and ids. The DOM adapter plugin hands the service to what needs it (`CaretAdapter`, and `DOMBlockToolAdapter`, which passes it to the SDK's base `BlockToolAdapter`), for example by binding it in its IoC container as it does for `CaretAdapter` and `FormattingAdapter`.
 
 ### The input registry is keyed by id
 
-`InputsRegistry` holds `Map<BlockId, Map<NodeId, HTMLElement>>`, a per-block pending map from key to element, and a `WeakMap` from element to its binding for lookups from the DOM. A binding is either a node id or, for a pending input, its key, so the paths below use the pending key directly where they would call `resolveKey`.
+`InputsRegistry` holds `Map<BlockId, Map<NodeId, HTMLElement>>`, and a `WeakMap` from element to node id for lookups from the DOM. The two always mirror each other: registering an element first clears its previous id, and the element previously registered for the node.
 
 | Path | How it uses the registry |
 |---|---|
-| `setInput(key, el)` | `resolveId(key)`, then register the element under that id. |
-| `setInput(key, undefined)` | While `KeyRemoved` for that key is being dispatched: nothing, the adapter has already unregistered the removed node's inputs. Otherwise: `resolveId(key)`, unregister that id, and drop a pending binding for the key. |
+| `setInput(key, el)` | `resolveId(key)`, then register the element under that id. Throws before registering anything when the key has no node. |
+| `setInput(key, undefined)` | While `KeyRemoved` for that key is being dispatched: nothing, the adapter has already unregistered the removed node's inputs. Otherwise: `resolveId(key)` and unregister that id, or nothing when the key has no node. |
 | Model text event | `resolveId(event key)`, then find the element by that id. |
-| `beforeinput` | Walk from the target range to the nearest registered element, read its id, call `resolveKey`, then call `EditorAPI` with that key. |
+| `beforeinput` | Find every registered element the target ranges cover, as today. For each one, read its id and call `resolveKey` right before calling `EditorAPI` with the key. |
 | `DataNodeRemoved` | Unregister every id of the block for which `resolveKey` returns undefined. |
 | `CaretAdapter` (selection → index) | element → id → `resolveKey`. |
 | `CaretAdapter` (index → selection) | `resolveId(index.dataKey)` → element. |
-| `CaretAdapter.findInput(blockIndex, key)`, also used by `FormattingAdapter` | Block index → block id as today, then `resolveId(key)` → element, falling back to the pending map. |
+| `CaretAdapter.findInput(blockIndex, key)`, also used by `FormattingAdapter` | Block index → block id as today, then `resolveId(key)` → element. |
 | `editorjs:keydown` (#209) | element → id → `resolveKey` for `detail.key` and every `inputs[].key`, when the event is dispatched. |
 
 `FormattingAdapter` needs no change of its own. It stores no keys: for a `TextFormatted` or `TextUnformatted` event it finds the input through `findInput` and reads fragments through `EditorAPI` with the event's key, all in the same tick, so the key is current. Ids only matter where something is kept between events, which is the registry and the carets.
@@ -135,15 +136,21 @@ A caret whose index has a block stores an internal anchor instead of the block i
 
 **Alternative:** shift the caret's key on structure events. Rejected, it is the shift rule again.
 
-### Keys without a node get a pending binding
+### Inputs bind only to existing nodes
 
-If `resolveId(key)` returns undefined, `setInput` stores the element under the key in a per-block pending map and renders empty text. When a `DataNodeAdded` or `TextAdded` event creates a node, the adapter resolves the event's key to the new id and moves the pending entry to the id-keyed map. Typing into a pending input calls `EditorAPI` with the pending key; `insertText` creates the missing node, which resolves the binding.
+`registerTextInputKey` and `registerValueKey` create a missing node; `setInput` only binds. For a key with no node it throws `NonExistingKeyError`, as today, and registers nothing. Tools register the key first and attach the input when `KeyAdded` arrives, which Paragraph and Header already do.
 
 `setInput` never creates nodes itself. That would be a write caused by rendering, producing an operation and an undo step, and every client rendering the block would create the node concurrently.
 
+**Alternative:** keep an input for a missing key as a pending binding until its node exists. Rejected: the pending binding would be stored by key, so it goes stale when array elements shift and can end up on another element's node. No tool needs it.
+
+### Value updaters follow their node
+
+`registerValueKey` returns a function that updates the value. Today it remembers the key, so after a shift it writes to another element, and after a removal it writes to the next element or creates the value again. It remembers the node id instead and calls `resolveKey` on each call. When the node has been removed, it does nothing.
+
 ## Risks / Trade-offs
 
-- **Pending bindings are keyed by key.** An array shift before the binding resolves leaves it stale. → Pending bindings are short-lived: tools attach array items after `KeyAdded`, when the node exists. Document that inputs for array items must be attached after their node exists.
+- **A tool can still store a key itself**, for example from `KeyAdded`, and that copy goes stale when elements shift. → Tools can't see ids, so state in the adapter contract that keys are valid only while the event is handled: tools take the key from their current element order, or from `editorjs:keydown`.
 - **A subclass's `handleModelUpdate` runs before the tool reacts**, so it can't rely on the tool having attached or detached an input for that event. → Nothing does today; state it in the adapter contract.
 - **Adapters must handle events synchronously.** An event handled after a later structure change could have a key that now points to another node. → Adapters already handle model events synchronously. Document it in the adapter contract.
 - **Unregistering on removal calls `resolveKey` for every input of the block**, right after the cache was cleared: O(inputs × depth × array length), so quadratic in a List's length. → Only on `DataNodeRemoved`, and well under a millisecond for typical lists. If it shows up, the model can mark removed nodes as detached so `resolveKey` answers for them in O(1).

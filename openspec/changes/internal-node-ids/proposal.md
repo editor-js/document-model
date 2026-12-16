@@ -12,7 +12,8 @@ Inputs and carets are bound to block data by key path (`items.2.content`). Inser
 - Carets are anchored by block id, and carets that point into a text node also by node id, with one anchor segment per input a selection covers. Their index is computed when read, so local and remote carets and selections stay in their own blocks and text nodes when blocks or array elements shift. Remote carets aren't synced between clients yet; this keeps them correct for when they are. Segments of removed nodes or blocks drop out; when none are left, the caret falls back to the block, or to the previous block when the block was removed.
 - Undoing a removal inserts the data with new node ids. Restoring the old ids on undo, which future comment anchors may need, is left to a follow-up change.
 - The SDK base adapter runs its own model update handling before notifying the tool with `KeyAdded`, `KeyRemoved` or `ValueNodeChanged`. On removal the adapter unregisters the removed node's inputs first, so a tool's `setInput(key, undefined)` in its `KeyRemoved` handler can't hit the element that has shifted into that key.
-- `setInput(key, element)` for a key with no node yet keeps a pending binding, resolved to an id when the node is created. It never creates the node itself.
+- `setInput(key, element)` binds only to an existing node and throws for a missing key, as it does today. Tools create the node with `registerTextInputKey` and attach the input on `KeyAdded`.
+- The update function returned by `registerValueKey` follows its node: it remembers the node id instead of the key, and does nothing once the node is removed.
 - **BREAKING** (`@editorjs/dom-adapters`): the public `DOMBlockToolAdapter.getAttachedInputs()` and `getInput(key)` are removed. Neither has had a caller since `CaretAdapter` switched to `InputsRegistry` (#127), and neither is part of the SDK adapter contract. Adapters look inputs up in the registry, so nothing keyed by id is exposed to tools.
 - Tools, `EditorAPI`, collaboration operations, undo and the saved data format stay key-based. Their APIs and formats don't change; operations and undo entries from nodes in shifted array items now get the correct key.
 
@@ -31,12 +32,12 @@ None.
 ### Modified Capabilities
 
 - `model`: block data nodes get an internal identity, with key ↔ id translation and keys computed on demand. Carets are anchored by block and node id.
-- `sdk`: adapter plugins receive a node-identity service that tools don't, and block tool adapters update their state before notifying tools.
-- `dom-adapters`: the input registry is keyed by node id, with pending bindings for keys that have no node yet.
+- `sdk`: adapter plugins receive a node-identity service that tools don't, block tool adapters update their state before notifying tools, and `registerValueKey` updaters follow their node.
+- `dom-adapters`: the input registry is keyed by node id.
 
 ## Impact
 
-- Code: `packages/model` (`BlockNode`, `EditorDocument`, `EditorJSModel`, `CaretManagement`), `packages/model-types` (`NodeId` type), `packages/sdk` (adapter plugin params), `packages/core` (passing the service to the adapter plugin), `packages/dom-adapters` (`InputsRegistry`, `DOMBlockToolAdapter`, `CaretAdapter`, and `FormattingAdapter`, which finds inputs through `CaretAdapter.findInput`).
+- Code: `packages/model` (`BlockNode`, `EditorDocument`, `EditorJSModel`, `CaretManagement`), `packages/model-types` (`NodeId` type), `packages/sdk` (adapter plugin params, `BlockToolAdapter`), `packages/core` (passing the service to the adapter plugin), `packages/dom-adapters` (`InputsRegistry`, `DOMBlockToolAdapter`, `CaretAdapter`, and `FormattingAdapter`, which finds inputs through `CaretAdapter.findInput`).
 - Depends on: `add-data-node-operations` (#211) and `add-tool-input-events` (#209, which itself builds on #208), both implemented first. #209 reads the keys in `editorjs:keydown` from `InputsRegistry`; this change switches them to the node's current key.
 - `collaboration-manager`: no code changes, and no node id can reach operations. But operations built from events of nodes in shifted array items now carry the node's current key instead of the stale one, which fixes edits landing in the wrong item on other clients.
 - Docs: `docs/input-handling.md`, `docs/model.md` and `docs/diagrams/block-adapter-input-flow.mmd` describe inputs bound by data key; `docs/model.md` and `docs/diagrams/caret-selection-flow.mmd` describe carets by key. They need notes that inputs and carets are bound by node id internally. Nothing in `docs/` is superseded.

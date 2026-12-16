@@ -25,21 +25,22 @@
 
 - [ ] 2.1 Re-export `NodeId` from `@editorjs/sdk`, and add `NodeIdentityAPI` there, and `EditorjsAdapterPluginParams` extending `EditorjsPluginParams` with a `nodeIdentity` field; type `EditorjsAdapterPluginConstructor` with it
 - [ ] 2.2 Write a failing core test that the adapter plugin receives the service and block tools don't
-- [ ] 2.3 Pass `nodeIdentity` from core's `#initializeAdapter`, backed by `EditorJSModel.resolveId`/`resolveKey`, and hand it to `DOMBlockToolAdapter` and `CaretAdapter` in the DOM adapter plugin
-- [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, and that `handleModelUpdate` runs before the tool is notified
+- [ ] 2.3 Pass `nodeIdentity` from core's `#initializeAdapter`, backed by `EditorJSModel.resolveId`/`resolveKey`, and hand it to `CaretAdapter` and `DOMBlockToolAdapter` in the DOM adapter plugin; `DOMBlockToolAdapter` passes it to the SDK's base `BlockToolAdapter`
+- [ ] 2.4 Document in the adapter contract that model events must be handled synchronously, that `handleModelUpdate` runs before the tool is notified, and that the key in `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` is valid only while the event is handled, so tools must not store it
 - [ ] 2.5 Write a failing test in `BlockToolAdapter.spec.ts` that `handleModelUpdate` runs before `KeyAdded`, `KeyRemoved` and `ValueNodeChanged` are dispatched, then swap the order in the SDK base adapter
+- [ ] 2.6 Write failing tests in `BlockToolAdapter.spec.ts` for the function `registerValueKey` returns: after an insert above, it should update the value at the node's new key; after the node is removed, it should change and create nothing. Then make it remember the node id and call `resolveKey` on each call
 
 ## 3. DOM adapters: id-keyed registry
 
-- [ ] 3.1 Write failing `InputsRegistry` tests: should register, look up and unregister by `(blockId, nodeId)`; should look up an element's id; should keep and resolve pending bindings by key; should return an element's id, or its pending key when it is pending
-- [ ] 3.2 Rewrite `InputsRegistry` as `Map<BlockId, Map<NodeId, HTMLElement>>`, a per-block pending map, and a `WeakMap` from element to its node id or pending key
-- [ ] 3.3 `DOMBlockToolAdapter.setInput`: resolve the key to an id and register, or keep a pending binding when there is no node. Never create nodes
+- [ ] 3.1 Write failing `InputsRegistry` tests: should register, look up and unregister by `(blockId, nodeId)`; should look up an element's id; registering an element for another node should clear its previous binding; registering another element for a node should unregister the previous one
+- [ ] 3.2 Rewrite `InputsRegistry` as `Map<BlockId, Map<NodeId, HTMLElement>>` and a `WeakMap` from element to node id that mirrors it
+- [ ] 3.3 `DOMBlockToolAdapter.setInput`: write a failing test that a missing key throws, registers nothing and creates no node, then resolve the key to an id and register
 - [ ] 3.4 Write failing `DOMBlockToolAdapter` tests: a text event should be rendered in the input of the node at the event's key after a shift; removing an item should unregister only its inputs, not the input of the item that now has its key
-- [ ] 3.5 Route model text events to the element by resolving the event's key to an id. On `DataNodeRemoved`, unregister the block's ids that no longer resolve to a key. Resolve pending bindings on `DataNodeAdded`/`TextAdded` by the event's key
-- [ ] 3.6 Write failing tests for `setInput(key, undefined)`: removing `items.1` while the tool detaches `items.1.content` in its `KeyRemoved` handler should keep the input of the item now at `items.1` bound; detaching an existing node's input should unregister it. Then make detach a no-op for the key being removed, and resolve the key otherwise
-- [ ] 3.7 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
+- [ ] 3.5 Route model text events to the element by resolving the event's key to an id. On `DataNodeRemoved`, unregister the block's ids that no longer resolve to a key.
+- [ ] 3.6 Write failing tests for `setInput(key, undefined)`: removing `items.1` while the tool detaches `items.1.content` in its `KeyRemoved` handler should keep the input of the item now at `items.1` bound; detaching an existing node's input should unregister it; detaching a key with no node should do nothing. Then make detach a no-op for the key being removed, and resolve the key otherwise
+- [ ] 3.7 `beforeinput`: write a failing test that deleting a selection across two shifted items changes only those two, then keep finding every input the target ranges cover and resolve each one's key right before calling `EditorAPI`
 - [ ] 3.8 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
-- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index (the `Range` → `Index` logic #208 extracts, which `editorjs:keydown` also uses) and index → selection, and in `findInput(blockIndex, key)`, which `FormattingAdapter` also uses
+- [ ] 3.9 `CaretAdapter`: translate through ids for selection → index (the `Range` → `Index` logic #208 extracts, which `editorjs:keydown` also uses) and index → selection, and in `findInput(blockIndex, key)`, which `FormattingAdapter` also uses
 - [ ] 3.10 Write a `FormattingAdapter` test: formatting text in an item after an item is inserted above it should render the format in that item's input
 - [ ] 3.11 Write a test for `editorjs:keydown`: after an item is inserted or removed above the caret's item, `detail.key` and every `inputs[].key` should be the items' current keys
 
@@ -61,7 +62,7 @@
 
 - [ ] 5.1 Add a test-only e2e fixture tool with one input per `items.N.content` and page controls to insert and remove items
 - [ ] 5.2 Write e2e tests with it: typing into an item after an item is inserted before it, and after one is removed before it, should change that item in both the DOM and the model; check they fail on `main`
-- [ ] 5.3 Add e2e tests: the caret stays in its item when an item is inserted above it remotely; typing into an item after a remote insert before it; typing into a pending input creates its node
+- [ ] 5.3 Add e2e tests: the caret stays in its item when an item is inserted above it remotely; typing into an item after a remote insert before it; deleting a selection across two items after an item is inserted above them
 - [ ] 5.4 Run the full e2e suite in Chromium and WebKit
 
 ## 6. Docs and wrap-up

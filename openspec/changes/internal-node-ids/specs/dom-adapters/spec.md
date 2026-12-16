@@ -22,20 +22,28 @@ Implemented in `src/InputsRegistry/index.ts`.
 
 ## ADDED Requirements
 
-### Requirement: Pending input bindings
-The system SHALL keep an input passed to `setInput` for a data key that has no node yet as a pending binding keyed by that data key, and SHALL bind it to the node id once a `DataNodeAddedEvent` or `TextAddedEvent` creates a node at that key. Typing into a pending input and reading the selection in it SHALL use its pending key. `setInput` SHALL NOT create data nodes.
+### Requirement: Inputs bind to existing nodes
+The system SHALL bind an input passed to `setInput` to the node at the data key, and SHALL throw `NonExistingKeyError` without registering the input when the key has no node. `setInput` SHALL NOT create data nodes. Binding an element SHALL first clear the element's previous binding and unregister the element previously bound to the node.
 
-#### Scenario: Typing into an input whose node doesn't exist yet
-- **GIVEN** a tool called `setInput` for a key with no node in the block
-- **WHEN** the user types into that input
-- **THEN** the text is inserted at that key, the model creates the node, and the input becomes bound to the new node's id
+#### Scenario: Attaching an input to a missing key
+- **WHEN** `setInput` is called with an element for a key with no node
+- **THEN** it throws, no data node is created, and the element is not registered
 
-#### Scenario: Attaching an input doesn't write to the model
-- **WHEN** `setInput` is called for a key with no node
-- **THEN** no data node is created and no operation is produced
+#### Scenario: Reusing an element for another node
+- **GIVEN** an element bound to `items.0.content`
+- **WHEN** the tool calls `setInput('items.1.content', element)` with the same element
+- **THEN** the element is bound only to the node at `items.1.content`
+
+### Requirement: Input events use current keys
+The system SHALL handle a `beforeinput` event for every registered input its target ranges cover, resolving each input's node id to its current data key right before the model is updated.
+
+#### Scenario: Deleting a selection across shifted items
+- **GIVEN** inputs of three items, and an item inserted above them after they were bound
+- **WHEN** the user deletes a selection from the first of the three inputs to the second
+- **THEN** text is removed from those two items and from no other
 
 ### Requirement: Detaching inputs
-The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for the key being removed, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key and drop a pending binding for the key.
+The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for the key being removed, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key, and SHALL do nothing when the key has no node.
 
 #### Scenario: A tool detaches the input of a removed item
 - **GIVEN** inputs bound to `items.0.content`, `items.1.content` and `items.2.content` of a block
