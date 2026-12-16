@@ -41,7 +41,11 @@ The model assigns an id to every `TextNode` and `ValueNode` when it is created. 
 - an object child stores its key, which never changes;
 - an array child stores none, and its position is read with `indexOf` when the key is needed.
 
-`keyOf(node)` walks up to the block's root. A node no longer reachable from its parent has been removed and has no key.
+`keyOf(node)` walks up to the block's root.
+
+Parent links don't disappear when a node is removed, so removal is handled in two places:
+- **By id:** when a node is removed or replaced, the model deletes the ids of every node under it from the `id ↔ node` maps before the event is dispatched. `resolveKey` then returns undefined for them, and the model doesn't keep removed nodes in memory.
+- **By node:** at each level, `keyOf` checks that the parent still holds the child: `indexOf` finds it in an array, or `parent[key]` is that child in an object. If not, the node has no key, and its listeners dispatch nothing. The object check matters when the node at a key is replaced: the old node must not report the new node's key.
 
 Listeners compute the key when they dispatch, instead of capturing it at creation.
 
@@ -157,7 +161,7 @@ A caret whose index has a block stores an internal anchor instead of the block i
 - **A tool can still store a key itself**, for example from `KeyAdded`, and that copy goes stale when elements shift. → Tools can't see ids, so state in the adapter contract that keys are valid only while the event is handled: tools take the key from their current element order, or from `editorjs:keydown`.
 - **A subclass's `handleModelUpdate` runs before the tool reacts**, so it can't rely on the tool having attached or detached an input for that event. → Nothing does today; state it in the adapter contract.
 - **Adapters must handle events synchronously.** An event handled after a later structure change could have a key that now points to another node. → Adapters already handle model events synchronously. Document it in the adapter contract.
-- **Unregistering on removal calls `resolveKey` for every input of the block**, right after the cache was cleared: O(inputs × depth × array length), so quadratic in a List's length. → Only on `DataNodeRemoved`, and well under a millisecond for typical lists. If it shows up, the model can mark removed nodes as detached so `resolveKey` answers for them in O(1).
+- **Unregistering on removal calls `resolveKey` for every input of the block**, right after the cache was cleared: O(inputs × depth × array length), so quadratic in a List's length. → Only on `DataNodeRemoved`, and well under a millisecond for typical lists. Removed ids answer at once, because they are pruned; the cost is in the inputs that stay. If it shows up, a cache miss can fill the block's whole cache in one walk of its tree.
 - **Undo gives restored data new ids.** Nothing holding an id can follow a removed node back. → Inputs don't care: the tool attaches a new input on `KeyAdded`. Carets have already fallen back to the block. Only future id holders such as comment anchors need it, and they are a follow-up.
 - **Undo doesn't bring the caret back** into a restored node: the caret fell back to its block on removal. → Same as today; restoring the caret on undo is a separate concern of the undo manager.
 - **`resolveKey` costs O(depth × array length) on a cache miss.** → Misses only happen after a structure change in that block.

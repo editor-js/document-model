@@ -6,16 +6,16 @@
 
 ## 1. Model: node identity
 
-- [ ] 1.1 Write failing `BlockNode` integration tests: text and value events of a node should carry its current key after inserts and removes before it in an array, including nested arrays; a removed node should dispatch no events
-- [ ] 1.2 Add parent links to `BlockNode` (a `WeakMap` from each container and node to its parent, with the key for object children only) and compute a node's key from them when its events are dispatched, instead of capturing it at creation
+- [ ] 1.1 Write failing `BlockNode` integration tests: text and value events of a node should carry its current key after inserts and removes before it in an array, including nested arrays; a removed node, or one replaced at an object key, should dispatch no events
+- [ ] 1.2 Add parent links to `BlockNode` (a `WeakMap` from each container and node to its parent, with the key for object children only) and compute a node's key from them when its events are dispatched, instead of capturing it at creation. A node has no key when, at any level, its parent no longer holds the child
 - [ ] 1.3 Add `NodeId` to `model-types` as `Nominal<string, 'NodeId'>`, like `DataKey`
 - [ ] 1.4 Write failing `BlockNode` tests:
   - should assign a unique id to every text and value node, including nodes created with `createDataNode`, `insertText` and `updateValue` on missing keys
   - should not include ids in `serialized` or in events
   - should resolve a key to the id of the node at it, and return undefined when there is no node
   - should resolve an id to the node's current key after inserts and removes before it, including in nested arrays
-  - should return undefined for the id of a removed node
-- [ ] 1.5 Generate ids per model instance (a counter) and keep `id ↔ node` maps in `BlockNode`
+  - should return undefined for the id of a removed node, of a node nested in a removed item, and of a node replaced at an object key
+- [ ] 1.5 Generate ids per model instance (a counter) and keep `id ↔ node` maps in `BlockNode`. Delete the ids of the whole removed subtree from them before the removal event is dispatched
 - [ ] 1.6 Add per-block `id → key` and `key → id` caches, cleared before the event of every data node insert or remove, and when `insertText` or `updateValue` creates a node. Write tests that a cached key is not returned after a shift, and that a key cached as missing resolves once `insertText` creates its node
 - [ ] 1.7 Expose `resolveId(blockId, key)` and `resolveKey(blockId, id)` on `EditorDocument` and `EditorJSModel`
 - [ ] 1.8 Write a `collaboration-manager` test: after an item is inserted above item B, typing into B should produce an operation with B's current key
