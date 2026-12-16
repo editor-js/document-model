@@ -105,6 +105,7 @@ interface NodeIdentityAPI {
 | `CaretAdapter` (selection → index) | element → id → `resolveKey`. |
 | `CaretAdapter` (index → selection) | `resolveId(index.dataKey)` → element. |
 | `CaretAdapter.findInput(blockIndex, key)`, also used by `FormattingAdapter` | Block index → block id as today, then `resolveId(key)` → element, falling back to the pending map. |
+| `editorjs:keydown` (#209) | element → id → `resolveKey` for `detail.key` and every `inputs[].key`, when the event is dispatched. |
 
 `FormattingAdapter` needs no change of its own. It stores no keys: for a `TextFormatted` or `TextUnformatted` event it finds the input through `findInput` and reads fragments through `EditorAPI` with the event's key, all in the same tick, so the key is current. Ids only matter where something is kept between events, which is the registry and the carets.
 
@@ -153,7 +154,7 @@ If `resolveId(key)` returns undefined, `setInput` stores the element under the k
 
 ## Migration Plan
 
-Implement after `add-data-node-operations` (#211) is implemented, so the remote and undo cases can be tested. Land it in one change: the model and the adapters have to land together, because an id-keyed registry needs the node-identity service and keys computed when events are dispatched.
+Implement after `add-data-node-operations` (#211) is implemented, so the remote and undo cases can be tested, and after `add-tool-input-events` (#209), so there is one place that switches the keys of `editorjs:keydown` from the registry to `resolveKey`. #209 builds on #208, which extracts the selection logic both use. Land it in one change: the model and the adapters have to land together, because an id-keyed registry needs the node-identity service and keys computed when events are dispatched.
 
 There is no data migration, since ids are never persisted.
 

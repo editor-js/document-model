@@ -1,6 +1,8 @@
 ## 0. Preconditions
 
 - [ ] 0.1 Check that `add-data-node-operations` (#211) is implemented on `main`: data node inserts, removes and value changes are operations and undoable, and `createDataNode` on a built block dispatches synchronously (D2), which keys computed at dispatch rely on. Stop if it isn't
+- [ ] 0.2 Check that `add-tool-input-events` (#209) is implemented on `main` and its requirement for forwarding `keydown` is in `openspec/specs/dom-adapters/spec.md`. Stop if it isn't
+- [ ] 0.3 Add a MODIFIED delta for that requirement: each `key` is the current data key of the input's node when the event is dispatched, not the key the input is registered under
 
 ## 1. Model: node identity
 
@@ -37,8 +39,9 @@
 - [ ] 3.6 Write failing tests for `setInput(key, undefined)`: removing `items.1` while the tool detaches `items.1.content` in its `KeyRemoved` handler should keep the input of the item now at `items.1` bound; detaching an existing node's input should unregister it. Then make detach a no-op for the key being removed, and resolve the key otherwise
 - [ ] 3.7 `beforeinput`: find the element from the target range, then its id and `resolveKey`, or its pending key, instead of scanning all inputs
 - [ ] 3.8 Remove the public `getAttachedInputs()` and `getInput(key)` from `DOMBlockToolAdapter`; the adapter keeps using the registry through its private `#attachedInputs` getter
-- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index and index → selection, and in `findInput(blockIndex, key)`, which `FormattingAdapter` also uses
+- [ ] 3.9 `CaretAdapter`: translate through ids, or pending keys, for selection → index (the `Range` → `Index` logic #208 extracts, which `editorjs:keydown` also uses) and index → selection, and in `findInput(blockIndex, key)`, which `FormattingAdapter` also uses
 - [ ] 3.10 Write a `FormattingAdapter` test: formatting text in an item after an item is inserted above it should render the format in that item's input
+- [ ] 3.11 Write a test for `editorjs:keydown`: after an item is inserted or removed above the caret's item, `detail.key` and every `inputs[].key` should be the items' current keys
 
 ## 4. Model: carets anchored by id
 
