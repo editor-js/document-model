@@ -120,7 +120,9 @@ Overlapping operations are resolved by depth, and every rule gives the same resu
 - **At the same key, a write wins over anything that isn't a write.** A Delete or a text operation at exactly the key of a write becomes `Neutral` when transformed against the write, in either order, and the write transformed against it is returned unchanged. For a Delete, this is the other direction of D5's exception, where a write at the deleted key is kept. Without it, the deleting client keeps the node the server removed, or the writing client loses the node the server kept.
 - **Two writes at the same key.** Last-writer-wins in server order: `op` becomes `Neutral` iff `against` comes later (`againstIsLater`). Otherwise `op` is kept and applied after `against`. This is the rule `fix-ot-client-convergence` sets for values. With replace-on-insert (D4), it also covers two Inserts creating the same object key.
 - **Two Deletes at the same key.** The one transformed becomes `Neutral`, as in D5.
-- **Array positions.** When the key's last segment is an integer, the same-key rules above don't apply and D5 decides: a Delete at `P.i` wins over a `Modify` at exactly `P.i` in both directions, and an array Insert shifts the operations at and after its position.
+- **Array positions.** When the key's last segment is an integer, the same-key rules above apply only between two `Modify` operations (last-writer-wins) and between a `Modify` and a text operation (the text operation becomes `Neutral`). An Insert or a Delete at `P.i` acts on the element's position, not on its value, so D5 decides:
+  - *Insert and `Modify`*: the Insert is returned unchanged, and the `Modify` shifts to `i+1` with its element.
+  - *Delete and `Modify`*: the Delete is returned unchanged, and the `Modify` becomes `Neutral`. Keeping the `Modify`, as for object keys, would write to the next element, which has moved to `i`.
 
 For example, X inserts `meta = {url: 'a'}` while Y deletes `meta`. In either server order, everyone ends with `{url: 'a'}`.
 
