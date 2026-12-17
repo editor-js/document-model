@@ -82,7 +82,11 @@ For two writes on the same block and data key, the operation being transformed S
 
 An operation of any kind under the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order. A write transformed against an operation under its key SHALL be returned unchanged.
 
-When the key's last segment is not an integer, a `Delete` or a text operation at exactly the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order, and the write transformed against it SHALL be returned unchanged. When the last segment is an integer, same-key conflicts follow the array position rules.
+When the key's last segment is not an integer, a `Delete` or a text operation at exactly the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order, and the write transformed against it SHALL be returned unchanged.
+
+When the key's last segment is an integer, a text operation at exactly the key of a `Modify` SHALL become `Neutral` when transformed against it, whatever the order, and the `Modify` transformed against it SHALL be returned unchanged. An `Insert` or a `Delete` at exactly that key SHALL be returned unchanged when transformed against the `Modify`, and the `Modify` follows the array position rules.
+
+Any other combination of a data or text operation with a data operation in the same block SHALL be returned unchanged.
 
 #### Scenario: Concurrent value changes converge on the later write
 - **GIVEN** clients X and Y both modify `items.0.depth` of block 0 at the same revision, and the server processes Y's operation first
@@ -113,6 +117,26 @@ When the key's last segment is not an integer, a `Delete` or a text operation at
 - **GIVEN** a text insert on `TextIndex` with `dataKey: 'meta.caption'` in block 0
 - **WHEN** it is transformed against an `Insert` on `DataIndex(0, 'meta')`, earlier or later
 - **THEN** it becomes `Neutral`
+
+#### Scenario: Two value changes at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X modifies `prim.1` to `'x'` and client Y modifies it to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with the value the server processed last
+
+#### Scenario: Insert and value change at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X inserts `'n'` at `prim.1` and client Y modifies `prim.1` to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with `['a', 'n', 'y', 'c']`
+
+#### Scenario: Delete and value change at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X deletes `prim.1` and client Y modifies `prim.1` to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with `['a', 'c']`
+
+#### Scenario: Text edit and value change at an array position
+- **GIVEN** block 0 holds an array `texts` of `Text` nodes, client X inserts text into `texts.1` and client Y modifies `texts.1` to the value `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with the value `'y'` at `texts.1`
 
 #### Scenario: Sibling keys do not overlap
 - **GIVEN** a `Modify` on `DataIndex(0, 'metadata')`
