@@ -144,7 +144,7 @@ Any other combination of a data or text operation with a data operation in the s
 - **THEN** it is returned unchanged
 
 ### Requirement: Undo and redo of data operations
-The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. Each data operation SHALL be its own undo step, and the undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation.
+The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. The undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation.
 
 #### Scenario: Undoing an item indent
 - **GIVEN** the local user changed `items.1.depth` from `0` to `1`
@@ -170,6 +170,11 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **GIVEN** the local user deleted `meta` in block 0, and a remote Insert then re-created `meta`
 - **WHEN** `undo()` is called
 - **THEN** the entry for the delete is not undone, nothing is sent for it, and `meta` keeps the collaborator's subtree
+
+#### Scenario: Undoing a local replace
+- **GIVEN** block 0 holds `meta: { url: 'a' }`, and a plugin calls `document.insertData` with `{ url: 'b' }` on `DataIndex(0, 'meta')`, which is sent and recorded as a `Delete` and an `Insert`
+- **WHEN** the local user undoes the whole replace
+- **THEN** a `Delete` of `{ url: 'b' }` and then an `Insert` of `{ url: 'a' }` are sent, and every peer ends with `meta` equal to `{ url: 'a' }`
 
 #### Scenario: Remote replace rebases the stacks like a single insert
 - **GIVEN** an undo stack with entries at, under and outside `meta` in block 0

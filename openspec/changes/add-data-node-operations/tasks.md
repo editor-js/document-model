@@ -45,7 +45,7 @@
 - [ ] 5.2 Write failing core `UndoRedoManager` specs: value change undone without collaboration; block insert records `BlockAddedEvent` only; undo and redo of Enter at the end of a paragraph leave one `text` input and emit no `DataNodeRemovedEvent` for it; a tool creating a missing input for a remote block or a loaded document records no step and keeps the redo stack
 - [ ] 5.3 Skip marked initialization events in core `UndoRedoManager#handleEvent`
 - [ ] 5.4 Write failing collaboration `UndoRedoManager` specs for data operations (D8): two elements inserted at `items.0` and then a remote insert at `items.1` (the second undo removes the local element); two entries for one data value are both dropped when a collaborator overwrites it
-- [ ] 5.5 Write failing `CollaborationManager` specs for writes over an existing key (D4, D8): undoing a Delete of `meta` after a remote re-creation sends nothing and keeps the collaborator's `meta`; a remote replace rebases the stacks to the same result as a single Insert at `meta`
+- [ ] 5.5 Write failing `CollaborationManager` specs for writes over an existing key (D4, D8): undoing a Delete of `meta` after a remote re-creation sends nothing and keeps the collaborator's `meta`; a remote replace rebases the stacks to the same result as a single Insert at `meta`; undoing a whole local replace of `meta` sends the Delete and then the Insert and restores the old subtree, redoing it restores the new one, and with a concurrent write to `meta` it converges to the same result as a single write
 
 ## 6. ot-server
 
