@@ -27,6 +27,11 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **WHEN** it fires
 - **THEN** the adapter owning the range start calls `api.blocks.merge({ index })` and places the caret at the returned junction, and nothing is inserted
 
+#### Scenario: Copying a selection across blocks by dragging
+- **GIVEN** a selection spanning two blocks, dragged with the copy modifier (Option on macOS, Ctrl on Windows) to another place in the editor
+- **WHEN** the browser fires `insertFromDrop` with a collapsed target range at the drop point
+- **THEN** the adapter inserts the dropped text there, does not call `api.blocks.merge()` or `api.text.remove`, and the dragged selection stays unchanged
+
 #### Scenario: Typing over a paragraph selected up to the start of the next block
 - **GIVEN** a paragraph "Hello" followed by a header "Title", and a target range from offset 0 of the paragraph to offset 0 of the header, as a triple-click can produce
 - **WHEN** an `insertText` `beforeinput` event with "x" fires
