@@ -127,8 +127,10 @@ describe('keypath util', () => {
 
       set(object, 'a.value', updatedValue);
 
-      expect(object.a).toEqual({ assert: 'assert',
-        value: updatedValue });
+      expect(object.a).toEqual({
+        assert: 'assert',
+        value: updatedValue,
+      });
     });
 
     it('should create array for numeric key parts', () => {

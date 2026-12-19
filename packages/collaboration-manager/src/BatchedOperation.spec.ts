@@ -3,9 +3,11 @@ import { BatchedOperation } from './BatchedOperation.js';
 import type { SerializedOperation } from './Operation.js';
 import { Operation, OperationType } from './Operation.js';
 
-const createIndexByRange = (range: TextRange): Index => Index.text([{ blockIndex: 0,
+const createIndexByRange = (range: TextRange): Index => Index.text([{
+  blockIndex: 0,
   dataKey: createDataKey('key'),
-  textRange: range }]);
+  textRange: range,
+}]);
 
 const templateIndex = createIndexByRange([0, 0]);
 

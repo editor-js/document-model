@@ -634,9 +634,11 @@ export class InlineToolbarUI implements EditorjsPlugin {
     // Use offsetParent (the positioned ancestor) instead of holder to ensure accurate positioning
     // when the toolbar is appended to a different container
     const offsetParent = this.#nodes.holder.offsetParent as HTMLElement;
-    const offsetParentRect = offsetParent?.getBoundingClientRect() ?? { x: 0,
+    const offsetParentRect = offsetParent?.getBoundingClientRect() ?? {
+      x: 0,
       y: 0,
-      top: 0 };
+      top: 0,
+    };
 
     const newPosition = {
       x: rect.x - offsetParentRect.x,

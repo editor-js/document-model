@@ -68,8 +68,10 @@ jest.unstable_mockModule('./events/index.js', () => ({
 
 const { BlocksUI } = await import('./Blocks.js');
 
-function createParams(): { params: EditorjsPluginParams;
-  dispatchEvent: jest.Mock; } {
+function createParams(): {
+  params: EditorjsPluginParams;
+  dispatchEvent: jest.Mock;
+} {
   const dispatchEvent = jest.fn();
   const eventBus = {
     addEventListener: jest.fn(),

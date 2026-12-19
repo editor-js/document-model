@@ -3,9 +3,7 @@
 ## Purpose
 
 `@editorjs/dom-adapters` is the glue layer between the document model and real browser DOM elements. It has no rendering/UI logic of its own: it listens to model change events (text added/removed, formatted/unformatted, caret updates) and mutates the DOM to match, and listens to native DOM events (`beforeinput`, `selectionchange`) and translates them into model API calls. It is exposed as an `EditorJSAdapterPlugin` (`DOMAdapters`) wired through an Inversify DI container.
-
 ## Requirements
-
 ### Requirement: DOMAdapters plugin entry point
 The system SHALL provide `DOMAdapters` as the `EditorJSAdapterPlugin` entry point that builds the DI container, creates/destroys a `DOMBlockToolAdapter` per block, and instantiates the singleton `FormattingAdapter` and `CaretAdapter`.
 
@@ -72,11 +70,57 @@ Implemented in `src/CaretAdapter/index.ts`, `src/utils/selectionRangeInInput.ts`
 - **THEN** it returns `null` if the range doesn't intersect the input, `[0, textLength]` if the input sits fully between two other blocks' selection anchors, and a normalized `[start, end]` if either anchor falls inside the input
 
 ### Requirement: Inline formatting rendering
-The system SHALL provide `FormattingAdapter`, which registers `InlineTool` instances (from `core:ToolLoaded` events) and renders `InlineFragment`s as DOM wrapper elements, re-rendering affected ranges on `TextFormattedEvent`/`TextUnformattedEvent`.
+The system SHALL provide `FormattingAdapter`, which registers `InlineTool` instances (from `core:ToolLoaded` events) and renders `InlineFragment`s as DOM wrapper elements, re-rendering affected ranges on `TextFormattedEvent`/`TextUnformattedEvent`. Because fragments are returned whole and can reach outside the queried range, the adapter SHALL widen the range to the boundaries of the returned fragments and query again until the range stops growing, and SHALL render the range with every fragment overlapping it, so formatting that only overlaps the widened range is not lost. The re-rendered range SHALL be rebuilt from its plain text as a text node, never parsed as markup, so text that looks like HTML stays text.
 
 #### Scenario: Re-rendering overlapping formats
 - **GIVEN** a `TextFormattedEvent` or `TextUnformattedEvent` affecting a range
 - **WHEN** the adapter re-renders that range
-- **THEN** it expands the range by one character on each side to catch adjacent boundary fragments, extracts the range into a template, wraps overlapping fragments using each tool's `createWrapper(data)` output, and replaces the DOM range contents so overlapping/adjacent inline formats nest correctly
+- **THEN** it starts from the affected range plus one character on each side, to catch adjacent fragments
+- **AND** widens the range to the boundaries of the returned fragments and queries again until the range stops growing
+- **AND** rebuilds the range from its plain text as a single text node, wraps every fragment overlapping the range using each tool's `createWrapper(data)` output, and replaces the DOM range contents, so overlapping and adjacent inline formats nest correctly
 
-Implemented in `src/FormattingAdapter/index.ts`, `src/utils/surround.ts`, `src/utils/expandRangeNodeBoundary.ts`.
+#### Scenario: Formatting that only overlaps the widened range
+- **GIVEN** text `abcdefghij` with italic `[0, 2)` and bold `[0, 10)`
+- **WHEN** italic is applied over `[8, 9)`
+- **THEN** the adapter re-renders `[0, 10)` with bold `[0, 10)`, italic `[0, 2)` and italic `[8, 9)`, so italic `[0, 2)` stays in the DOM
+
+#### Scenario: Text that looks like markup
+- **GIVEN** an input whose text contains a literal `<b>y</b>`, an entity-like `&lt;`, or `<img src="x" onerror="…">`
+- **WHEN** formatting is applied to a range around that text
+- **THEN** the input's text still equals the model text, no element is created from it, and the formatting wraps the expected characters
+
+#### Scenario: Partially unformatting a fragment that contains others
+- **GIVEN** text `abcdefghij` with bold `[0, 10)`, italic `[0, 2)` and italic `[8, 10)`
+- **WHEN** bold is removed over `[4, 6)`
+- **THEN** the adapter re-renders `[0, 10)` with bold `[0, 4)`, bold `[6, 10)` and both italic fragments
+
+Implemented in `src/FormattingAdapter/index.ts`, `src/utils/collectFragmentsToRender.ts`, `src/utils/surround.ts`, `src/utils/expandRangeNodeBoundary.ts`.
+
+### Requirement: Adapter teardown
+`DOMAdapters` SHALL implement `destroy()`. It SHALL destroy every `DOMBlockToolAdapter` still alive and clear the `InputsRegistry`, stop `CaretAdapter` watching DOM selection changes and model caret updates, and stop `FormattingAdapter` listening to `core:ToolLoaded` and model updates. `FormattingAdapter` SHALL drop its inline tools without destroying them, because their instances are shared and their facades destroy them. The shared `selectionchange` watcher SHALL remove its `document` listener once its last subscriber unsubscribes, and add it back on the next subscription.
+
+#### Scenario: Caret adapter stops tracking the holder
+- **GIVEN** an initialized `DOMAdapters`
+- **WHEN** `destroy()` is called and a `selectionchange` event then fires inside the holder
+- **THEN** the model caret isn't updated, and later model caret updates don't change the DOM selection
+
+#### Scenario: Remaining block adapters are destroyed
+- **GIVEN** block adapters created for several blocks that haven't been removed
+- **WHEN** `destroy()` is called
+- **THEN** each adapter's `destroy()` runs, removing its model and `ui:beforeinput` listeners, and the inputs registry is empty
+
+#### Scenario: Formatting adapter releases inline tools
+- **GIVEN** inline tools attached to `FormattingAdapter` through `core:ToolLoaded`
+- **WHEN** `destroy()` is called
+- **THEN** no inline tool instance's `destroy()` is called, the adapter holds none of them anymore, and later model formatting events don't touch the DOM
+
+#### Scenario: A teardown step fails
+- **GIVEN** a block adapter, the caret adapter or the formatting adapter throws when destroyed
+- **WHEN** `DOMAdapters.destroy()` is called
+- **THEN** the error is logged with `console.error`, every other block adapter and the caret and formatting adapters are still destroyed, and the failing block is still removed from the adapters and the inputs registry, so the holder doesn't stay subscribed to the `selectionchange` watcher
+
+#### Scenario: Two editors on one page
+- **GIVEN** two editors are initialized on the same page and share the `selectionchange` watcher
+- **WHEN** the first editor is destroyed
+- **THEN** the second editor still receives selection changes, and the `document` listener is removed only after the second editor is destroyed too
+
