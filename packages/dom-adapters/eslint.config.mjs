@@ -15,6 +15,10 @@ export default [
       },
     },
     rules: {
+      '@stylistic/object-curly-newline': ['error', {
+        multiline: true,
+        consistent: true,
+      }],
       'n/no-unpublished-import': ['error', {
         allowModules: [
           'eslint-config-codex',

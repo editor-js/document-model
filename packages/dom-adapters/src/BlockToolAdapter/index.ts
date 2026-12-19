@@ -12,8 +12,10 @@ import type {
   BeforeInputUIEventPayload,
   CoreConfig, EditorAPI
 } from '@editorjs/sdk';
-import { BeforeInputUIEventName, BlockToolAdapter,
-  EventBus } from '@editorjs/sdk';
+import {
+  BeforeInputUIEventName, BlockToolAdapter,
+  EventBus
+} from '@editorjs/sdk';
 import { CaretAdapter } from '../CaretAdapter/index.js';
 import { FormattingAdapter } from '../FormattingAdapter/index.js';
 import {
@@ -47,11 +49,6 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
   #inputsRegistry: InputsRegistry;
 
   /**
-   * Stored reference to the beforeinput event listener so it can be removed on destroy.
-   */
-  #beforeInputListener: EventListener;
-
-  /**
    * Editor API instance
    */
   #api: EditorAPI;
@@ -81,25 +78,14 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     this.#api = api;
 
     /**
-     * @param event - BeforeInputEvent
-     */
-    this.#beforeInputListener = ((event: BeforeInputUIEvent) => {
-      this.#processDelegatedBeforeInput(event);
-    }) as EventListener;
-
-    /**
+     * @param event - beforeinput event delegated by the UI
      * @todo Needs to be documented. If UI module is replaced and doesn't dispatch the event nothing would work
      */
-    eventBus.addEventListener(`ui:${BeforeInputUIEventName}`, this.#beforeInputListener);
-  }
-
-  /**
-   * Releases all resources held by this adapter.
-   * Removes both the model change listener (via super) and the eventBus beforeinput listener.
-   */
-  public override destroy(): void {
-    super.destroy();
-    this.eventBus.removeEventListener(`ui:${BeforeInputUIEventName}`, this.#beforeInputListener);
+    eventBus.addEventListener(
+      `ui:${BeforeInputUIEventName}`,
+      ((event: BeforeInputUIEvent) => this.#processDelegatedBeforeInput(event)) as EventListener,
+      { signal: this.signal }
+    );
   }
 
   /**
