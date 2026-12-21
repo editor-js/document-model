@@ -17,21 +17,21 @@ Copy also has problems that would break paste once the payload is read, or that 
 - **Native inputs edit natively.** `BlocksUI` no longer prevents `beforeinput` from an `<input>` or `<textarea>` inside a block, and dispatches no `BeforeInputUIEvent` for it. No adapter can bind such an input to the model, so today typing or pasting into one does nothing; the browser now edits it as it would outside the editor.
 - **Paste handling in `ClipboardPlugin`.**
   - The plugin subscribes to `ui:paste`. It reads `application/x-editor-js` and falls back to `text/plain`.
-    - The payload is treated as untrusted input. Entries are kept only for registered tools with well-formed data, including a valid text node where the tool imports its text; `id` and `plugins` are dropped. Formatting is kept only for registered inline tools with valid ranges, and links only when their address parses to a relative, `http(s)` or `mailto` URL.
+    - The payload is treated as untrusted input. Entries are kept only for registered tools with well-formed data, including a valid text node where the tool imports its text; `id` and `plugins` are dropped. Formatting is kept only for registered inline tools with valid ranges. What is inside a tool's data, such as a link's address, is for the tool to check.
     - Plain text becomes inline content when it is one line, and one default-tool block per non-blank line otherwise.
   - The plugin checks every precondition before it calls `preventDefault()`, then makes its calls synchronously in the `ui:paste` handler:
     - A selection in one block is removed with `text.remove`.
-    - A selection across blocks, including one that covers only a block boundary, is removed with `blocks.merge({ index })` when the content is inline, as typing over it would. When the content is blocks, the selected parts are removed and the blocks go between the two edge blocks, which are not joined.
+    - A selection across blocks, with the same edges as typing over it (#208), is removed with `blocks.merge({ index })` when the content is inline. When the content is blocks, the selected parts are removed and the blocks go between the two edge blocks, which are not joined.
     - Inline content (one line of text, or one pasted block of the caret block's tool with a single text input) is inserted at the caret with its own formatting only.
-    - Blocks replace the caret block when all its text is empty; otherwise they go before it, after it, or after a `blocks.split` at the caret, depending on where the caret is.
+    - Blocks replace an empty default block, as in V2; otherwise they go before it, after it, or after a `blocks.split` at the caret, depending on where the caret is.
     - With a block selected, the content goes after that block.
   - The caret ends up after the pasted content.
   - With per-task undo grouping, one paste is one undo step.
 - **Native fallback.** The plugin leaves the paste to the browser when `clipboardData` is missing, when the target is a native input or there is no caret in the editor, when the clipboard holds nothing usable, or when a precondition fails. The existing `beforeinput` → `insertFromPaste` path, or the browser itself in a native input, then handles it.
 - **Copy fixes.**
   - Copy does nothing when the selection is collapsed, so the user's clipboard is kept.
-  - A selection that only touches the edge of the next block (a drag or triple-click) counts as one block.
-  - The payload holds every block from the first to the last selected block, including blocks without text such as images, so it holds the same blocks that pasting over the selection removes.
+  - A block that the selection only touches the edge of (a drag or triple-click) is left out.
+  - The payload holds every block from the first to the last selected block, including blocks without text such as images.
   - **BREAKING (clipboard format):** the payload no longer includes block ids. Each entry holds `name`, `data` and, when non-empty, `plugins`.
   - **BREAKING (clipboard content):** `application/x-editor-js` is written only for a block selection or a selection across two or more blocks. A selection inside one block writes only `text/plain` and `text/html`.
 
@@ -51,7 +51,7 @@ None.
 
 ## Impact
 
-- **Depends on** (to implement, not to review): [#208](https://github.com/editor-js/document-model/pull/208) for `blocks.merge({ index })` and `blocks.getTextKeys`, and [#201](https://github.com/editor-js/document-model/pull/201) for one undo step per paste. #201 builds on [#211](https://github.com/editor-js/document-model/pull/211) (`add-data-node-operations`), which builds on [#210](https://github.com/editor-js/document-model/pull/210) (`fix-ot-client-convergence`); #208 depends on #201 too. This change is not stacked on any of these branches; it only links to them.
+- **Depends on** (to implement, not to review): [#208](https://github.com/editor-js/document-model/pull/208) for `blocks.merge({ index })` and `blocks.getTextKeys`, and [#201](https://github.com/editor-js/document-model/pull/201) for one undo step per paste. #201 builds on [#211](https://github.com/editor-js/document-model/pull/211) (`add-data-node-operations`), which builds on [#210](https://github.com/editor-js/document-model/pull/210) (`fix-ot-client-convergence`); #208 depends on #201 too. [#217](https://github.com/editor-js/document-model/issues/217) has to be fixed before paste ships: `inline-link` renders any address it is given, and paste lets any web page supply one. This change is not stacked on any of these branches; it only links to them.
 - **Packages:**
   - `sdk`: new `PasteUIEvent` in `entities/EventBus/events/ui`.
   - `ui`: `Blocks.ts` adds a `paste` listener and stops preventing `beforeinput` from native inputs.
@@ -66,9 +66,11 @@ None.
   - `docs/input-handling.md`: a "Paste" section (the plugin's decision to handle or skip, and the `insertFromPaste` fallback).
   - The plugin's `README.md`, and the `## Purpose` of `openspec/specs/clipboard-plugin/spec.md`, which today describes copy only and isn't updated by the archive fold.
   - No existing document is superseded.
-- **Supersedes** the closed [#191](https://github.com/editor-js/document-model/pull/191) proposal (`clipboard-paste-plain-and-editorjs`), written before tunes were replaced by plugin data. #208 still refers to it (design, Open Questions).
+- **Supersedes** the closed [#191](https://github.com/editor-js/document-model/pull/191) proposal (`clipboard-paste-plain-and-editorjs`), written before tunes were replaced by plugin data.
 - **Deferred to later changes:**
   - from #137: HTML parsing and sanitizing (R5, R6, R8–R10), the tool `pasteConfig` with tags, patterns and files (R1, R4, R11–R13, R17, R18), read-only mode (R2, which has nothing to attach to yet);
   - cut and drop;
   - copying a selection inside one input with its formatting, so that it pastes back formatted;
-  - tools handling paste themselves.
+  - tools handling paste themselves;
+  - replacing empty blocks other than the default one ([#218](https://github.com/editor-js/document-model/issues/218));
+  - `insertMany` going on after a block that fails, a separate bug in core (design R13).

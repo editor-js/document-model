@@ -3,9 +3,9 @@
 ### Requirement: Rich clipboard data on copy
 The system SHALL provide `ClipboardPlugin`, which subscribes to the `ui:copy` event on construction and, when blocks are selected and the selection is not collapsed, populates the native clipboard event with `text/plain` and `text/html` data and prevents the native copy action.
 
-Before deciding, the plugin SHALL trim the selection. When `api.selection.caretIndex` is a `TextIndex` with several segments, the first segment SHALL be dropped when it is collapsed at the end of its input, and the last segment SHALL be dropped when it is collapsed at offset 0 of its input, each only if at least one non-collapsed segment remains. A selection that only touches the edge of a neighbouring block, as a drag or triple-click produces, therefore counts as a selection in one block. A selection with no non-collapsed segment SHALL count as collapsed.
+Before deciding, the plugin SHALL leave out an edge block that the selection only touches: when `api.selection.caretIndex` is a `TextIndex`, the first block when its only segment is collapsed at the end of its input, and the last block when its only segment is collapsed at offset 0 of its input, each only if at least one non-collapsed segment remains. This SHALL apply wherever the selection starts, so that a block the user didn't select is never copied. A selection with no non-collapsed segment SHALL count as collapsed. The blocks from the first to the last block of the selection by index, less an edge block that was left out, are the covered blocks.
 
-The plugin SHALL add an `application/x-editor-js` payload only when the selection covers whole blocks: when `caretIndex` is a `BlockIndex`, or when the trimmed `TextIndex` has segments in two or more blocks. The payload SHALL hold one entry for every block from the first to the last block of the trimmed selection, by index, including blocks without text inputs, so that it holds the blocks that pasting over the same selection removes. Each entry SHALL hold the block's `name` and `data`, and its `plugins` only when the block's plugin data is non-empty; it SHALL NOT hold the block's `id`, so that pasting the payload back never inserts a block with an id the document already holds.
+The plugin SHALL add an `application/x-editor-js` payload only when the selection covers whole blocks: when `caretIndex` is a `BlockIndex`, or when a `TextIndex` selection covers two or more blocks. The payload SHALL hold one entry for every covered block, including blocks without text inputs. Each entry SHALL hold the block's `name` and `data`, and its `plugins` only when the block's plugin data is non-empty; it SHALL NOT hold the block's `id`, so that pasting the payload back never inserts a block with an id the document already holds.
 
 #### Scenario: Populating clipboard data for a selection across blocks
 - **GIVEN** the selection spans two or more blocks and the native copy event exposes `clipboardData`
@@ -25,7 +25,12 @@ The plugin SHALL add an `application/x-editor-js` payload only when the selectio
 #### Scenario: Copying a selection that ends at the start of the next block
 - **GIVEN** the selection covers a whole paragraph and ends at offset 0 of the next block's input, so `caretIndex` has a collapsed `[0, 0]` segment in that block
 - **WHEN** the `ui:copy` event fires
-- **THEN** the collapsed segment is dropped, the selection counts as one block, and no `application/x-editor-js` is written
+- **THEN** the next block is left out, the selection covers one block, and no `application/x-editor-js` is written
+
+#### Scenario: Copying from the middle of a block to the start of the next one
+- **GIVEN** the selection runs from offset 3 of a paragraph `"Hello"` to offset 0 of the next block
+- **WHEN** the `ui:copy` event fires
+- **THEN** the next block is left out, and only `text/plain` and `text/html` are written
 
 #### Scenario: Copying two blocks with a drag that ends in a third
 - **GIVEN** the selection covers two whole paragraphs and ends at offset 0 of a third
@@ -36,6 +41,11 @@ The plugin SHALL add an `application/x-editor-js` payload only when the selectio
 - **GIVEN** the selection runs from the middle of a paragraph, over an image block with no text inputs, to the middle of the next paragraph
 - **WHEN** the `ui:copy` event fires
 - **THEN** the payload holds three entries: the two paragraphs and the image
+
+#### Scenario: Copying a paragraph and the image after it
+- **GIVEN** the selection covers a paragraph and the image block after it, and ends at offset 0 of the block after the image
+- **WHEN** the `ui:copy` event fires
+- **THEN** the payload holds two entries: the paragraph and the image
 
 #### Scenario: Copying with a collapsed caret
 - **GIVEN** the caret is collapsed in a block, so `api.selection.selectedBlocks` holds that block
@@ -121,9 +131,12 @@ Plain text SHALL be split on `\r\n`, `\r` and `\n`, and lines containing only wh
 ### Requirement: Validating pasted blocks
 The clipboard can be written by any page, so `ClipboardPlugin` SHALL treat `application/x-editor-js` as untrusted input. An entry SHALL be kept only when:
 - its `name` is a string naming a registered block tool;
-- its `data` is a plain object, no key at any level contains `.`, and it is nested at most 8 levels deep;
+- its `data` is a plain object;
+- no key in its `data`, at any level and inside fragments' data too, contains `.` or is the name of an `Object.prototype` property, such as `__proto__` or `constructor`;
 - every text node in `data` has a string `value` and a `fragments` array;
 - when the tool's `conversionConfig.import` is a key path, `data` holds a valid text node at that path.
+
+An entry whose check throws, for example because its `data` is nested too deeply to walk, SHALL be dropped.
 
 #### Scenario: Dropping malformed entries
 - **GIVEN** the payload holds an entry of an unregistered tool, an entry whose `data` is an array, an entry with a text node whose `value` is not a string, an entry with a key containing `.`, and one valid entry
@@ -135,42 +148,49 @@ The clipboard can be written by any page, so `ClipboardPlugin` SHALL treat `appl
 - **WHEN** the paste content is read
 - **THEN** both entries are dropped
 
+#### Scenario: Dropping entries that could reach a prototype
+- **GIVEN** the payload holds an entry with a `__proto__` key in its `data`, an entry with a `constructor` key in a nested object, an entry with a `__proto__` key in a fragment's `data`, and one valid entry
+- **WHEN** the paste content is read
+- **THEN** only the valid entry is kept, and `Object.prototype` is unchanged
+
+#### Scenario: Dropping an entry that can't be checked
+- **GIVEN** the payload holds a valid entry and an entry whose check throws
+- **WHEN** the paste content is read
+- **THEN** only the valid entry is kept, and the error doesn't reach the `ui:paste` handler
+
 ### Requirement: Cleaning pasted formatting
-`ClipboardPlugin` SHALL keep a fragment of a pasted text node only when its `tool` names a registered inline tool, its `range` is two integers with `0 <= start < end <= value.length`, and its `data`, if present, is a plain object. A fragment whose `data` has an `href` SHALL be kept only when the `href` is a string that, parsed as a URL relative to a fixed base, has the scheme `http:`, `https:` or `mailto:`, so that relative links are kept and any spelling the browser would run as another scheme is dropped. Text whose fragments are dropped SHALL be kept, unformatted.
+`ClipboardPlugin` SHALL keep a fragment of a pasted text node only when its `tool` names a registered inline tool, its `range` is two integers with `0 <= start < end <= value.length`, and its `data`, if present, is a plain object. The plugin SHALL NOT interpret the values inside a fragment's `data`, such as a link's address: checking them belongs to the inline tool. Text whose fragments are dropped SHALL be kept, unformatted.
 
 #### Scenario: Dropping fragments of unknown tools and bad ranges
 - **GIVEN** a pasted text node `"hello"` with a `bold` fragment `[0, 2]`, a fragment of an unregistered tool, and a `bold` fragment `[3, 9]`
 - **WHEN** the paste content is read
 - **THEN** only the `bold` fragment `[0, 2]` is kept, and the value is still `"hello"`
 
-#### Scenario: Keeping safe links
-- **GIVEN** pasted link fragments whose `href` is `https://example.com`, `mailto:a@example.com`, `/docs` and `HTTPS://EXAMPLE.COM`
+#### Scenario: Leaving a tool's own data to the tool
+- **GIVEN** a pasted text node with a fragment of a registered inline tool, a valid range, and `data` with a link address of any scheme
 - **WHEN** the paste content is read
-- **THEN** all four are kept
-
-#### Scenario: Dropping unsafe links
-- **GIVEN** pasted link fragments whose `href` is `javascript:alert(1)`, `" javascript:alert(1)"` with a leading space, `"java\tscript:alert(1)"` with a tab, `data:text/html,x`, or a number
-- **WHEN** the paste content is read
-- **THEN** all of them are dropped
+- **THEN** the fragment is kept with its `data` unchanged, and checking the address is left to the inline tool
 
 ### Requirement: Placing pasted content
 When the paste has content, `ClipboardPlugin` SHALL check every precondition of the paste before it calls `preventDefault()`: that each block and key it will use resolves, and that the default tool can import text where inline content must become a block. It SHALL then make its calls synchronously within the `ui:paste` handler, computing the values that only exist after earlier calls (the junction returned by `blocks.merge`, the formatting inherited by inserted text, the id of the last pasted block) as it goes. It SHALL NOT change the document through anything but `EditorAPI`.
 
 When `caretIndex` is a `BlockIndex`, the content SHALL be inserted as blocks after that block, inline content as one default-tool block, and nothing else in this requirement SHALL apply.
 
-Otherwise the plugin SHALL first remove a non-collapsed selection, trimmed as for copy:
+Otherwise the plugin SHALL apply the next-block rule that typing over a selection uses: the last segment is dropped when it is collapsed at offset 0 of the first text input of its block, the selection starts at offset 0 of the first text input of its block, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the one before it. It SHALL then remove a non-collapsed selection:
 - a range in one input with `text.remove`;
 - a range across several inputs of one block with `text.remove` for each input, the last first;
 - a range across blocks, including one covering only a block boundary, when the content is inline, with `blocks.merge({ index })` given the trimmed range, inserting the content inline at the junction it returns;
-- a range across blocks, when the content is blocks, by removing the selected text of the two edge blocks, deleting every block between them by index range, and deleting an edge block that has no text left. The edge blocks SHALL NOT be joined, and the blocks SHALL be inserted where the removed range was.
+- a range across blocks, when the content is blocks, by removing the selected text of the two edge blocks, deleting every block between them by index range, inserting the blocks after the first edge block, and then deleting an edge block that is an empty default block. The edge blocks SHALL NOT be joined.
+
+An empty default block is a block of the default tool whose text inputs are all empty. A block of any other tool SHALL NOT be removed for having no text, because it can hold other content, such as an image with an empty caption.
 
 For a caret, or a selection in one block, content SHALL be inserted inline when it is inline content, or when it is one block of the caret block's tool whose data holds exactly one text node. Otherwise the blocks SHALL be inserted with `blocks.insertMany`:
-- in place of the caret block, when every text input of that block is empty, whatever its tool, inserting before deleting it;
-- before the caret block, when the caret is at offset 0 and every earlier text input of the block is empty;
-- after the caret block, when the caret is at the end of its input and every later text input of the block is empty;
+- in place of the caret block, when it is an empty default block, inserting before deleting it;
+- otherwise after the caret block, when the caret is at the end of its input and every later text input of the block is empty;
+- otherwise before the caret block, when the caret is at offset 0 and every earlier text input of the block is empty;
 - otherwise, after a `blocks.split` at the caret.
 
-The block the caret is in SHALL NOT be merged into another block, and SHALL be removed only when it has no text left.
+The block the caret is in SHALL NOT be merged into another block, and SHALL be removed only when it is an empty default block.
 
 #### Scenario: Pasting one line into the middle of a paragraph
 - **GIVEN** the caret is at offset 3 of a paragraph `"Hello"` and the paste content is the inline value `"XY"`
@@ -207,25 +227,40 @@ The block the caret is in SHALL NOT be merged into another block, and SHALL be r
 - **WHEN** the paste is handled
 - **THEN** the image block is deleted, and the pasted blocks go between the trimmed paragraphs
 
-#### Scenario: A selection across blocks that empties an edge block
-- **GIVEN** the selection starts at offset 0 of a paragraph and ends in a later block, and the paste content is blocks
+#### Scenario: A selection across blocks that empties a default edge block
+- **GIVEN** the default tool is the paragraph, the selection starts at offset 0 of a paragraph and ends in a later block, and the paste content is blocks
 - **WHEN** the paste is handled
 - **THEN** the paragraph, left with no text, is deleted, and the pasted blocks take its place
 
+#### Scenario: A selection across blocks that empties an edge block of another tool
+- **GIVEN** the selection starts in a paragraph and ends at the end of an image's caption, its only text input, and the paste content is blocks
+- **WHEN** the paste is handled
+- **THEN** the caption is emptied, the image block stays, and the pasted blocks go between the paragraph and the image
+
 #### Scenario: Pasting blocks over a whole paragraph selected by triple-click
-- **GIVEN** a paragraph is selected from offset 0 to its end, the selection ending at offset 0 of the next block, and the paste content is blocks
+- **GIVEN** the default tool is the paragraph, and a paragraph is selected from offset 0 to its end, the selection ending at offset 0 of the next block, and the paste content is blocks
 - **WHEN** the paste is handled
 - **THEN** the trailing segment is dropped, the paragraph's text is removed, the empty paragraph is replaced by the pasted blocks, and the next block is unchanged
+
+#### Scenario: Pasting inline content from the middle of a block to the start of the next one
+- **GIVEN** paragraphs `"Hello"` and `"World"`, with a selection from offset 3 of the first to offset 0 of the second, and the paste content is the inline value `"X"`
+- **WHEN** the paste is handled
+- **THEN** the document holds one paragraph `"HelXWorld"`, as typing `"X"` over the selection would give
 
 #### Scenario: Pasting one block of the same tool inline
 - **GIVEN** the caret is in a paragraph and the paste content is one paragraph block
 - **WHEN** the paste is handled
 - **THEN** its text is inserted at the caret and no block is added
 
-#### Scenario: Replacing an empty block
-- **GIVEN** the caret is in an empty block, a paragraph or a header, and the paste content is a list of blocks
+#### Scenario: Replacing an empty default block
+- **GIVEN** the default tool is the paragraph, the caret is in an empty paragraph, and the paste content is a list of blocks
 - **WHEN** the paste is handled
 - **THEN** the pasted blocks are inserted after it and the empty block is then removed
+
+#### Scenario: Keeping an empty block of another tool
+- **GIVEN** the caret is in an empty header, or in the empty caption of an image, and the paste content is a list of blocks
+- **WHEN** the paste is handled
+- **THEN** the pasted blocks are inserted after the block, and the block stays
 
 #### Scenario: Pasting blocks at the start of a block
 - **GIVEN** the caret is at offset 0 of the first text input of a non-empty block at index `b`

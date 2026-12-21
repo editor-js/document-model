@@ -23,26 +23,28 @@
 - `BlockToolFacade.importTextContent(value, fragments)` turns text into a tool's data through `conversionConfig.import`, and throws if the tool has none.
 - Plugins are constructed before tools are loaded (`core/src/index.ts`), and learn about block and inline tools from `core:tool:loaded`, as `shortcuts-plugin` does.
 - `BlockNode` turns block data into nodes, joining nested keys with `.` into key paths. A block tool's `render()` is awaited by `BlockRenderer`, and its errors are only logged, so a block with data its tool can't render stays in the model.
-- Inline tools turn fragment data into DOM. `inline-link` sets `href` from `data.href` without checking the scheme.
+- Inline tools turn fragment data into DOM. `inline-link` sets `href` from `data.href` without checking the scheme ([#217](https://github.com/editor-js/document-model/issues/217)).
+- `blocks.insertMany` adds the blocks one by one. When one of them throws, the blocks before it stay and the ones after it are not inserted.
 - Open proposals this design uses:
   - [#208](https://github.com/editor-js/document-model/pull/208) `merge-blocks-on-delete`:
-    - `blocks.merge({ index })` removes a range that spans blocks and joins its edges. It returns `MergeResult` `{ block, key, offset }`, where `block` is the **id** of the block that survives: the start block, or the end block when the start block is left empty (its Decision 4). The surviving block keeps only what the absorbed block's `conversionConfig.export` carries.
+    - `blocks.merge({ index })` removes a range that spans blocks and joins its edges. It returns `MergeResult` `{ block, key, offset }`, where `block` is the **id** of the block that survives: the start block, or the end block when the start block was already empty before the merge (its Decision 4). The surviving block keeps only what the absorbed block's `conversionConfig.export` carries.
+    - Its next-block rule (Decision 7) decides when a selection that ends at the start of the next block reaches into that block. The DOM adapter applies it to typing and deleting.
     - `blocks.getTextKeys({ block })` lists a block's text inputs from the model, in the model's data order.
     - Its D6 describes the formatting clean-up after appending text: `getFragments` and `unformat` over exactly the inserted range, then `format` the content's own fragments.
   - [#201](https://github.com/editor-js/document-model/pull/201) `undo-group-by-task`: all local changes made in one browser task are one undo step, in core's and in collaboration's undo managers. Its R7: undoing a text removal re-inserts the text without its formatting. It builds on [#211](https://github.com/editor-js/document-model/pull/211) `add-data-node-operations`, which builds on [#210](https://github.com/editor-js/document-model/pull/210) `fix-ot-client-convergence`.
   - [#209](https://github.com/editor-js/document-model/pull/209) `add-tool-input-events`: tools receive `keydown`, and later possibly `beforeinput`, as DOM events on their inputs.
-  - [#213](https://github.com/editor-js/document-model/pull/213) `internal-node-ids`: a caret whose block is removed falls back to a `BlockIndex`.
+  - [#213](https://github.com/editor-js/document-model/pull/213) `internal-node-ids`: a caret whose block is removed has no index, so `caretIndex` is `null`.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Paste `application/x-editor-js` blocks and multi-line plain text as blocks; paste one line of text inline.
-- Place content predictably around the caret, without leaving empty blocks behind and without joining or removing blocks the user didn't select.
+- Place content predictably around the caret, without leaving empty default blocks behind and without joining or removing blocks the user didn't select.
 - One paste is one undo step.
 - Keep core free of paste logic: the plugin uses only `EditorAPI`.
 - Treat the clipboard as untrusted input, and check every precondition before changing the document.
 - Fall back to the native path whenever the plugin can't handle the paste, and make the native path work in native inputs.
-- Make copy safe to paste back: no ids, no whole-block payload for a selection inside one block, no clipboard overwrite when nothing is selected, and the same blocks paste would remove.
+- Make copy safe to paste back: no ids, no whole-block payload for a selection inside one block, no clipboard overwrite when nothing is selected, and no block the selection only touches the edge of.
 
 **Non-Goals** (everything [#137](https://github.com/editor-js/document-model/issues/137) lists beyond plain text and `x-editor-js`, plus):
 - HTML parsing and sanitizing; `text/html` is not read.
@@ -53,6 +55,8 @@
 - Copying a selection inside one input with its formatting (an inline payload). Today such a copy pastes back as plain text.
 - Tools handling paste in their own inputs (see D12).
 - Connecting native inputs to the model.
+- Checking link addresses. Only the inline tool knows which of its data is an address, so `inline-link` does it ([#217](https://github.com/editor-js/document-model/issues/217)).
+- Replacing empty blocks other than the default one, which needs a way to tell that a block is really empty ([#218](https://github.com/editor-js/document-model/issues/218)).
 
 ## Decisions
 
@@ -106,9 +110,12 @@ Pasted blocks get no plugin data, for the same reason `split` gives none to the 
 
 The clipboard can be written by any page, so a payload entry is untrusted. An entry is kept only when:
 - `name` is a string naming a registered block tool;
-- `data` is a plain object (not an array, not `null`) whose keys don't contain `.` at any level, and whose nesting is at most 8 levels deep;
+- `data` is a plain object (not an array, not `null`);
+- no key in `data`, at any level and inside fragments' data too, contains `.` or is the name of an `Object.prototype` property (`key in Object.prototype`: `__proto__`, `constructor`, `toString` and so on). The first would be read as a key path; the second could reach a prototype in code that merges or assigns the data;
 - every text node in `data` (an object whose `NODE_TYPE_HIDDEN_PROP` is `BlockChildType.Text`) has a string `value` and a `fragments` array;
 - when the tool's `conversionConfig.import` is a key path, `data` holds a valid text node at that path. This catches data such as `{}` or a V2-style `{ text: "plain string" }`, which would become a value node where the tool expects a text input.
+
+The check runs in `try/catch`, and an entry whose check throws is dropped. There is no limit on nesting: data too deep to walk overflows the stack during the check, before the document is changed. Registered tools are kept in a `Map`, so a `name` such as `constructor` doesn't find anything either.
 
 Fragments are then cleaned (D6). Other values in `data` are passed to the tool as they are. Tools already receive saved data this way; on paste the data comes from outside, which R9 records.
 
@@ -117,10 +124,11 @@ Fragments are then cleaned (D6). Other values in `data` are passed to the tool a
 A fragment of a text node is kept only when:
 - its `tool` names a registered inline tool;
 - its `range` is two integers with `0 <= start < end <= value.length`;
-- its `data`, if present, is a plain object;
-- if its `data` has an `href`, the `href` is a string and `new URL(href, 'https://base.invalid/').protocol` is `http:`, `https:` or `mailto:`.
+- its `data`, if present, is a plain object.
 
-Parsing with `URL` resolves relative links against the dummy base, and applies the same normalization a browser does: leading whitespace and control characters, tabs or newlines inside the scheme, and upper case all reduce to the real scheme, so `" javascript:"` or `"java\tscript:"` are rejected. The check keys on `href`, not on the tool's name, so it holds whichever tool renders the link. Text whose fragments are dropped is kept, unformatted.
+Text whose fragments are dropped is kept, unformatted. The values inside a fragment's `data` are not checked: they belong to the inline tool.
+
+*Rejected:* checking link addresses here, for example every `href`. Nothing guarantees that a tool keeps an address under that key, and the same data also reaches the tool from saved documents and collaborators, where the plugin isn't involved. The tool has to be safe by itself, so `inline-link` is fixed first ([#217](https://github.com/editor-js/document-model/issues/217)).
 
 ### D7. Normalizing the selection
 
@@ -128,8 +136,8 @@ Parsing with `URL` resolves relative links against the dummy base, and applies t
 - `null`: `caretIndex` is `null`, or an `Index` that is neither a `TextIndex` nor a `BlockIndex`. The plugin leaves the paste to the browser.
 - **block**: a `BlockIndex` `b`.
 - **text**: a `TextIndex` whose segments are trimmed first:
-  - The first segment is dropped when it is collapsed at the end of its input, and the last segment is dropped when it is collapsed at offset 0 of its input. Each is dropped only if at least one **non-collapsed** segment remains afterwards.
-  - So a drag that ends at the start of the next block no longer reaches into it, while a selection with nothing but collapsed segments, such as one covering only a block boundary, is kept as it is.
+  - #208's next-block rule applies, so pasting and typing over the same selection change the same blocks. The last segment is dropped when it is collapsed at offset 0 of the first text input of its block, the selection starts at offset 0 of the first text input of its block, at least one of the remaining segments is not collapsed, and no block without text inputs lies between that segment's block and the one before it.
+  - So a triple-clicked paragraph doesn't reach into the next block. A selection from "Hel|lo" to the start of the next block does, and so does one covering only a block boundary. The first segment is never dropped.
 
   The result is classified by its remaining segments:
   - **caret**: one collapsed segment;
@@ -137,7 +145,7 @@ Parsing with `URL` resolves relative links against the dummy base, and applies t
   - **in-block**: several segments, all in one block;
   - **cross-block**: segments in two or more blocks. This includes a selection covering only a block boundary (`A[len, len]`, `B[0, 0]`), which therefore behaves like typing over it: inline content joins A and B, block content goes between them.
 
-The same trimming is used by copy (D11).
+Copy has its own rule for the edges (D11): it removes nothing, so it only has to leave out blocks the user didn't select.
 
 ### D8. Placement
 
@@ -153,24 +161,29 @@ The same trimming is used by copy (D11).
   2. remove `[s, end]` from `kA`, and empty every later input of A that the range covers;
   3. remove `[0, e]` from `kB`, and empty every earlier input of B that the range covers;
   4. `blocks.delete` each block between, by id;
-  5. delete A or B if all its text inputs are now empty.
+  5. `insertMany` right after A;
+  6. delete A or B if it is an empty default block.
 
-  The blocks are then inserted where the deleted range was: right after A, or at A's former index when A was deleted. The placement table doesn't apply.
+  The placement table doesn't apply. An edge block of any other tool stays, even with no text left.
 
   *Rejected:* `merge({ index })` followed by block placement. `merge` converts B into the surviving block, so B's tool and everything outside its export (a quote's caption, even when it wasn't selected) would be lost.
 
-**Placing at the junction** (caret, in-input and in-block selections). Let `H` be the block at the junction, `b` its index, `k` the input, `o` the offset, `len` the input's length, and `keys = getTextKeys({ block: b })`. Checked in order:
+**Placing at the junction** (caret, in-input and in-block selections). Let `H` be the block at the junction, `b` its index, `k` the input, `o` the offset, `len` the input's length, and `keys = getTextKeys({ block: b })`. A block is an **empty default block** when its tool is the default tool and all its text inputs are empty. Checked in order:
 
 | Content | Condition | Calls |
 |---|---|---|
 | inline | always | `text.insert` at `o`, then D9 |
 | one block | its tool is `H`'s tool and its `data` holds exactly one text node | as inline, with that node's `value` and `fragments` |
-| blocks | every text input of `H` is empty | `insertMany` at `b + 1`, then `blocks.delete(H)` |
-| blocks | `o === 0`, and every input before `k` in `keys` is empty | `insertMany` at `b` |
+| blocks | `H` is an empty default block | `insertMany` at `b + 1`, then `blocks.delete(H)` |
 | blocks | `o === len`, and every input after `k` in `keys` is empty | `insertMany` at `b + 1` |
+| blocks | `o === 0`, and every input before `k` in `keys` is empty | `insertMany` at `b` |
 | blocks | otherwise | `blocks.split` at `(b, k, o)`, `insertMany` at `b + 1` |
 
-The empty block is deleted after the insert, so collaborators never see a document without blocks. The block at the junction is never merged into another block, and is removed only when it has no text left. The last row is Enter followed by an insert, with Enter's rules: for a tool without `canBeSplit` (such as `header`) the second part becomes a default block, and for such a tool with several inputs, the inputs after the caret lose their structure ([R10]).
+An empty block is deleted after the insert, so collaborators never see a document without blocks. The block at the junction is never merged into another block, and is removed only when it is an empty default block.
+
+Only the default block is replaced, as in V2 (R16 of #137). A block of another tool with no text can still hold content, such as an image with an empty caption, and nothing tells the plugin whether it does. So an empty header stays, with the pasted blocks after it. [#218](https://github.com/editor-js/document-model/issues/218) is about replacing any empty block.
+
+The last row of the table is Enter followed by an insert, with Enter's rules: for a tool without `canBeSplit` (such as `header`) the second part becomes a default block, and for such a tool with several inputs, the inputs after the caret lose their structure ([R10]).
 
 *Rejected:* split at the caret, insert, then join both edges with `blocks.merge({ block })`. Joining the split-off tail into the last pasted block drops the tail's other inputs, and it creates and removes blocks for a one-line paste.
 
@@ -192,9 +205,10 @@ Values computed during `apply` can't be checked in advance. `apply` runs inside 
 
 ### D11. What copy writes
 
-- Copy trims the selection as in D7. It returns without `preventDefault()` when nothing non-collapsed is selected, so the browser handles the empty copy and the user's clipboard is kept.
-- `application/x-editor-js` is written only when the selection is a `BlockIndex`, or a trimmed `TextIndex` in two or more blocks. Otherwise only `text/plain` and `text/html` are written.
-- The payload holds every block from the first to the last block of the trimmed selection, by index range, including blocks without text inputs (an image or a delimiter between the edges). It is built from the blocks' serialized data, not from `selectedBlocks`, which follows the untrimmed segments and skips blocks without text. Copy then holds the same blocks that pasting over the same selection removes.
+- Copy leaves out an edge block that the selection only touches: a first block whose only segment is collapsed at the end of its input, and a last block whose only segment is collapsed at offset 0 of its input, wherever the selection starts. Each is left out only if a non-collapsed segment remains. Unlike paste (D7), copying from "Hel|lo" to the start of the next block must not put that whole block on the clipboard.
+- It returns without `preventDefault()` when nothing non-collapsed is selected, so the browser handles the empty copy and the user's clipboard is kept.
+- `application/x-editor-js` is written only when the selection is a `BlockIndex`, or a `TextIndex` that covers two or more blocks after that. Otherwise only `text/plain` and `text/html` are written.
+- The covered blocks are the whole index range between the edges, less an edge block that was left out. Blocks without text inputs (an image or a delimiter) are included, also when they are next to an edge block that was left out: a paragraph, an image, and the untouched start of the next block give the paragraph and the image. The payload is built from the blocks' serialized data, not from `selectedBlocks`, which includes untouched edge blocks and skips blocks without text.
 - Each entry is `{ name, data }`, plus `plugins` when the block's plugin data is non-empty. No `id`.
 
 *Rejected:* clipping edge blocks to the selected text. It's the right long-term fix but needs to know which data each tool's text lives in (R1).
@@ -230,18 +244,19 @@ Every call in D8–D9 runs synchronously in the `ui:paste` handler. With #201, b
 - **[R6] Copy writes plugin data to other applications.** Comments or other plugin data leave the editor with the payload. → Kept so that other readers see complete blocks; paste drops it. A per-plugin opt-out can be added if it matters.
 - **[R7] Breaking clipboard format (no ids).** → Nothing in the repository reads ids from the payload; paste accepts payloads with ids.
 - **[R8] Undo loses formatting of removed text.** A paste that removes formatted text, or splits a block with formatting after the caret, is undone without that formatting. → Inherited from #201's R7; it applies to typing over a selection and to Enter in the same way.
-- **[R9] Block tools receive untrusted data on paste.** D5 checks the structure the model and the tool's import key rely on, and D6 checks links. Other values in `data` (a header's level, an image's URL) reach the tool unchecked, and a tool that fails to render leaves its block in the model with only a logged error. → Tools should treat their data as untrusted; sanitizing pasted data in general belongs with the HTML work (R5 of #137).
+- **[R9] Tools receive untrusted data on paste.** D5 and D6 check only the structure the model and the tool's import key rely on. Other values (a header's level, an image's URL, a link's address) reach block and inline tools unchecked, and a tool that fails to render leaves its block in the model with only a logged error. → Tools should treat their data as untrusted, as they must for saved documents and collaborators already. `inline-link` doesn't yet, so [#217](https://github.com/editor-js/document-model/issues/217) has to be fixed before paste ships. Sanitizing pasted data in general belongs with the HTML work (R5 of #137).
 - **[R10] Splitting a multi-input block without `canBeSplit` loses its structure.** Pasting blocks into the middle of such a block joins the text of the inputs after the caret into one default block, as Enter does today. → Inherited from `split`; fixing it belongs to `split`, not to paste.
 - **[R11] Native inputs now edit natively.** `BlocksUI` stops preventing `beforeinput` in them (D2), which changes typing as well as paste. Their content was never in the model, so nothing changes in saved data. → A test pins that no `BeforeInputUIEvent` is dispatched for them.
 - **[R12] Dependencies on open proposals.** → Implementation starts after #208 and #201 (with #211 and #210) are on `main`. Reviewing this proposal doesn't depend on them.
+- **[R13] One failing block stops the rest of a paste.** If adding a block throws inside `insertMany`, the blocks after it are not inserted; `apply` logs the error (D10). D5 makes this unlikely, but can't rule it out. → `insertMany` should go on with the remaining blocks. That is a separate bug in core and affects every caller, so it isn't fixed here.
+- **[R14] An empty block of another tool stays.** Pasting blocks into an empty header leaves the header above them. → As in V2; [#218](https://github.com/editor-js/document-model/issues/218).
 
 ## Migration Plan
 
-Land #210, #211, #201 and #208 first. The copy format change, the `BlocksUI` change and the paste behaviour ship together. Rollback is reverting the change; no stored data depends on the clipboard format.
+Land #210, #211, #201 and #208, and fix #217, first. The copy format change, the `BlocksUI` change and the paste behaviour ship together. Rollback is reverting the change; no stored data depends on the clipboard format.
 
 ## Open Questions
 
-- Should a paste over a `BlockIndex` selection replace the selected block? This design inserts after it. Block selection doesn't exist in the UI yet, but #213 makes a caret fall back to a `BlockIndex` when its block is removed, so this path, and copy's whole-block payload for a `BlockIndex`, become reachable without it.
+- Should a paste over a `BlockIndex` selection replace the selected block? This design inserts after it. Nothing in the UI produces a `BlockIndex` caret until block selection exists; the paste and copy paths for it are small and are kept for that.
 - `caretIndex` keeps old block positions after local block changes until the caret moves. A second paste before the caret update of the first can plan against an index that still resolves but points elsewhere. Is that worth guarding, for example by ignoring a paste while a caret update is pending?
 - Should plugins be able to keep their data on paste (an opt-in on the plugin definition)? This design drops all plugin data on paste.
-- #208 (Impact) still refers to the closed #191 (`clipboard-paste-plain-and-editorjs`) and says paste hands selections across inputs back to `insertFromPaste`. A review comment on #208 asks for it to point to #214 instead.
