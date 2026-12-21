@@ -56,16 +56,16 @@ Implemented in `src/EditorJSModel.ts` (`#listenAndBubbleDocumentEvents`), valida
 Implemented in `src/entities/EditorDocument/index.ts` (`#listenAndBubbleBlockEvent`), validated by its co-located `.spec.ts`.
 
 ### Requirement: Inputs of a block removed before its queued BlockAdded
-While `EditorJSModel` dispatches a queued `BlockAddedEvent` whose `BlockNode` is no longer in the document, a `createDataNode` call for that block's id SHALL do nothing and SHALL NOT throw, and SHALL NOT create a data node on another block that has the same id. The model SHALL decide this by the `BlockNode` the event was produced for, not by the id. The events themselves SHALL still be dispatched, in order and with the indexes they were produced with.
+While `EditorJSModel` dispatches a queued `BlockAddedEvent` whose `BlockNode` is no longer in the document, every model call addressed to that block's id SHALL NOT throw and SHALL NOT read or change another block that has the same id: a read of a data node (`getDataNode`, and #211's `hasData`) SHALL return `undefined` (`false` for `hasData`), and a write (`createDataNode`) SHALL do nothing. The model SHALL decide this by the `BlockNode` the event was produced for, not by the id. The events themselves SHALL still be dispatched, in order and with the indexes they were produced with.
 
 #### Scenario: A listener adds and removes a block in one dispatch
 - **GIVEN** an empty document, and while a local change is dispatched, `Changed` listeners insert block *X* (Paragraph, without its `text` key) at 0 and block *Y* at 1, then remove *X*
-- **WHEN** the queued events are dispatched, and *X*'s tool calls `api.blocks.createData` for `text` in its constructor
-- **THEN** nothing is thrown, no data node is created, listeners receive `BlockAdded` of *X* at 0, `BlockAdded` of *Y* at 1 and `BlockRemoved` of *X* at 0 in that order, and the UI ends with *Y*'s element only
+- **WHEN** the queued events are dispatched, and *X*'s tool registers `text` in its constructor (`api.blocks.getData`, then `api.blocks.createData`)
+- **THEN** the model throws nothing, `getData` returns `undefined`, no data node is created, and listeners receive `BlockAdded` of *X* at 0, `BlockAdded` of *Y* at 1 and `BlockRemoved` of *X* at 0 in that order
 
 #### Scenario: A block with the same id was added again
 - **GIVEN** while one event is dispatched, listeners insert block *X*, remove it, and insert a block *X'* with the same id but with its `text` key
-- **WHEN** the queued `BlockAddedEvent` of *X* is dispatched and *X*'s tool calls `api.blocks.createData`
-- **THEN** no data node is created on *X'*, and *X'*'s data is unchanged
+- **WHEN** the queued `BlockAddedEvent` of *X* is dispatched and *X*'s tool calls `api.blocks.getData` and `api.blocks.createData`
+- **THEN** `getData` returns `undefined` rather than *X'*'s `text`, no data node is created on *X'*, and *X'*'s data is unchanged
 
 Implemented in `src/EditorJSModel.ts`, validated by `src/EditorJSModel.spec.ts` and an integration test through `Core`.
