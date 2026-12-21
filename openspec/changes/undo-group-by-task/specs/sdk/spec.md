@@ -43,11 +43,11 @@ The typing rule SHALL be: a text change continues the one before it when both ar
 Implemented in `src/utils/UndoStepGrouper.ts`, validated by its co-located `.spec.ts`.
 
 ### Requirement: Document replaced event
-The system SHALL provide `DocumentReplacedCoreEvent` (`core:document:replaced`), which Core dispatches after it replaces the model's blocks with `api.blocks.render()` or empties them with `api.blocks.clear()`. Undo managers SHALL reset their history on it.
+The system SHALL provide `DocumentReplacedCoreEvent` (`core:document:replaced`), which Core dispatches after it replaces the model's blocks with `api.blocks.render()` or empties them with `api.blocks.clear()`.
 
-#### Scenario: Undo managers reset on a replaced document
-- **GIVEN** an undo manager has recorded steps
-- **WHEN** `core:document:replaced` is dispatched
-- **THEN** its undo and redo stacks are empty, and its grouper has no buffered items and no open step
+#### Scenario: Rendering or clearing dispatches the event
+- **GIVEN** a listener for `core:document:replaced` on the event bus
+- **WHEN** `api.blocks.render()` or `api.blocks.clear()` is called
+- **THEN** the event is dispatched once, after the model holds the new blocks
 
-Implemented in `src/entities/EventBus/events/core/` and the EventBus core event map, validated by the undo managers' tests.
+Implemented in `src/entities/EventBus/events/core/` and the EventBus core event map, dispatched by core's `BlocksManager.render()` and `clear()`, validated by core's `BlockManager.spec.ts`.

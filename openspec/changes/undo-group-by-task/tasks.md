@@ -1,4 +1,4 @@
-Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#210) are implemented: tasks below rely on `isInitialization`, data-node and value operations, and newest-first stack rebasing from #211.
+Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#210) are implemented: tasks below rely on `isInitialization`, data-node and value operations, and newest-first stack rebasing from #210.
 
 ## 1. Shared grouper (`@editorjs/sdk`)
 
@@ -53,7 +53,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 - [ ] 3.4 Record `TextFormatted`/`TextUnformatted` events as `{ value: { tool, data }, previous: null }` and `{ value: null, previous: { tool } }` (design D8)
 - [ ] 3.5 Write failing `DocumentAPI` tests for the core spec "Undo and redo requested during a model dispatch" (synchronous outside a dispatch, a microtask during one, two requests in order), then make `DocumentAPI.undo()`/`redo()` dispatch `core:undo`/`core:redo` with `queueMicrotask` while `model.isDispatching` is true and at once otherwise (design D6). Write failing tests for the scenarios "A deferred undo after the document is replaced" (both `render()` and `clear()`) and "A deferred undo after destroy", then drop deferred requests on `core:document:replaced` and in a `DocumentAPI.destroy()` that `Core.destroy()` calls (design D6). Write a failing `BlockManager.spec.ts` test for the core spec "Splitting a block removes later inputs from last to first" (`c` is removed before `b`), then make `splitBlock` remove the inputs after the split from last to first (design R13)
 - [ ] 3.6 Write failing tests for re-applying block events (undo of Added and Removed, redo), then wrap a block event's data in a one-item list in `#apply` (design D5)
-- [ ] 3.7 Dispatch `core:document:replaced` from `BlocksManager.render()` and `BlocksManager.clear()`, and reset the manager on it (design D9)
+- [ ] 3.7 Write a failing `BlockManager.spec.ts` test for the sdk scenario "Rendering or clearing dispatches the event", then dispatch `core:document:replaced` from `BlocksManager.render()` and `BlocksManager.clear()`, and reset the manager on it (design D9)
 - [ ] 3.8 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/core`
 
 ## 4. Core integration tests (real model and BlocksManager)
@@ -89,11 +89,12 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should not clear the redo stack on remote changes or changes without a `userId`
   - should undo the whole Enter once when `onModelUpdate` calls `api.document.undo()` during its dispatch, through `Core` with the plugin registered
   - should record buffered operations before transforming the stacks against a remote operation
+  - should start a new step for typing after a remote operation, because the remote operation closed the open step
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should keep a step with its remaining operations when a remote operation cancels its first one
 - [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: push the data-node and value operations from #211 like any other operation and skip events marked as initialization (design D8, D13), reorder `#handleEvent` to split on `userId` first: not local → flush and transform if there is an operation, then return; local outside replay and not initialization → clear redo; then return for events that don't become operations, without logging `Unknown event type` (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
 - [ ] 5.3 Replace `BatchedOperation.canAdd` with the shared typing rule, and update `BatchedOperation.spec.ts` (design D11)
-- [ ] 5.4 Inside #211's fold in `UndoRedoManager.transformStacks()`, drop each operation of a step that becomes Neutral and carry the remote operation on past it, rebuild the step as a `BatchedOperation` from its remaining operations, and drop a step with none left without building an empty batch (design D12)
+- [ ] 5.4 Inside #210's fold in `UndoRedoManager.transformStacks()`, drop each operation of a step that becomes Neutral and carry the remote operation on past it, rebuild the step as a `BatchedOperation` from its remaining operations, and drop a step with none left without building an empty batch (design D12)
 - [ ] 5.5 Write OT tests for an Enter step and a paste step against remote inserts and removals in the text left in block 0 and block inserts or removals before it (supported), and a test that pins the known loss of a remote insert inside the text moved to block 1 (design R9). Its comment should name the follow-up: transforming block operations' payloads against text operations
 - [ ] 5.6 Run `yarn test`, `yarn lint` and `yarn test:mutations` (if configured) in `packages/collaboration-manager`
 

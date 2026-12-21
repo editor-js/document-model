@@ -51,25 +51,30 @@ The system SHALL group local operations into undo steps with the shared `UndoSte
 Implemented in `src/BatchedOperation.ts`, `src/CollaborationManager.ts` (on top of `UndoStepGrouper` from `@editorjs/sdk`), validated by `src/BatchedOperation.spec.ts`, `src/CollaborationManager.spec.ts`.
 
 ### Requirement: Remote operations transform the in-progress local batch
-The system SHALL transform an open (not-yet-committed) local batch against any remote operation that arrives while it is open, rather than ignoring the remote change until the batch closes. Before it does, it SHALL record the local operations still buffered for the current task, because they were applied before the remote operation.
+The system SHALL flush the grouper when a remote operation arrives: record the local operations still buffered for the current task, close the open step, and then rebase the undo/redo stacks (which then include that step) against the remote operation, rather than ignoring the remote change until the step closes. A step SHALL never be transformed while it is open, so local typing after a remote operation SHALL start a new step.
 
-#### Scenario: Remote insert merges into an open local batch
-- **GIVEN** a local insert of "test" at index [0,4] is still open (not yet debounced/committed)
+#### Scenario: Remote insert while a local step is open
+- **GIVEN** a local insert of "test" at index [0,4] is in the open step (not yet debounced/committed)
 - **WHEN** a remote insert of "hello" at index [0,5] arrives
-- **THEN** the local batch is transformed so the resulting text is "hellotest"
+- **THEN** the open step is closed and then rebased with the rest of the undo stack, so the resulting text is "hellotest"
 
-#### Scenario: Conflicting remote delete clears the local batch
-- **GIVEN** an open local batch
-- **WHEN** a remote delete operation overlaps the batch's effective range such that it cannot be transformed
-- **THEN** the batch is reduced to Neutral and discarded, leaving nothing for undo to revert
+#### Scenario: Conflicting remote delete discards the step
+- **GIVEN** a local step is open
+- **WHEN** a remote delete operation overlaps the step's effective range such that it cannot be transformed
+- **THEN** the step is closed, its operations are reduced to Neutral during the rebase, and the step is dropped, leaving nothing for undo to revert
 
 #### Scenario: Buffered local operations are recorded before a remote operation
 - **GIVEN** local operations of the current task are buffered because the task hasn't ended
 - **WHEN** a remote operation arrives
 - **THEN** the buffered operations are recorded into a step and transformed against the remote operation together with the rest of the stack, and none of them is lost
 
+#### Scenario: Typing after a remote operation starts a new step
+- **GIVEN** the local user is typing, and the open step holds their keystrokes
+- **WHEN** a remote operation arrives and the local user then types another character right after the last one
+- **THEN** that character starts a new step, because the remote operation closed the open step
+
 ### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest, and the remote operation is carried back past each entry, by transforming it against the entry's inverse with `againstIsLater: true`, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a step SHALL be rebased the same way, in the order they apply. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain.
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations. A remote operation SHALL count as later than every entry. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a step SHALL be rebased the same way, in the order their inverses apply. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
 
 #### Scenario: Undo scope depends on overlap with remote edits
 - **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
@@ -86,6 +91,11 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 - **WHEN** a remote insert lands inside its range
 - **THEN** the entire local insert is undone as one unit
 
+#### Scenario: Undo does not overwrite a collaborator's newer value
+- **GIVEN** the local user set the plugin data key `anchors.color` of block 0 to `red` and then to `green`, as two undo steps, and a collaborator then set it to `blue`
+- **WHEN** `undo()` is called
+- **THEN** both entries have been dropped and the value stays `blue`; the same holds for a data value
+
 #### Scenario: Older entries are rebased in their own document
 - **GIVEN** the local user typed `a` into an empty paragraph, then typed `b` at position 0 as a separate undo step, giving `ba`
 - **WHEN** a remote insert of `R` at position 1 arrives, giving `bRa`, and `undo()` is called twice
@@ -94,7 +104,12 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 #### Scenario: Redo after a remote edit
 - **GIVEN** the two undos of the previous scenario, leaving `R`
 - **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
-- **THEN** the text is `bRSa`
+- **THEN** the text is `bRaS`
+
+#### Scenario: Undoing a run of backspaces after a remote insert
+- **GIVEN** the text `abcd`, where the local user removed `c`, `b` and `a` with Backspace as one batch, leaving `d`
+- **WHEN** a remote insert of `Y` at position 0 arrives, giving `Yd`, and `undo()` is called
+- **THEN** the text is `abcYd`: the restored characters stay together
 
 #### Scenario: A step survives when only its first operation is cancelled
 - **GIVEN** a committed step from an Enter split: a text removal in block 0, then a block insert at 1
