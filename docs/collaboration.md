@@ -11,13 +11,21 @@
 
 ## Operational transformation
 
-When concurrent edits start from revision `N`, reconciliation is two-step:
+`Operation.transform(against, againstIsLater = false)` returns the operation as it should be applied after `against`. The caller states the order of the two:
 
-- **Step 1**: transform each pending local op against the incoming remote op.
-- **Step 2**: transform the remote op against pending local ops before applying locally.
+- `false` (default): `against` comes earlier. Used by the server for its history, and by the client to rebase its pending operations.
+- `true`: `against` comes later. Used by the client for an incoming operation against its pending ones, and by the undo/redo stacks against a remote operation.
 
-This preserves convergence regardless of arrival order.
+The order decides conflicts: text or blocks inserted at the same position go in that order, and the later of two writes to the same value, or of two formattings of the same characters with the same inline tool, wins. Applying `A` and then `B` transformed against `A` gives the same document as applying `B` and then `A` transformed against `B` with `true`.
 
+`OTClient` keeps the number of server operations it has applied, and sends it with each operation as `rev`. Operations the server has not acknowledged yet, including the one in flight, are pending. When a remote operation arrives, the client goes through the pending ones, oldest first. For each of them:
+
+- **Step 1**: transform the pending op against the incoming op, so it stays valid on top of the new server state.
+- **Step 2**: transform the incoming op against the pending op as it was before step 1, and continue with the next one.
+
+The result is applied locally. A pending op which has nothing left to change becomes `Neutral`, and is dropped instead of being sent.
+
+One case can still differ between clients: text typed at the edge of a range another user formats, or next to text another user deletes, takes the formats of its neighbour at the moment it is applied. The text converges, but its formats may not.
 
 → [`diagrams/collaboration-ot-flow.mmd`](diagrams/collaboration-ot-flow.mmd)
 
@@ -45,8 +53,8 @@ _Handshake, local send/ack path, remote OT transform path, then local apply._
 `OTServer` maintains one `DocumentManager` per `documentId`. On receiving an `Operation`:
 1. If `operation.rev` is ahead of the server's current revision the operation is rejected (WebSocket closed with code `4400`).
 2. Conflicting operations (all ops with `rev >= operation.rev`) are fetched and the incoming op is transform-reduced through them.
-3. The transformed op is applied to the server's `EditorJSModel` copy and the revision counter is incremented.
-4. The transformed op (with the new `rev`) is broadcast to all clients in the document room.
+3. The transformed op is applied to the server's `EditorJSModel` copy and the revision counter is incremented. A `Neutral` op changes nothing, but still takes a revision.
+4. The transformed op, with the revision it was applied at as `rev`, is broadcast to all clients in the document room.
 
 Operations are processed sequentially per document — `DocumentManager` queues them so a new op always awaits the previous one.
 
@@ -65,6 +73,8 @@ This manager respects `UndoCoreEvent` and `RedoCoreEvent` — if either event's 
 ### Collaborative undo/redo (`@editorjs/collaboration-manager`)
 
 `UndoRedoManager` in Collaboration stores `Operation` instances and inverts them for the OT pipeline.
+
+A remote operation rebases both stacks. Only the newest entry leads to the current document, so each stack is processed from the newest entry to the oldest: the inverse of the entry is transformed against the remote operation, and the remote operation is carried back past the entry for the next one. The remote operation counts as later than every entry, so undo never overwrites what a collaborator has changed since, and entries with nothing left to undo are dropped.
 
 `BatchedOperation` groups rapid single-character inserts or deletes on the same data key into one logical edit for better history granularity. Insert operations are batched when each character is appended sequentially (`[0,0]`, `[1,1]`, `[2,2]`...). Delete operations are batched in two patterns: **backspace** where position decrements after each deletion (`[3,3]`, `[2,2]`, `[1,1]`...), or **forward delete** where position stays the same (`[0,0]`, `[0,0]`...).
 

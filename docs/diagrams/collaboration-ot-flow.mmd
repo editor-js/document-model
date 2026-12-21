@@ -18,7 +18,7 @@ sequenceDiagram
   OTClient->>OTServer: WebSocket open
   CollaborationManager->>OTClient: connectDocument(model.serialized)
   OTClient->>OTServer: Handshake(documentId, userId, rev, data)
-  OTServer-->>OTClient: Handshake(data?)
+  OTServer-->>OTClient: Handshake(rev, data?)
   alt server has newer document state
     OTClient->>EditorJSModel: initializeDocument(data)
   end
@@ -39,7 +39,7 @@ sequenceDiagram
   %% ── Remote edit → local model ────────────────────
   RemoteUser->>OTServer: Operation(type, index, payload, userId, rev)
   OTServer-->>OTClient: Operation(type, index, payload, userId, rev)
-  OTClient->>OTClient: transform against pending operations (OT)
+  OTClient->>OTClient: transform against pending operations and rebase them (OT)
   OTClient->>CollaborationManager: onRemoteOperation(transformedOp)
   CollaborationManager->>EditorJSModel: insertData, removeData, modifyData
 
@@ -67,23 +67,24 @@ sequenceDiagram
 
     RemoteUser->>OTServer: Op-B(Insert, pos=3, rev=N)
 
-    OTServer->>OTServer: apply Op-B first (wins the race), rev = N+1
-    OTServer-->>OTClient: broadcast Op-B(Insert, pos=3, rev=N+1)
+    OTServer->>OTServer: apply Op-B first (wins the race), revision becomes N+1
+    OTServer-->>OTClient: broadcast Op-B(Insert, pos=3, rev=N)
+    Note over OTClient: revision = N+1
 
     Note over OTClient: Op-A is still pending (no Ack yet)
 
     Note over OTClient: Step 1 — transform each pending op against the remote op,<br/>so pending ops stay valid on top of the new server state:<br/>Op-A' = Op-A.transform(Op-B)  →  pos 5 shifts to 6
     OTClient->>OTClient: Op-A (pending) = Op-A.transform(Op-B)
 
-    Note over OTClient: Step 2 — transform the remote op against each pending op<br/>in sequence, so it applies correctly to local state:<br/>Op-B' = Op-B.transform(Op-A)  →  pos 3 unchanged (before pos 5)
-    OTClient->>OTClient: Op-B' = Op-B.transform(Op-A)
+    Note over OTClient: Step 2 — transform the remote op against each pending op<br/>as it was before step 1, so it applies correctly to local state:<br/>Op-B' = Op-B.transform(Op-A, againstIsLater)  →  pos 3 unchanged (before pos 5)
+    OTClient->>OTClient: Op-B' = Op-B.transform(Op-A, againstIsLater)
 
     OTClient->>CollaborationManager: onRemoteOperation(Op-B')
     CollaborationManager->>EditorJSModel: insertData at pos 3 (Op-B')
 
-    OTServer->>OTServer: transform Op-A against Op-B, apply, rev = N+2
-    OTServer-->>OTClient: Ack Op-A(rev=N+2)
-    Note over OTClient: pendingOperations cleared, rev = N+2
+    OTServer->>OTServer: transform Op-A against Op-B, apply, revision becomes N+2
+    OTServer-->>OTClient: Ack Op-A(rev=N+1)
+    Note over OTClient: pendingOperations cleared, revision = N+2
   end
 
 
