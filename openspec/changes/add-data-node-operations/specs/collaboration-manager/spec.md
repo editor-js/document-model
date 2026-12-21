@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Data node and value operations
-The system SHALL convert a `DataNodeAddedEvent` that is not an initialization event into an `Insert` operation, a `DataNodeRemovedEvent` into a `Delete` operation, and a `ValueModifiedEvent` into a `Modify` operation, each addressed by the event's `DataIndex`. Insert and Delete SHALL carry the removed or added subtree as a one-element `payload` array. Modify SHALL carry the new value as `payload` and the previous value as `prevPayload`, where either may be any JSON value. The system SHALL ignore `DataNodeAddedEvent`s marked as initialization events: it creates no operation, records nothing for undo, and does not transform the undo/redo stacks against them. `applyOperation` and `ot-server` SHALL convert an operation to model data through one shared helper that unwraps the one-element payload of a `DataIndex` Insert/Delete.
+The system SHALL convert a `DataNodeAddedEvent` that is not an initialization event into an `Insert` operation, a `DataNodeRemovedEvent` into a `Delete` operation, and a `ValueModifiedEvent` into a `Modify` operation, each addressed by the event's `DataIndex`. Insert and Delete SHALL carry the removed or added subtree as a one-element `payload` array, or an empty array when the node holds `undefined`, so that it survives JSON. Modify SHALL carry the new value as `payload` and the previous value as `prevPayload`, where either may be any JSON value. The system SHALL ignore `DataNodeAddedEvent`s marked as initialization events: it creates no operation, records nothing for undo, and does not transform the undo/redo stacks against them. `applyOperation` and `ot-server` SHALL convert an operation to model data through one shared helper that unwraps the payload of a `DataIndex` Insert/Delete, where an empty array means `undefined`.
 
 #### Scenario: Local value change is sent and recorded
 - **GIVEN** the local user calls `updateValue` for key `items.1.checked` on block 0, changing `false` to `true`
@@ -12,6 +12,11 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **GIVEN** the local user creates a data node at `items.1` of block 0, whose `items` is an array
 - **WHEN** `CollaborationManager` handles the resulting `DataNodeAddedEvent`
 - **THEN** it sends an `Insert` operation on `DataIndex(0, 'items.1')` whose `payload` is a one-element array holding the serialized element
+
+#### Scenario: A value key created without initial data
+- **GIVEN** a tool registers the value key `caption` on an existing block without initial data
+- **WHEN** the `Insert` operation is sent and a peer applies it
+- **THEN** the key exists on both sides and holds `undefined`, not `null`, and neither serialized block has a `caption` field
 
 #### Scenario: Initialization events produce no operation
 - **GIVEN** a block is added, locally or by a remote operation
@@ -77,7 +82,11 @@ For two writes on the same block and data key, the operation being transformed S
 
 An operation of any kind under the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order. A write transformed against an operation under its key SHALL be returned unchanged.
 
-When the key's last segment is not an integer, a `Delete` or a text operation at exactly the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order, and the write transformed against it SHALL be returned unchanged. When the last segment is an integer, same-key conflicts follow the array position rules.
+When the key's last segment is not an integer, a `Delete` or a text operation at exactly the key of a write in the same block SHALL become `Neutral` when transformed against that write, whatever the order, and the write transformed against it SHALL be returned unchanged.
+
+When the key's last segment is an integer, a text operation at exactly the key of a `Modify` SHALL become `Neutral` when transformed against it, whatever the order, and the `Modify` transformed against it SHALL be returned unchanged. An `Insert` or a `Delete` at exactly that key SHALL be returned unchanged when transformed against the `Modify`, and the `Modify` follows the array position rules.
+
+Any other combination of a data or text operation with a data operation in the same block SHALL be returned unchanged.
 
 #### Scenario: Concurrent value changes converge on the later write
 - **GIVEN** clients X and Y both modify `items.0.depth` of block 0 at the same revision, and the server processes Y's operation first
@@ -109,13 +118,33 @@ When the key's last segment is not an integer, a `Delete` or a text operation at
 - **WHEN** it is transformed against an `Insert` on `DataIndex(0, 'meta')`, earlier or later
 - **THEN** it becomes `Neutral`
 
+#### Scenario: Two value changes at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X modifies `prim.1` to `'x'` and client Y modifies it to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with the value the server processed last
+
+#### Scenario: Insert and value change at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X inserts `'n'` at `prim.1` and client Y modifies `prim.1` to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with `['a', 'n', 'y', 'c']`
+
+#### Scenario: Delete and value change at an array position
+- **GIVEN** block 0 holds `prim: ['a', 'b', 'c']`, client X deletes `prim.1` and client Y modifies `prim.1` to `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with `['a', 'c']`
+
+#### Scenario: Text edit and value change at an array position
+- **GIVEN** block 0 holds an array `texts` of `Text` nodes, client X inserts text into `texts.1` and client Y modifies `texts.1` to the value `'y'`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with the value `'y'` at `texts.1`
+
 #### Scenario: Sibling keys do not overlap
 - **GIVEN** a `Modify` on `DataIndex(0, 'metadata')`
 - **WHEN** it is transformed against an `Insert` on `DataIndex(0, 'meta')`
 - **THEN** it is returned unchanged
 
 ### Requirement: Undo and redo of data operations
-The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. Each data operation SHALL be its own undo step, and the undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation.
+The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. The undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation.
 
 #### Scenario: Undoing an item indent
 - **GIVEN** the local user changed `items.1.depth` from `0` to `1`
@@ -137,10 +166,15 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** a remote Insert on `items.0` of the same block arrives and `undo()` is called
 - **THEN** the undo restores `prevPayload` on `items.3.checked`
 
-#### Scenario: Undo that replaces an existing key
+#### Scenario: Undoing a delete after a remote re-creation
 - **GIVEN** the local user deleted `meta` in block 0, and a remote Insert then re-created `meta`
 - **WHEN** `undo()` is called
-- **THEN** the client sends a `Delete` on `DataIndex(0, 'meta')` followed by an `Insert` of the deleted subtree at the same key, and the server and every client end with that subtree at `meta`
+- **THEN** the entry for the delete is not undone, nothing is sent for it, and `meta` keeps the collaborator's subtree
+
+#### Scenario: Undoing a local replace
+- **GIVEN** block 0 holds `meta: { url: 'a' }`, and a plugin calls `document.insertData` with `{ url: 'b' }` on `DataIndex(0, 'meta')`, which is sent and recorded as a `Delete` and an `Insert`
+- **WHEN** the local user undoes the whole replace
+- **THEN** a `Delete` of `{ url: 'b' }` and then an `Insert` of `{ url: 'a' }` are sent, and every peer ends with `meta` equal to `{ url: 'a' }`
 
 #### Scenario: Remote replace rebases the stacks like a single insert
 - **GIVEN** an undo stack with entries at, under and outside `meta` in block 0
@@ -152,32 +186,7 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **WHEN** a remote Insert of element R at `items.1` arrives, giving `[L2, R, L1]`, and `undo()` is called twice
 - **THEN** the first undo removes L2 and the second removes L1, leaving `[R]`
 
-## MODIFIED Requirements
-
-### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest, and the remote operation is carried back past each entry, by transforming it against the entry's inverse with `againstIsLater: true`, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order they apply.
-
-#### Scenario: Undo scope depends on overlap with remote edits
-- **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
-- **WHEN** a remote insert of "hello" at index 0 arrives before the local user calls `undo()`
-- **THEN** `undo()` removes only "world", leaving "hello" — because the stacks were rebased against the remote operation before the undo was applied
-
-#### Scenario: Undo scope narrows when a remote edit lands inside a char-by-char batch
-- **GIVEN** a local batch built from individual character inserts
-- **WHEN** a remote insert lands inside that batch's range
-- **THEN** only the portion of the batch not affected by the remote insert is undone
-
-#### Scenario: Undo scope covers the whole insert when unbatched
-- **GIVEN** a single (non-batched) local insert operation
-- **WHEN** a remote insert lands inside its range
-- **THEN** the entire local insert is undone as one unit
-
-#### Scenario: Older entries are rebased in their own document
-- **GIVEN** the local user typed `a` into an empty paragraph, then typed `b` at position 0 as a separate undo step, giving `ba`
-- **WHEN** a remote insert of `R` at position 1 arrives, giving `bRa`, and `undo()` is called twice
-- **THEN** the first undo removes `b` and the second removes `a`, leaving `R`
-
-#### Scenario: Redo after a remote edit
-- **GIVEN** the two undos of the previous scenario, leaving `R`
-- **WHEN** a remote insert of `S` at position 1 arrives, giving `RS`, and `redo()` is called twice
-- **THEN** the text is `bRSa`
+#### Scenario: Undo after a collaborator overwrote the value
+- **GIVEN** the local user changed `items.0.depth` of block 0 from `0` to `1` and then to `2`, as two undo steps, and a collaborator then set it to `5`
+- **WHEN** `undo()` is called
+- **THEN** both entries have been dropped and `items.0.depth` stays `5`

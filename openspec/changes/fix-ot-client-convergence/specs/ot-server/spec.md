@@ -41,6 +41,6 @@ The system SHALL apply incoming operations to the per-document `EditorJSModel` v
 #### Scenario: Operations after a Neutral one keep being processed
 - **GIVEN** a document whose history contains a `Neutral` operation
 - **WHEN** a later operation is processed
-- **THEN** it is transformed and applied normally
+- **THEN** it is transformed and applied normally, and the `Neutral` operation does not change it, even if both address the same key
 
 Implemented in `src/DocumentManager.ts`, validated by `src/DocumentManager.spec.ts`.
