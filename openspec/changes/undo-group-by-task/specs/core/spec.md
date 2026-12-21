@@ -232,16 +232,6 @@ Core's `DocumentAPI.undo()` and `redo()` SHALL dispatch `core:undo`/`core:redo` 
 
 Implemented in `src/api/DocumentAPI/DocumentAPI.ts` and `Core.destroy()` in `src/index.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
 
-### Requirement: A block removed before its queued BlockAdded is rendered
-`BlockRenderer` SHALL skip a `BlockAddedEvent` whose block the model no longer holds, looked up by the block's id: it SHALL NOT build the block's tool or dispatch `BlockAddedCoreEvent`. When the matching `BlockRemovedEvent` arrives for a block it skipped, it SHALL NOT dispatch `BlockRemovedCoreEvent`. This happens when listeners add a block and remove it again while one model event is dispatched, because both events are queued (model spec, "Changed events in the order changes were applied").
-
-#### Scenario: A listener adds and removes a block in one dispatch
-- **GIVEN** while a local change is dispatched, one `Changed` listener inserts block *X* with a Paragraph tool and another listener then removes *X*
-- **WHEN** the queued `BlockAddedEvent` and `BlockRemovedEvent` of *X* are dispatched
-- **THEN** no tool is built for *X* and nothing is thrown, no `BlockAddedCoreEvent` or `BlockRemovedCoreEvent` is dispatched for *X*, and every other block's element stays in the UI
-
-Implemented in `src/components/BlockRenderer.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
-
 ### Requirement: Splitting a block removes later inputs from last to first
 `BlocksManager.splitBlock` SHALL remove the inputs after the split input in reverse order, so that undoing the split re-creates them in their original order.
 
