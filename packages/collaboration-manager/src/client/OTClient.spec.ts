@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import type { DocumentId, EditorDocumentSerialized } from '@editorjs/sdk';
+import type { DocumentId, EditorDocumentSerialized, TextIndex } from '@editorjs/sdk';
 import { createDataKey, createPluginDataName, Index } from '@editorjs/sdk';
 import { beforeEach, afterEach, jest, describe, it, expect } from '@jest/globals';
 import { OTClient } from './OTClient.js';
+import type { BatchedOperation } from '../BatchedOperation.js';
 import { Operation, OperationType, type SerializedOperation } from '../Operation.js';
 import type { Message } from './Message.js';
 import { MessageType } from './MessageType.js';
@@ -45,11 +46,13 @@ describe('OTClient', () => {
     OriginalWebSocket = globalThis.WebSocket;
     globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
     MockWebSocket.lastInstance = null;
+    MockWebSocket.handshakeRev = 0;
   });
 
   afterEach(() => {
     globalThis.WebSocket = OriginalWebSocket;
     MockWebSocket.lastInstance = null;
+    MockWebSocket.handshakeRev = 0;
   });
 
   describe('#onMessage / remote-operation handling', () => {
@@ -430,6 +433,187 @@ describe('OTClient', () => {
 
       expect(sentOperations(sendSpy)).toHaveLength(2);
       sendSpy.mockRestore();
+    });
+  });
+
+  describe('revisions and rebasing', () => {
+    /**
+     * Shorthand for a text operation in the only input of the document
+     * @param type - operation type
+     * @param range - text range
+     * @param data - operation data
+     * @param author - operation author
+     */
+    const textOp = (type: OperationType, range: [number, number], data: Operation['data'], author = userId): Operation => new Operation(
+      type,
+      Index.text([{
+        blockIndex: 0,
+        dataKey: createDataKey('text'),
+        textRange: range,
+        documentId,
+      }]),
+      data,
+      author
+    );
+    const insert = (position: number, payload: string, author = userId): Operation =>
+      textOp(OperationType.Insert, [position, position], { payload }, author);
+    const link = (range: [number, number], href: string, author = userId): Operation => textOp(OperationType.Modify, range, {
+      payload: {
+        tool: 'link',
+        data: { href },
+      },
+      prevPayload: null,
+    }, author);
+    const rangeOf = (operation: Operation): unknown => (operation.index as TextIndex).textRange;
+
+    /**
+     * Connects a client and exposes the server side of its socket
+     * @param handshakeRev - revision of the document on the server
+     */
+    const connect = async (handshakeRev = 0): Promise<{
+      client: OTClient;
+      onRemoteOperation: jest.Mock<(op: Operation) => void>;
+      sent: () => SerializedOperation[];
+      receive: (operation: Operation, rev: number) => Promise<void>;
+    }> => {
+      MockWebSocket.handshakeRev = handshakeRev;
+
+      const onRemoteOperation = jest.fn<(op: Operation) => void>();
+      const client = new OTClient('ws://test-collab.invalid/document', userId, jest.fn(), onRemoteOperation);
+
+      await client.connectDocument(stubDocument);
+
+      const socket = MockWebSocket.lastInstance!;
+      const sendSpy = jest.spyOn(socket, 'send');
+
+      await flushMicrotasks();
+
+      return {
+        client,
+        onRemoteOperation,
+        sent: () => sentOperations(sendSpy).map(message => message.payload),
+        receive: async (operation, rev) => {
+          socket.receiveFromServer({
+            type: MessageType.Operation,
+            payload: {
+              ...operation.serialize(),
+              rev,
+            },
+          });
+          await flushMicrotasks();
+        },
+      };
+    };
+
+    it('should stamp operations with the revision from the handshake, acknowledgements and remote operations', async () => {
+      const { client, sent, receive } = await connect(7);
+
+      await client.send(insert(0, 'a'));
+      expect(sent()[0].rev).toBe(7);
+
+      await receive(insert(0, 'a'), 7);
+      await client.send(insert(1, 'b'));
+      expect(sent()[1].rev).toBe(8);
+
+      await receive(insert(0, 'b'), 8);
+      await receive(insert(0, 'x', remoteUserId), 9);
+      await client.send(insert(2, 'c'));
+      expect(sent()[2].rev).toBe(10);
+    });
+
+    it('should not set a revision on the operation passed to send()', async () => {
+      const { client, sent } = await connect(3);
+      const operation = insert(0, 'a');
+
+      await client.send(operation);
+
+      expect(sent()[0].rev).toBe(3);
+      expect(operation.rev).toBeUndefined();
+    });
+
+    it('should rebase every pending operation against the incoming one as transformed through the older ones', async () => {
+      const { client, onRemoteOperation, sent, receive } = await connect();
+      const queued = insert(3, 'y');
+
+      await client.send(insert(0, 'xx'));
+      await client.send(queued);
+      await client.send(insert(8, 'z'));
+
+      await receive(insert(2, 'R', remoteUserId), 0);
+
+      expect(rangeOf(onRemoteOperation.mock.calls[0][0])).toEqual([5, 5]);
+
+      await receive(insert(0, 'xx'), 1);
+      await receive(insert(3, 'y'), 2);
+
+      expect(sent().map(op => [(Index.parse(op.index) as TextIndex).textRange, op.rev])).toEqual([
+        [[0, 0], 0],
+        [[3, 3], 2],
+        [[9, 9], 3],
+      ]);
+      expect(rangeOf(queued)).toEqual([3, 3]);
+    });
+
+    it('should keep a remote Insert before a pending one at the same position', async () => {
+      const { client, onRemoteOperation, receive } = await connect();
+
+      await client.send(insert(0, 'local'));
+      await receive(insert(0, 'remote', remoteUserId), 0);
+
+      expect(rangeOf(onRemoteOperation.mock.calls[0][0])).toEqual([0, 0]);
+    });
+
+    it('should advance the revision for a Neutral remote operation without surfacing it', async () => {
+      const { client, onRemoteOperation, sent, receive } = await connect();
+
+      await receive(textOp(OperationType.Neutral, [0, 0], { payload: [] }, remoteUserId), 0);
+      await client.send(insert(0, 'a'));
+
+      expect(onRemoteOperation).not.toHaveBeenCalled();
+      expect(sent()[0].rev).toBe(1);
+    });
+
+    it('should advance the revision for a remote operation its transform reduces to Neutral', async () => {
+      const { client, onRemoteOperation, sent, receive } = await connect();
+
+      await client.send(link([0, 5], 'a.com'));
+      await client.send(insert(0, 'a'));
+      await receive(link([0, 5], 'b.com', remoteUserId), 0);
+      await receive(link([0, 5], 'a.com'), 1);
+
+      expect(onRemoteOperation).not.toHaveBeenCalled();
+      expect(sent()[1].rev).toBe(2);
+    });
+
+    it('should drop a queued operation neutralized by rebasing instead of sending it', async () => {
+      const { client, sent, receive } = await connect();
+
+      await client.send(insert(0, 'a'));
+      await client.send(insert(3, 'b'));
+      await client.send(insert(9, 'c'));
+
+      // Removes [1, 5] of the initial text, which is [2, 6] after the first pending insert
+      await receive(textOp(OperationType.Delete, [1, 5], { payload: 'ello' }, remoteUserId), 0);
+      await receive(insert(0, 'a'), 1);
+
+      expect(sent().map(op => op.data.payload)).toEqual(['a', 'c']);
+      expect((Index.parse(sent()[1].index) as TextIndex).textRange).toEqual([4, 4]);
+      expect(sent()[1].rev).toBe(2);
+    });
+
+    it('should surface a batch whose first operation becomes Neutral', async () => {
+      const { client, onRemoteOperation, receive } = await connect();
+
+      await client.send(link([2, 5], 'local.com'));
+      await client.send(link([0, 2], 'local.com'));
+      await receive(link([0, 8], 'remote.com', remoteUserId), 0);
+
+      expect(onRemoteOperation).toHaveBeenCalledTimes(1);
+
+      const { operations } = onRemoteOperation.mock.calls[0][0] as BatchedOperation;
+
+      expect(operations.map(op => op.type)).toEqual([OperationType.Neutral, OperationType.Modify]);
+      expect(rangeOf(operations[1])).toEqual([5, 8]);
     });
   });
 

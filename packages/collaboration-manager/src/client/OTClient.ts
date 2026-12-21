@@ -1,5 +1,5 @@
 import type { EditorDocumentSerialized } from '@editorjs/sdk';
-import { Operation, OperationType, type SerializedOperation } from '../Operation.js';
+import { Operation, type SerializedOperation } from '../Operation.js';
 import type { HandshakeMessage, HandshakePayload, Message, OperationMessage } from './Message.js';
 import { MessageType } from './MessageType.js';
 
@@ -13,7 +13,8 @@ export class OTClient {
   #userId: string | number;
 
   /**
-   * Current document revision
+   * Current document revision: the number of server operations the client has applied.
+   * Operations are sent with it, so the server knows which operations the client has not seen
    */
   #rev: number = 0;
 
@@ -22,11 +23,6 @@ export class OTClient {
    * the head until its acknowledgement, so remote operations are transformed against it too
    */
   #pendingOperations: Operation[] = [];
-
-  /**
-   * Array of resolved operations
-   */
-  #resolvedOperations: Operation[] = [];
 
   /**
    * Releases every socket listener on close, including one-shot handlers still awaiting a reply
@@ -120,6 +116,8 @@ export class OTClient {
 
           ws.removeEventListener('message', onMessage);
 
+          this.#rev = data.payload.rev;
+
           this.#onHandshake(data.payload.data);
 
           resolve();
@@ -170,17 +168,16 @@ export class OTClient {
       return;
     }
 
-    if (this.#pendingOperations.length === 0) {
-      this.#awaitingAcknowledgement = false;
-
-      return;
+    /**
+     * Rebasing against remote operations could leave queued operations with nothing to change
+     */
+    while (this.#pendingOperations[0]?.isNeutral) {
+      this.#pendingOperations.shift();
     }
 
-    /**
-     * Read, not removed: an operation is pending until acknowledged, and dropping it here left the round trip
-     * unguarded, so a remote write to the same value was applied over the local one and never corrected
-     */
-    const nextOperation = this.#pendingOperations[0];
+    if (this.#pendingOperations.length === 0) {
+      return;
+    }
 
     /**
      * Claimed before the first await, so that a concurrent `send` sees the flag and queues
@@ -211,11 +208,10 @@ export class OTClient {
          * this was ordered after the local operation, and whatever arrived before it was ordered before
          */
         this.#pendingOperations.shift();
-        this.#resolvedOperations.push(nextOperation);
 
         ws.removeEventListener('message', onMessage);
 
-        this.#rev = data.payload.rev;
+        this.#rev = data.payload.rev + 1;
 
         this.#awaitingAcknowledgement = false;
         await this.#sendNextOperation();
@@ -228,7 +224,17 @@ export class OTClient {
 
     ws.send(JSON.stringify({
       type: MessageType.Operation,
-      payload: nextOperation.serialize(),
+      payload: {
+        /**
+         * Read, not removed: an operation is pending until acknowledged, and dropping it here left the round trip
+         * unguarded, so a remote write to the same value was applied over the local one and never corrected
+         */
+        ...this.#pendingOperations[0].serialize(),
+        /**
+         * Set on the message only: the operation itself is also in the undo batch
+         */
+        rev: this.#rev,
+      },
     }));
   }
 
@@ -245,20 +251,31 @@ export class OTClient {
       return;
     }
 
-    const operation = Operation.from(message.payload);
+    /**
+     * The incoming operation doesn't know about pending ones, and they don't know about it. So go through them, oldest first: rebase the pending
+     * operation against the incoming one, and transform the incoming operation against the pending one as it was before that.
+     * The server will put pending operations after the incoming one, so they are later
+     */
+    let operation: Operation = Operation.from(message.payload);
 
-    const transformedOperation = this.#pendingOperations.reduce((result, op) => result.transform(op), operation);
+    this.#pendingOperations = this.#pendingOperations.map((pendingOperation) => {
+      const rebasedOperation = pendingOperation.transform(operation);
 
-    this.#rev = operation.rev!;
+      operation = operation.transform(pendingOperation, true);
+
+      return rebasedOperation;
+    });
+
+    this.#rev = message.payload.rev + 1;
 
     /**
-     * We don't send neutral operations to the collaboration manager because thrier apply does not change the model
+     * We don't send neutral operations to the collaboration manager because their apply does not change the model
      * No need to process neutral operations on the client side
      */
-    if (transformedOperation.type === OperationType.Neutral) {
+    if (operation.isNeutral) {
       return;
     }
 
-    this.#onRemoteOperation(transformedOperation);
+    this.#onRemoteOperation(operation);
   }
 }

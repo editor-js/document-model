@@ -10,6 +10,11 @@ type WsListener = (event: { data: string }) => void;
 export class MockWebSocket {
   public static lastInstance: MockWebSocket | null = null;
 
+  /**
+   * Revision the server replies to a handshake with
+   */
+  public static handshakeRev = 0;
+
   public readonly url: string;
 
   public readyState: number = 0;
@@ -101,7 +106,7 @@ export class MockWebSocket {
             payload: {
               document: handshakePayload.document,
               userId: handshakePayload.userId,
-              rev: 0,
+              rev: MockWebSocket.handshakeRev,
               data: handshakePayload.data,
             },
           }),
