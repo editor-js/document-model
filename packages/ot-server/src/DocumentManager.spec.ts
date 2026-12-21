@@ -297,4 +297,86 @@ describe('DocumentManager', () => {
       properties: {},
     });
   });
+
+  describe('Neutral operations', () => {
+    /**
+     * Creates a manager of a document with the text `hello`
+     */
+    function createManager(): DocumentManager {
+      const manager = new DocumentManager('document');
+
+      manager.initializeDocument({
+        blocks: [{
+          name: 'paragraph',
+          data: {
+            text: {
+              $t: 't',
+              value: 'hello',
+              fragments: [],
+            },
+          },
+        }],
+      });
+
+      return manager;
+    }
+
+    /**
+     * Returns the text of the document
+     * @param manager - document manager
+     */
+    function textOf(manager: DocumentManager): string {
+      return (manager.currentModelState().blocks[0].data.text as Record<'value', string>).value;
+    }
+
+    /**
+     * Creates an operation deleting `ell`
+     * @param userId - author of the operation
+     */
+    const deletion = (userId: string): Operation => createOperation(
+      OperationType.Delete,
+      '{"k":"text","b":0,"data":"text","r":[1,4],"id":"document"}',
+      { payload: 'ell' },
+      userId,
+      0
+    );
+
+    it('should store an operation reduced to Neutral as a no-op and keep processing', async () => {
+      const manager = createManager();
+
+      const first = await manager.process(deletion('a'));
+      const second = await manager.process(deletion('b'));
+
+      expect(first?.type).toBe(OperationType.Delete);
+      expect(second?.type).toBe(OperationType.Neutral);
+      expect(second?.rev).toBe(1);
+      expect(textOf(manager)).toBe('ho');
+      expect(manager.currentRev).toBe(2);
+
+      await manager.process(createOperation(
+        OperationType.Insert,
+        '{"k":"text","b":0,"data":"text","r":[5,5],"id":"document"}',
+        { payload: '!' },
+        'a',
+        0
+      ));
+
+      expect(textOf(manager)).toBe('ho!');
+    });
+
+    it('should accept an operation that is Neutral on arrival', async () => {
+      const manager = createManager();
+      const processed = await manager.process(createOperation(
+        OperationType.Neutral,
+        '{"k":"text","b":0,"data":"text","r":[0,0],"id":"document"}',
+        { payload: [] },
+        'a',
+        0
+      ));
+
+      expect(processed?.type).toBe(OperationType.Neutral);
+      expect(manager.currentRev).toBe(1);
+      expect(textOf(manager)).toBe('hello');
+    });
+  });
 });

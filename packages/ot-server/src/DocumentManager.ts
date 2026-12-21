@@ -118,6 +118,12 @@ export class DocumentManager {
           previous: (operation.data as ModifyOperationData).prevPayload,
         });
         break;
+      /**
+       * Transforming can leave an operation with nothing to change. It still takes a revision and is sent to clients,
+       * which acknowledges it to its author
+       */
+      case OperationType.Neutral:
+        break;
       default:
         throw new Error('Unknown operation type');
     }
