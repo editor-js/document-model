@@ -51,7 +51,7 @@ The system SHALL group local operations into undo steps with the shared `UndoSte
 Implemented in `src/BatchedOperation.ts`, `src/CollaborationManager.ts` (on top of `UndoStepGrouper` from `@editorjs/sdk`), validated by `src/BatchedOperation.spec.ts`, `src/CollaborationManager.spec.ts`.
 
 ### Requirement: Remote operations transform the in-progress local batch
-The system SHALL flush the grouper when a remote operation arrives: record the local operations still buffered for the current task, close the open step, and then rebase the undo/redo stacks (which then include that step) against the remote operation, rather than ignoring the remote change until the step closes. A step SHALL never be transformed while it is open, so local typing after a remote operation SHALL start a new step.
+The system SHALL flush the grouper when a remote operation arrives: record the local operations still buffered for the current task, close the open step, and then rebase the undo/redo stacks (which then include that step) against the remote operation, rather than ignoring the remote change until the step closes. A step SHALL NOT be transformed while it is open. Because the flush closes the open step, local typing that continues after a remote operation starts a new step, even when the remote operation is in another input; this is a known limitation (design R15), not a guarantee, and a later change may keep the step open.
 
 #### Scenario: Remote insert while a local step is open
 - **GIVEN** a local insert of "test" at index [0,4] is in the open step (not yet debounced/committed)
@@ -68,10 +68,10 @@ The system SHALL flush the grouper when a remote operation arrives: record the l
 - **WHEN** a remote operation arrives
 - **THEN** the buffered operations are recorded into a step and transformed against the remote operation together with the rest of the stack, and none of them is lost
 
-#### Scenario: Typing after a remote operation starts a new step
-- **GIVEN** the local user is typing, and the open step holds their keystrokes
-- **WHEN** a remote operation arrives and the local user then types another character right after the last one
-- **THEN** that character starts a new step, because the remote operation closed the open step
+#### Scenario: Typing after a remote operation starts a new step (known limitation)
+- **GIVEN** the local user is typing in one paragraph, and the open step holds their keystrokes
+- **WHEN** a remote operation arrives for another paragraph, and the local user then types another character right after the last one
+- **THEN** that character currently starts a new step, because the flush closed the open step. This pins today's behaviour (design R15)
 
 ### Requirement: Undo/redo stack rebasing against remote edits
 The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations. A remote operation SHALL count as later than every entry. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a step SHALL be rebased the same way, in the order their inverses apply. Operations of a step that become Neutral SHALL be dropped from the step, and a step SHALL be dropped from the stack only when none of its operations remain. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.

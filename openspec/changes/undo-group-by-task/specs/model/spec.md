@@ -18,6 +18,11 @@
 - **WHEN** the dispatch finishes
 - **THEN** every listener has received the `BlockAddedEvent` first and then the `DataNodeAddedEvent` for `text`, still marked as an initialization event
 
+#### Scenario: A block added from a listener keeps its tool's input marked
+- **GIVEN** a `Changed` listener inserts block *X* without its `text` key while a local change is dispatched, so the `BlockAddedEvent` of *X* is queued, and *X*'s tool creates `text` in its constructor when it receives that event
+- **WHEN** the queued `BlockAddedEvent` is dispatched
+- **THEN** the `DataNodeAddedEvent` for `text` is marked as an initialization event, because *X*'s `BlockAddedEvent` is being dispatched when the input is created
+
 #### Scenario: A throwing listener doesn't stop queued events
 - **GIVEN** a listener makes a nested change and then throws while an event is being dispatched
 - **WHEN** the dispatch finishes (the `EventTarget` reports the listener's exception and carries on)

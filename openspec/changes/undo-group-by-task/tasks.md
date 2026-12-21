@@ -21,7 +21,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 
 - [ ] 2.1 Write failing tests for the model spec scenarios: a listener's change is delivered to every listener after the change that caused it, queued events keep their index and `userId`, a throwing listener doesn't stop queued events, caret events stay behind the changes before them, `isDispatching` is true during a dispatch and while the queue drains, and false otherwise, and all queued events are dispatched before the outermost dispatch returns (design D6)
 - [ ] 2.2 Queue `Changed` and `CaretManagerUpdated` events dispatched while another is being dispatched in `EditorJSModel` through one queue, drain it in order in a `finally`, keep updating caret state when changes are applied, and add a read-only `isDispatching` getter
-- [ ] 2.3 Write a failing test for the model scenario "A queued input keeps its initialization marker", then make sure the queue keeps the marker #211 sets when the event is produced (design D13). Write failing tests for "Events of removed blocks are not dispatched", then make `EditorDocument#listenAndBubbleBlockEvent` drop events from a block that is no longer in the document (design D6)
+- [ ] 2.3 Write a failing test for the model scenario "A queued input keeps its initialization marker", then make sure the queue keeps the marker #211 sets when the event is produced (design D13). Write a failing test for "A block added from a listener keeps its tool's input marked", then make the queue add *X*'s `BlockNode` to #211's set of blocks whose `BlockAdded` is being dispatched right before it dispatches the queued event, and remove it right after (design D13). Write failing tests for "Events of removed blocks are not dispatched", then make `EditorDocument#listenAndBubbleBlockEvent` drop events from a block that is no longer in the document (design D6)
 - [ ] 2.4 Write a dom-adapters test for a `Changed` listener that inserts text and then moves the caret, checking the DOM text is updated before the selection is restored, and run the model, core, dom-adapters and e2e test suites to check that no listener relied on nested events arriving first (design R10)
 
 ## 3. Core's `UndoRedoManager`
@@ -62,6 +62,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 - [ ] 4.2 Write tests that pin why `DataNodeAddedEvent`s from building a block must stay marked as initialization once steps are grouped by task (#211 tests the marking itself, including inputs that tools register). Their comments should explain it (design D13, R2):
   - should undo and redo a multi-change task that adds a block with text, emitting no `DataNodeRemoved` for its inputs on redo
   - should keep redo available after undoing a block removal, once the microtasks queued while re-adding the block have run
+  - should record no step and keep redo when `onModelUpdate` inserts a block without its `text` key and the block's tool creates `text` (design D13)
   - should undo a mid-paragraph Enter from `onModelUpdate` on its `TextRemoved`, and dispatch no event with `blockIndex` `-1` when the new block's construction microtask runs (design D6)
 - [ ] 4.3 Write tests for changes made from `onModelUpdate`, through a Core constructed with that callback (design D6):
   - should undo a listener's synchronous change in the same step as the user's change
@@ -90,7 +91,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should not clear the redo stack on remote changes or changes without a `userId`
   - should undo the whole Enter once when `onModelUpdate` calls `api.document.undo()` during its dispatch, through `Core` with the plugin registered
   - should record buffered operations before transforming the stacks against a remote operation
-  - should start a new step for typing after a remote operation, because the remote operation closed the open step
+  - should start a new step for typing after a remote operation in another paragraph, with a comment that this pins known limitation R15
   - should clear both stacks and reset the grouper on `core:document:replaced`
   - should send no operation for an input a tool creates for a block of a loaded document, with both stacks empty after `render()`
   - should keep a step with its remaining operations when a remote operation cancels its first one
