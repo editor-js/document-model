@@ -15,7 +15,7 @@ Every user action in the editor runs synchronously inside one browser task: a ke
 
 **There are two undo managers, and the default editor uses the other one.** `@editorjs/collaboration-manager` has its own undo: it turns model events into OT `Operation`s, batches them into `BatchedOperation`s with its own typing rule (`BatchedOperation.canAdd`) and a 500 ms debounce, and rebases its stacks against remote operations. It cancels `core:undo`/`core:redo` whenever it is registered, with or without a `collaborationServer`. The default `@editorjs/editorjs` bundle always registers it, so in the default editor core's manager never handles undo. Collaboration may later leave the default bundle, and core's manager would then take over. Users must not notice that switch, so both managers have to cut steps the same way.
 
-**This change builds on `add-data-node-operations` (#211)**, which is stacked on `fix-ot-client-convergence` (#210). It takes the following from #211 and doesn't specify them again:
+**This change builds on `add-data-node-operations` (#211)**, which is stacked on `fix-ot-client-convergence` (#210). It takes the following from #211 and doesn't specify them again, except for the two requirements D9 overrides:
 
 - `DataNodeAddedEvent.detail.isInitialization`, set for data nodes created while a `BlockNode` is constructed and for inputs a tool creates while its block's `BlockAdded` is dispatched (#211 D9), and kept through bubbling by `BaseDocumentEvent.withIndex()`; both managers skip marked events;
 - synchronous, attributed `DataNodeAdded` from `createDataNode` on a constructed block;
@@ -186,6 +186,8 @@ Collaboration already follows this rule for the events it handles: `#handleEvent
 `BlocksManager.render()` and `BlocksManager.clear()` dispatch a new `core:document:replaced` event (`DocumentReplacedCoreEvent` in `@editorjs/sdk`) after they replace the model's blocks. Both managers listen to it and reset: they clear both stacks, and the shared grouper drops its buffer and open step and cancels both timers. For collaboration this also covers the document the `OTClient` renders when it connects.
 
 Without it, a step recorded for the previous document is replayed against the new one. Today replaying a block step in core throws (D5). With the D5 fix, undo would insert a block from the previous document instead, so the reset has to land in the same change.
+
+**Two of #211's requirements are overridden here.** #211's core "Local undo of data node and value changes" and collaboration "Data node and value operations" promise that the redo stack is kept when a tool creates an input for a block of a loaded document. With the reset, loading clears both stacks. So this change carries MODIFIED copies of both requirements, which change only that case: a remote block still keeps the redo stack, and a loaded one ends with empty stacks. Because this change is archived after #211, the copies replace #211's text. Whenever #211 changes either requirement, the copies here must be refreshed from it, or that change is lost on archive.
 
 *Alternative considered: `BlocksManager` calls core's manager directly.* Rejected: collaboration's manager is a plugin and can't be reached that way, so the two managers would behave differently.
 
