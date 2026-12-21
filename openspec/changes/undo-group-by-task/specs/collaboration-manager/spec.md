@@ -127,3 +127,43 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 - **THEN** block 1 is removed with the remote insert and the text recorded before it is put back into block 0. This is a known limitation: block operations aren't transformed against text operations
 
 Implemented in `src/UndoRedoManager.ts`, `src/BatchedOperation.ts`, validated by `src/UndoRedoManager.spec.ts`, `src/BatchedOperation.spec.ts`.
+
+### Requirement: Data node and value operations
+The system SHALL convert a `DataNodeAddedEvent` that is not an initialization event into an `Insert` operation, a `DataNodeRemovedEvent` into a `Delete` operation, and a `ValueModifiedEvent` into a `Modify` operation, each addressed by the event's `DataIndex`. Insert and Delete SHALL carry the removed or added subtree as a one-element `payload` array, or an empty array when the node holds `undefined`, so that it survives JSON. Modify SHALL carry the new value as `payload` and the previous value as `prevPayload`, where either may be any JSON value. The system SHALL ignore `DataNodeAddedEvent`s marked as initialization events: it creates no operation, records nothing for undo, and does not transform the undo/redo stacks against them. `applyOperation` and `ot-server` SHALL convert an operation to model data through one shared helper that unwraps the payload of a `DataIndex` Insert/Delete, where an empty array means `undefined`.
+
+#### Scenario: Local value change is sent and recorded
+- **GIVEN** the local user calls `updateValue` for key `items.1.checked` on block 0, changing `false` to `true`
+- **WHEN** `CollaborationManager` handles the resulting `ValueModifiedEvent`
+- **THEN** it sends a `Modify` operation on `DataIndex(0, 'items.1.checked')` with `payload: true` and `prevPayload: false`, and records it as an undo step
+
+#### Scenario: Local array element insert is sent
+- **GIVEN** the local user creates a data node at `items.1` of block 0, whose `items` is an array
+- **WHEN** `CollaborationManager` handles the resulting `DataNodeAddedEvent`
+- **THEN** it sends an `Insert` operation on `DataIndex(0, 'items.1')` whose `payload` is a one-element array holding the serialized element
+
+#### Scenario: A value key created without initial data
+- **GIVEN** a tool registers the value key `caption` on an existing block without initial data
+- **WHEN** the `Insert` operation is sent and a peer applies it
+- **THEN** the key exists on both sides and holds `undefined`, not `null`, and neither serialized block has a `caption` field
+
+#### Scenario: Initialization events produce no operation
+- **GIVEN** a block is added, locally or by a remote operation
+- **WHEN** the `DataNodeAddedEvent`s dispatched during its construction reach `CollaborationManager`
+- **THEN** no operation is sent, nothing is added to the undo stack, and the undo/redo stacks are not transformed
+
+#### Scenario: Inputs a tool creates for a new block produce no operation
+- **GIVEN** a block without its `text` key is added, by the local user or by a remote operation
+- **WHEN** the block's tool creates `text` in its constructor as the local user
+- **THEN** no operation is sent, nothing is added to the undo stack, and the redo stack is kept
+
+#### Scenario: Inputs a tool creates for a loaded block produce no operation
+- **GIVEN** a document whose block lacks its `text` key is loaded with `api.blocks.render()`, for example by the `OTClient` on connect
+- **WHEN** the block's tool creates `text` in its constructor as the local user
+- **THEN** no operation is sent and nothing is added to the undo stack; both stacks are empty, because `render()` dispatches `core:document:replaced` ("Batching rapid local edits")
+
+#### Scenario: Remote data operations are applied
+- **GIVEN** a remote `Insert`, `Delete` or `Modify` operation on a `DataIndex`
+- **WHEN** `applyOperation` is called with it
+- **THEN** the model contains, or no longer contains, the subtree or value at that key, exactly as on the author's client
+
+Implemented in `src/CollaborationManager.ts`, validated by `src/CollaborationManager.spec.ts`.

@@ -170,6 +170,36 @@ The system SHALL provide `UndoRedoManager`, which batches consecutive model even
 
 Implemented in `src/components/UndoRedoManager.ts` (on top of `UndoStepGrouper` from `@editorjs/sdk`) and the `core:document:replaced` dispatch in `src/components/BlockManager.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
 
+### Requirement: Local undo of data node and value changes
+The system SHALL record local `DataNodeAddedEvent`, `DataNodeRemovedEvent` and `ValueModifiedEvent`s in `UndoRedoManager` and undo them by removing the node, re-inserting the recorded subtree, or restoring the previous value. It SHALL ignore `DataNodeAddedEvent`s marked as initialization events.
+
+#### Scenario: Undoing a value change without collaboration
+- **GIVEN** collaboration is not enabled and the local user toggles `items.0.checked` from `false` to `true`
+- **WHEN** `undo()` is called
+- **THEN** `items.0.checked` is `false` again
+
+#### Scenario: Initialization events are not recorded
+- **GIVEN** collaboration is not enabled
+- **WHEN** the local user inserts a block with data
+- **THEN** the recorded undo step contains the `BlockAddedEvent` only, not the block's initialization `DataNodeAddedEvent`s
+
+#### Scenario: Inputs a tool creates while its block is added are not recorded
+- **GIVEN** collaboration is not enabled, and Enter at the end of a paragraph adds a block with `data: {}`, whose tool creates the `text` input in its constructor
+- **WHEN** `undo()` and then `redo()` are called
+- **THEN** undo removes the whole block, and redo adds it back with one `text` input, with no `DataNodeRemovedEvent` for `text`
+
+#### Scenario: Inputs a tool creates for a remote block are not recorded
+- **GIVEN** core's `UndoRedoManager` handles undo, and its redo stack holds a step
+- **WHEN** a block without its `text` key is added by a remote user, and its tool creates `text` in its constructor as the local user
+- **THEN** no undo step is recorded for it, and the redo stack still holds the step
+
+#### Scenario: Inputs a tool creates for a loaded block are not recorded
+- **GIVEN** core's `UndoRedoManager` handles undo, and its undo and redo stacks hold steps
+- **WHEN** a document whose block lacks its `text` key is loaded with `api.blocks.render()`, and the block's tool creates `text` in its constructor as the local user
+- **THEN** both stacks are empty, because `render()` dispatches `core:document:replaced` ("Local undo/redo"), and no undo step is recorded for the input afterwards
+
+Implemented in `src/components/UndoRedoManager.ts`, validated by its co-located `.spec.ts` and an integration test through `Core`.
+
 ## ADDED Requirements
 
 ### Requirement: Undo and redo requested during a model dispatch

@@ -75,6 +75,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
 - [ ] 4.5 Write tests for replacing the document (design D9):
   - should do nothing on undo after `BlocksManager.render()` replaces the document
   - should do nothing on undo after `BlocksManager.clear()`
+  - should record no step for an input a tool creates for a block of a loaded document, with both stacks empty after `render()` (#211's scenario, modified here)
 - [ ] 4.6 Write a test that pins the formatting limitation (design R7): typing `**Hello**| world`, Enter and undo gives `**Hello world**`. Its comment should name the follow-up (fragments on `TextRemovedEvent`)
 
 ## 5. `CollaborationManager`
@@ -91,6 +92,7 @@ Start after `add-data-node-operations` (#211) and `fix-ot-client-convergence` (#
   - should record buffered operations before transforming the stacks against a remote operation
   - should start a new step for typing after a remote operation, because the remote operation closed the open step
   - should clear both stacks and reset the grouper on `core:document:replaced`
+  - should send no operation for an input a tool creates for a block of a loaded document, with both stacks empty after `render()`
   - should keep a step with its remaining operations when a remote operation cancels its first one
 - [ ] 5.2 Rebuild `CollaborationManager` batching on `UndoStepGrouper`: push the data-node and value operations from #211 like any other operation and skip events marked as initialization (design D8, D13), reorder `#handleEvent` to split on `userId` first: not local → flush and transform if there is an operation, then return; local outside replay and not initialization → clear redo; then return for events that don't become operations, without logging `Unknown event type` (design D10), push local operations, wrap a closed step in a `BatchedOperation` and `put` it, call `flush()` before `undo()`, `redo()` and `transformStacks()`, and reset on `core:document:replaced` (design D10, D12). Remove `#currentBatch`, `#putBatchToUndo` and the debounce from the manager
 - [ ] 5.3 Replace `BatchedOperation.canAdd` with the shared typing rule, and update `BatchedOperation.spec.ts` (design D11)
