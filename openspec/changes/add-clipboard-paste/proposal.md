@@ -73,4 +73,4 @@ None.
   - copying a selection inside one input with its formatting, so that it pastes back formatted;
   - tools handling paste themselves;
   - replacing empty blocks other than the default one ([#218](https://github.com/editor-js/document-model/issues/218));
-  - `insertMany` going on after a block that fails, a separate bug in core (design R13).
+  - `insertMany` going on after a block that fails, a separate bug in core ([#219](https://github.com/editor-js/document-model/issues/219), design R13).
