@@ -1,7 +1,6 @@
 {
   "name": "@editorjs/default-block-settings-plugin",
   "version": "0.0.0",
-  "packageManager": "yarn@4.0.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",

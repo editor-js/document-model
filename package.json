@@ -2,7 +2,7 @@
   "name": "@editorjs/document",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "yarn@4.0.1",
+  "packageManager": "yarn@4.19.0",
   "workspaces": [
     "packages/*",
     "packages/tools/*",
