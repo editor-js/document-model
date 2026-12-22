@@ -20,7 +20,7 @@ Editor.js v2 had per-block contenteditables and merged only on Backspace/Delete 
 - All merge rules in core, so the DOM adapter only maps events to calls.
 - Exactly one document-changing call per user action (plus the insert/split follow-up when typing or pressing Enter over a selection), all within one browser task.
 - Inline formatting survives the merge, including between different tools.
-- No new tool option, and no new API besides `BlocksAPI.merge` and the read-only `BlocksAPI.getTextKeys` it needs for the keyboard mapping (Decision 7).
+- No new tool option, and no new API besides `BlocksAPI.merge`, its range-removal part `BlocksAPI.removeRange` (Decision 10), and the read-only `BlocksAPI.getTextKeys` needed for the keyboard mapping (Decision 7).
 
 **Non-Goals:**
 
@@ -29,7 +29,7 @@ Editor.js v2 had per-block contenteditables and merged only on Backspace/Delete 
 - A two-step "turn a structured block into plain text first, merge on the next keypress" behaviour, and list-style structural clean-up (removing only `items.0`). Both need a tool-level hook; no tool in this repository needs it yet.
 - v2's whitespace/empty-tag special cases (`&nbsp;`, `<b></b>` before the caret) — those stem from v2 reading the DOM; v3 reads the model.
 - Word and line deletes at a block boundary. `deleteWordBackward`/`deleteSoftLineBackward`/`deleteHardLineBackward` at offset 0 (and their forward counterparts at the end) do a plain merge here; the expected follow-up also removes the word or line on the other side of the boundary (`Hello world` + `|Foo` → `Hello |Foo`).
-- Keeping more than the `export` field. A merge keeps only what the second block's `conversionConfig.export` carries; preserving the end block's other text fields (e.g. a quote's caption), and the tail of a non-exported input that a range ends in, is a follow-up that needs a multi-field export.
+- Keeping more than the `export` field. A merge keeps only what the end block's `conversionConfig.export` carries; preserving the end block's other text fields (e.g. a quote's caption), and the tail of a non-exported input that a range ends in, is a follow-up that needs a multi-field export.
 - Composition-specific handling. `insertCompositionText` over a cross-block selection follows the general rule in Decision 7, like `insertText`; everything else about composition stays a `@todo`.
 - Removing a block without text inputs at the **edge** of a selection. A model `Index` only lists text inputs, so a selection that starts or ends in an image or a delimiter doesn't tell the adapter that the block was selected. Such a block is kept, as today. Between the edges of a range it is removed.
 - Multi-client concurrency tests for merges.
@@ -52,6 +52,9 @@ interface BlocksAPI {
   merge(params: { block: number | string; userId?: string | number }): MergeResult;
   merge(params: { index: Index; userId?: string | number }): MergeResult;
 
+  /** Removes a range without joining its edge blocks (Decision 10) */
+  removeRange(params: { index: Index; userId?: string | number }): void;
+
   /** Data keys of the block's text inputs, in the order of its data in the model; [] for a block without text inputs */
   getTextKeys(params: { block: number | string }): string[];
 }
@@ -70,11 +73,11 @@ interface BlocksAPI {
 
 *Why `getTextKeys`:* the adapter has to know whether a neighbour has text inputs before choosing between `merge` and `delete` (Decision 7), and the DOM cannot tell it reliably. The existing `getData` needs a key, so nothing on `BlocksAPI` lists a block's text inputs today. `getTextKeys` is the same check `merge` validates with, exposed read-only; it throws for an unknown block, like `getData`.
 
-*No direction:* the second block is always converted into the first (Decision 3). Backspace at the start of B and Delete at the end of A delete the same boundary, so they give the same result and `merge` needs no direction parameter.
+*No direction:* the end block is always converted into the start block (Decision 3). Backspace at the start of B and Delete at the end of A delete the same boundary, so they give the same result and `merge` needs no direction parameter.
 
 ### 2. Algorithm
 
-Let the range start at `(A, keyA, s)` and end at `(B, keyB, e)` with `A < B`. For `{ block: b }`: `A = b - 1`, `keyA` = last text input of `A`, `s` = its length; `B = b`, `keyB` = first text input of `B`, `e = 0`.
+Let the range start at `(A, keyA, s)` and end at `(B, keyB, e)` with `A < B`: A is the **start block**, the block the range starts in, and B the **end block**, the one it ends in. For `{ block: b }`: `A = b - 1`, `keyA` = last text input of `A`, `s` = its length; `B = b`, `keyB` = first text input of `B`, `e = 0`.
 
 1. **Validate** (Decision 5) before any mutation, **take the ids** of A, B and each block strictly between them (by index range, not by segment, so blocks without text inputs — which produce no segments — are included), and **record whether A is empty** (Decision 4). Every later step addresses its block by id, which the model operations accept, so removing a block can't make a later step act on a shifted index.
 2. **Remove the range content in B**: remove `[0, e]` from `keyB` and empty B's other inputs listed in the range.
@@ -84,15 +87,17 @@ Let the range start at `(A, keyA, s)` and end at `(B, keyB, e)` with `A < B`. Fo
 6. **Otherwise convert B into A**: compute B's absorbed content (Decision 3) from B's **current** state, append it into `keyA` at `s` (Decision 6), and remove B. Junction → `(A, keyA, s)`.
 7. Return the junction.
 
+Steps 2–4 are the range removal that `removeRange` exposes on its own (Decision 10); `merge` runs the same code, then joins the edges.
+
 `merge` is built only from synchronous model operations — `removeText`, `insertText`, `format`, `unformat`, `removeBlock` — so, when it is called outside a model event dispatch, every event it causes is dispatched before it returns and the document is final when the caller gets the junction. It must not be built on `addBlock` or `convertBlock`, because a new block dispatches its `DataNodeAddedEvent`s from a microtask.
 
 Called from inside a model event listener, `merge` still changes the document at once and returns the right junction, but with #201 its events are queued and delivered after the current dispatch, so neither the "before it returns" guarantee nor keeping the caret (Decision 8) applies there.
 
 The adapter's follow-up insert or `split` runs in the same browser task, so #201 records it and the merge as one undo step: it closes a step with `setTimeout(0)`, after the task and its microtasks.
 
-### 3. The second block is converted into the first
+### 3. The end block is converted into the start block
 
-The first block survives with its id and tool, unless it was already empty (Decision 4); the second block is absorbed. What is absorbed is decided by the second block's tool through its existing `conversionConfig.export`, read from the model after step 2:
+The start block survives with its id and tool, unless it was already empty (Decision 4); the end block is absorbed. What is absorbed is decided by the end block's tool through its existing `conversionConfig.export`, read from the model after step 2:
 
 | `export` of B's tool | Absorbed content |
 |---|---|
@@ -126,10 +131,10 @@ If A was not empty and B has nothing to absorb (empty, or emptied by step 2), st
 A block **without text inputs** in the model (image, delimiter, embed — `getTextKeys` returns `[]`) is **unmergeable**: there is nothing to absorb from it and nothing to append into it. `merge` throws, leaving the document unchanged, when:
 
 - `{ block }` does not resolve to a block, or resolves to the first block;
-- `{ index }` is not a text index, or does not start and end in different blocks (single-block ranges stay on `TextAPI.remove`);
+- `{ index }` is not a text index, or does not start and end in different blocks (there is nothing to join in a single-block range; `removeRange` and `TextAPI.remove` cover it);
 - a segment of `{ index }` names a block that does not exist, a data key that is not a text input of its block, the same input twice, or a text range outside the input's length;
 - the segments of `{ index }` are not ordered by block;
-- the second block's tool is not registered, so its export is unknown;
+- the end block's tool is not registered, so its export is unknown;
 - either block to be joined has no text inputs (for `{ index }` both edges lie in text inputs by construction, so this can only happen with `{ block }`).
 
 All of this is checked in step 1, so a rejected call never leaves a partly changed document. The one failure that can't be checked in advance is an `export` function that throws in step 6: the error is passed on and the changes already made stay.
@@ -142,13 +147,13 @@ There is no `canMerge`: every failure condition is structural and visible to the
 
 ### 6. Appending with formatting hygiene
 
-`BlocksManager` gets an internal helper (not on `BlocksAPI`):
+`BlockMerger` (Decision 9) gets a private helper (not on `BlocksAPI`):
 
 ```ts
 appendTextContent(block: BlockIndexOrId, key: DataKey, offset: number, content: { value: string; fragments: InlineFragment[] }, userId): void
 ```
 
-`mergeBlocks` calls it with the block's id.
+`merge` calls it with the block's id.
 
 1. If `content.value` is empty, return.
 2. `model.insertText(userId, block, key, content.value, offset)`.
@@ -208,21 +213,47 @@ Two existing behaviours would move the caret wrongly around a merge or a neighbo
 - **Adapter-driven caret updates.** `appendTextContent` calls `insertText`, whose `TextAddedEvent` carries the merge's `userId`. The DOM adapter's model-to-DOM sync moves that user's caret to the end of the inserted text (`BlockToolAdapter#handleModelUpdateForContentEditableElement`) — so a programmatic `merge` would pull the local caret into the merged input even when it was in a block the merge never touched.
 - **Local block removal does not shift the local caret.** `EditorJSModel` adjusts the caret only for remote changes (`#updateUserCaretByRemoteChange`). After a local `removeBlock` of a block before the caret, the caret's `blockIndex` points one block too far. [#213](https://github.com/editor-js/document-model/pull/213) changes this by tying carets to blocks; until it lands the adapter has to do it, and afterwards doing so is harmless.
 
-**`BlocksAPI.merge` keeps the caret.** Before delegating to `BlocksManager.mergeBlocks`, the wrapper reads the caret of `userId` from the model and records the block id of each of its segments. This has to happen before the first mutation: the merge may remove the caret's block, and with #213 such a caret has no index any more. After the merge it re-sets that caret:
+**`merge` keeps the caret.** Before the first change, `BlockMerger.merge` reads the caret of `userId` from the model and records the block id of each of its segments. This has to happen before the first mutation: the merge may remove the caret's block, and with #213 such a caret has no index any more. After the merge it re-sets that caret:
 
 - to the same block ids, keys and offsets, with indexes re-resolved, when the caret lies in blocks the merge does not change, or in A at or before the junction while A survives;
 - to the junction otherwise — when it was in a removed block, in removed content, or in B (whose content moved or shifted);
-- not at all when the user has no caret.
+- not at all when the user has no caret. The DOM adapter doesn't give them one either: it skips the caret update for the current user's own text events while they have no text caret and the DOM selection is outside the editor, so the focus stays where it is.
 
-This is done in the core `BlocksAPI` wrapper, which already holds the model, so `BlocksManager` stays free of caret logic. It is scoped to `merge` on purpose: the same model-to-DOM caret update is what places the caret after typing and after undo/redo, so suppressing it in the adapter in general would break those.
+This lives in `BlockMerger`, next to the merge itself, so the snapshot and the restore can't be separated from it. It needs only the model, so it adds no Adapter dependency. It is scoped to `merge` and `removeRange` (Decision 10) on purpose: the same model-to-DOM caret update is what places the caret after typing and after undo/redo, so suppressing it in the adapter in general would break those.
 
 **The adapter re-sets the caret after removing a neighbour.** After `api.blocks.delete({ block: <neighbour id> })` (Decision 7), the adapter sets the caret explicitly to the same block id, key and offset it had before, resolving the block's index after the deletion. After `merge` it sets it to the junction, as before.
+
+### 9. Merging lives in its own component
+
+Merging is implemented in a new core component, `BlockMerger` (`packages/core/src/components/BlockMerger.ts`), not in `BlocksManager`. It is injectable and takes the model, `ToolsManager` and the config, like `BlocksManager`, and owns `merge` and `removeRange`, which the `BlocksAPI` methods of the same names delegate to.
+
+`getTextKeys` stays in `BlocksManager`, next to its other block reads (`getToolByIndex`, `getPluginData`): it is a general read of a block's text inputs, used by the DOM adapter for input order and by #214's paste for placement, not only for merging. `BlockMerger`'s planning reads the model directly and doesn't call it.
+
+*Why a separate class:* the merge is one self-contained unit — validation and planning of both forms, the absorbed content, appending without formatting bleed, and keeping the caret — that shares no state or helpers with the rest of `BlocksManager`, and would roughly double its size. Keeping it apart leaves `BlocksManager` with block lifecycle operations only and puts the whole merge, from caret snapshot to restore, in one place.
+
+*Why the caret logic is not in `BlocksAPI`:* `BlocksManager` must stay free of anything that depends on Adapters, to avoid the `BlocksManager → Adapter → EditorAPI → BlocksAPI → BlocksManager` cycle. Keeping the caret needs only the model, so `BlockMerger` can hold it without that risk, and `BlocksAPI.merge` stays a thin wrapper like `split` and `convert`.
+
+*Why `removeRange` is here too:* it is the first part of `merge` and shares its validation, planning and caret snapshot.
+
+*Not split further:* the append helper is general enough for #214's paste to reuse, but it stays private until a second caller needs it.
+
+### 10. Removing a range without joining its edges
+
+`removeRange({ index, userId? })` is steps 1–4 of `merge({ index })` on their own: validate, remove the text inside the range from both edge blocks, and remove the blocks strictly between them. It returns nothing, and it never joins or removes an edge block, even one that ends up empty or was empty before.
+
+*Why it is public:* block content pasted over a selection across blocks ([#214](https://github.com/editor-js/document-model/pull/214)) has to clear the selection but keep both edge blocks, because the pasted blocks go between them. `merge` can't be used for that: it converts the end block into the start block and drops what the export doesn't carry. Without this method the plugin would repeat the removal through `text.remove` and `blocks.delete`, without the up-front validation of the whole range.
+
+- **Empty edge blocks are the caller's decision.** Whether an emptied block should go depends on what is put in its place (paste removes an empty default block, `merge` removes a start block that was empty beforehand), so `removeRange` doesn't guess. `merge` records whether the start block was empty before it removes anything (Decision 4).
+- **A range within one block is accepted.** `merge` rejects one because there is nothing to join; here the range is simply removed, from one input or several, and the block stays.
+- **Validation** is the same as for `merge({ index })`, minus what only joining needs: different start and end blocks, and a registered tool for the end block. A rejected call leaves the document unchanged.
+
+**Caret.** `removeRange` has the problems Decision 8 describes, so it keeps the caret too, in the same way: recorded by block id before the first change, re-set after the last. Both edge blocks survive, so the rule is finer than for `merge`. The caret stays with the text around it: in place when nothing before it in its input was removed, moved back by the removed length when it was after the range in the end input. When its text or block was removed, or it is a selection reaching into the removed text, it is put at the range start.
 
 ## Risks / Trade-offs
 
 - **Browser differences around boundary events** → boundary detection relies on the collapsed DOM selection and the input type, not on the reported target range; covered by Playwright e2e on chromium and webkit (the browsers the e2e project runs).
-- **Caret races with adapter-side caret updates.** The adapter's model-to-DOM text sync moves the caret after `TextAddedEvent`. `BlocksAPI.merge` re-sets the caret after the merge's events (Decision 8), and the adapter sets it to the junction after `merge` returns, so the intended write is always last. Integration tests with real DOM adapters assert a caret in an untouched block stays put; e2e tests assert it lands at the junction on the keyboard.
-- **Unrendered neighbours.** Choosing between `merge` and `delete` from the model means a neighbour that has not finished rendering is merged like any text block; its DOM catches up when it renders from the merged model state.
+- **Caret races with adapter-side caret updates.** The adapter's model-to-DOM text sync moves the caret after `TextAddedEvent`. `BlocksAPI.merge` re-sets the caret after the merge's events (Decision 8), and the adapter sets it to the junction after `merge` returns, so the intended write is always last. E2e tests, which run the real DOM adapters, assert that a caret in an untouched block stays put, that it lands at the junction on the keyboard, and that a user without a caret isn't given one.
+- **Unrendered neighbours.** Choosing between `merge` and `delete` from the model means a neighbour that has not finished rendering is merged like any text block; the pending render of a merged or removed neighbour is dropped. `BlockRenderer` doesn't dispatch `BlockRemovedCoreEvent` for it, because the UI never got that block and removes blocks by index, so it would remove the next one.
 - **Formatting bleed at the junction** → explicit unformat-then-reformat step (Decision 6), covered by a test that merges into an input ending with a formatted run.
 - **Content outside the export is dropped.** A range ending in a quote's caption, or Backspace into a quote with a caption, drops what the quote's export does not carry. Same rule as `convert`, and v2's behaviour; worth stating in the `merge` docs. Acceptable for this change; a multi-field export is the follow-up (Non-Goals).
 - **Export functions lose formatting.** Tools that want formatting to survive a merge should use a key path. Documented on `conversionConfig.export`.

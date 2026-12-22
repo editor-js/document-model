@@ -200,22 +200,6 @@ describe('BlockRenderer (unit, mocked deps)', () => {
     });
 
     describe('BlockRemovedEvent handling', () => {
-      it('should dispatch BlockRemovedCoreEvent via EventBus', () => {
-        const event = new BlockRemovedEvent(
-          { blockIndex: 1 } as unknown as BlockIndex,
-          {
-            name: 'tool',
-            id: 'test-block-id' as BlockId,
-            data: {}
-          },
-          USER_ID,
-        );
-
-        void changedListener(event);
-
-        expect(eventBus.dispatchEvent).toHaveBeenCalled();
-      });
-
       it('should call destroyBlockToolAdapter with the block id', () => {
         const blockId = 'test-block-id' as unknown as BlockId;
         const event = new BlockRemovedEvent(
@@ -418,6 +402,36 @@ describe('BlockRenderer lifecycle', () => {
     expect(dispatchEvent).not.toHaveBeenCalled();
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(adapter.destroyBlockToolAdapter).toHaveBeenCalledWith('a');
+  });
+
+  it('should dispatch BlockRemovedCoreEvent once for a rendered block', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => Promise.resolve({}) }));
+
+    await emit(added('a'));
+    dispatchEvent.mockClear();
+
+    await emit(removed('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not dispatch BlockRemovedCoreEvent for a block that is still rendering', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => new Promise(() => undefined) }));
+
+    void emit(added('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it('should not dispatch BlockRemovedCoreEvent for a block that failed to render', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => Promise.reject(new Error('render failed')) }));
+
+    await emit(added('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).not.toHaveBeenCalled();
   });
 
   it('should not dispatch BlockAddedCoreEvent for a block removed while it renders', async () => {

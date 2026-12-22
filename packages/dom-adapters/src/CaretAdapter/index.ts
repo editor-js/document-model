@@ -207,7 +207,23 @@ export class CaretAdapter {
       return;
     }
 
-    const selectionRange = selection.getRangeAt(0);
+    this.updateIndex(this.getIndexForRange(selection.getRangeAt(0)));
+  }
+
+  /**
+   * Returns the model index of a DOM range without moving the caret: a text index with one segment per input
+   * the range touches, ordered from the range start to its end, or null when it touches no registered input.
+   * Accepts `beforeinput` target ranges (`StaticRange`) as well as selection ranges.
+   * @param range - DOM range to convert
+   */
+  public getIndexForRange(range: AbstractRange): Index | null {
+    /**
+     * A live Range is needed for clipping (`intersectsNode`); `beforeinput` target ranges are `StaticRange`s
+     */
+    const domRange = document.createRange();
+
+    domRange.setStart(range.startContainer, range.startOffset);
+    domRange.setEnd(range.endContainer, range.endOffset);
 
     const segments: Index[] = [];
 
@@ -216,7 +232,7 @@ export class CaretAdapter {
         continue;
       }
 
-      const textRange = getClippedTextRangeForInput(selectionRange, input);
+      const textRange = getClippedTextRangeForInput(domRange, input);
 
       if (textRange === null) {
         continue;
@@ -243,18 +259,10 @@ export class CaretAdapter {
     this.#sortCompositeSegmentsInDocumentOrder(segments);
 
     if (segments.length === 0) {
-      this.updateIndex(null);
-
-      return;
+      return null;
     }
 
-    if (segments.length === 1) {
-      this.updateIndex(segments[0]);
-
-      return;
-    }
-
-    this.updateIndex(Index.fromCompositeSegments(segments));
+    return Index.fromCompositeSegments(segments);
   }
 
   /**

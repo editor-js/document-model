@@ -2448,12 +2448,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0":
-  version: 1.2.0
-  resolution: "@editorjs/dom@npm:1.2.0"
+"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0, @editorjs/dom@npm:^1.2.1":
+  version: 1.2.1
+  resolution: "@editorjs/dom@npm:1.2.1"
   dependencies:
-    "@editorjs/helpers": "npm:^1.2.2"
-  checksum: 8dee6a76f3d211c7c37d0690d3714d44877b3f646c24aa3cfc82a449a18657179430624346f4ae42bd96f1d5d3b3fb712f900d534d1b13963e96670aee72dc98
+    "@editorjs/helpers": "npm:^1.2.3"
+  checksum: 4e0846784054b79abec3fe30a90bb794299e7288cdf82c3926564b85615d3ea053e250ff1c0955e759bb0d60901ce5cb683d7dd7aeaa17cc32511d2bbf803a41
   languageName: node
   linkType: hard
 
@@ -2713,14 +2713,14 @@ __metadata:
   linkType: soft
 
 "@editorjs/ui-kit@npm:^2.0.1":
-  version: 2.0.1
-  resolution: "@editorjs/ui-kit@npm:2.0.1"
+  version: 2.0.2
+  resolution: "@editorjs/ui-kit@npm:2.0.2"
   dependencies:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/caret": "npm:^1.1.0"
-    "@editorjs/dom": "npm:^1.2.0"
+    "@editorjs/dom": "npm:^1.2.1"
     "@editorjs/helpers": "npm:^1.2.3"
-  checksum: 67938dbe86b811a32dd10660664c18277f94f6769a692335bfb4a0721da9298992f596686540bd8f5641d74ca56c615c413eb2da4239a4af74f4955e50cbc6b4
+  checksum: 110aaa429a975fa52f86a29e25bde2808e3b72f530e536281b1394038998df29e5466265c93b8fa8de16c58bcded4fa8802d8d918d2782f951f76ccf1d549e1c
   languageName: node
   linkType: hard
 

@@ -487,6 +487,31 @@ export class BlocksManager {
   }
 
   /**
+   * Returns the data keys of a block's text inputs, in the order of the block's data in the model
+   * @param blockIndexOrId - position of the block in the document, or its id
+   * @throws Error if the block doesn't exist
+   */
+  public getTextKeys(blockIndexOrId: number | BlockId): string[] {
+    const blockIndex = this.#resolveExistingBlock(blockIndexOrId);
+
+    return Object.keys(this.#model.getBlockTextContent(blockIndex));
+  }
+
+  /**
+   * Resolves a block index or id, throwing when the block doesn't exist
+   * @param blockIndexOrId - position of the block in the document, or its id
+   */
+  #resolveExistingBlock(blockIndexOrId: number | BlockId): number {
+    const blockIndex = this.#model.resolveBlockIndex(blockIndexOrId as BlockIndexOrId);
+
+    if (blockIndex < 0 || blockIndex >= this.#model.length) {
+      throw new Error(`Block ${String(blockIndexOrId)} does not exist`);
+    }
+
+    return blockIndex;
+  }
+
+  /**
    * Returns block index where user caret is placed
    */
   #getCurrentBlockIndex(): number | undefined {

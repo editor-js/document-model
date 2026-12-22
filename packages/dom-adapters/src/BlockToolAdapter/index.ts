@@ -8,9 +8,11 @@ import {
   TextRemovedEvent
 } from '@editorjs/sdk';
 import type {
+  BlockId,
   BeforeInputUIEvent,
   BeforeInputUIEventPayload,
-  CoreConfig, EditorAPI
+  CoreConfig, EditorAPI,
+  MergeResult
 } from '@editorjs/sdk';
 import {
   BeforeInputUIEventName, BlockToolAdapter,
@@ -20,17 +22,59 @@ import { CaretAdapter } from '../CaretAdapter/index.js';
 import { FormattingAdapter } from '../FormattingAdapter/index.js';
 import {
   getAbsoluteRangeOffset,
-  getBoundaryPointByAbsoluteOffset,
-  getClippedTextRangeForInput,
-  isInputContainsOnlyEndOfSelection,
-  isInputContainsOnlyStartOfSelection,
-  isInputContainsWholeSelection,
-  isInputInBetweenSelection
+  getBoundaryPointByAbsoluteOffset
 } from '../utils/index.js';
 import { InputType } from './types/InputType.js';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { InputsRegistry } from '../InputsRegistry/index.js';
+
+/**
+ * A segment of a text index
+ */
+type TextSegment = TextIndex['segments'][number];
+
+/**
+ * Which block's adapter acts on a beforeinput event, and on what
+ */
+interface ResolvedBeforeInput {
+  /** Id of the block whose adapter acts */
+  actor: BlockId;
+  /** Caret position in the acting block, for a backward/forward delete with a collapsed selection */
+  caret?: {
+    /** Data key of the input holding the caret */
+    key: string;
+    /** Caret offset in the input */
+    offset: number;
+  };
+  /** Target range segments to act on, starting in the acting block */
+  segments: TextSegment[];
+}
+
+/**
+ * Beforeinput events already resolved by the first adapter that received them
+ */
+const resolvedBeforeInputs = new WeakMap<Event, ResolvedBeforeInput | null>();
+
+/**
+ * Delete types that remove content before a collapsed caret
+ */
+const BACKWARD_DELETE_TYPES: ReadonlySet<InputType> = new Set([
+  InputType.DeleteContentBackward,
+  InputType.DeleteWordBackward,
+  InputType.DeleteSoftLineBackward,
+  InputType.DeleteHardLineBackward,
+]);
+
+/**
+ * Delete types that remove content after a collapsed caret
+ */
+const FORWARD_DELETE_TYPES: ReadonlySet<InputType> = new Set([
+  InputType.DeleteContentForward,
+  InputType.DeleteWordForward,
+  InputType.DeleteSoftLineForward,
+  InputType.DeleteHardLineForward,
+]);
 
 /**
  * BlockToolAdapter is using inside Block tools to connect browser DOM elements to the model
@@ -168,310 +212,328 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
   }
 
   /**
-   * Check current selection and find all inputs that contain target ranges
-   * @param targetRanges - ranges to find inputs for
-   * @returns array of tuples containing data key and input element
-   */
-  #findInputsByRanges(targetRanges: StaticRange[]): [string, HTMLElement][] {
-    return Array.from(this.#attachedInputs.entries()).filter(([_, input]) => {
-      return targetRanges.some((range) => {
-        const startContainer = range.startContainer;
-        const endContainer = range.endContainer;
-        const isCollapsed = range.collapsed;
-
-        /**
-         * Case 1: Input is a native input — check if it has selection or is between selected inputs
-         */
-        if (input instanceof HTMLInputElement || input instanceof HTMLTextAreaElement) {
-          /**
-           * If this input has selection, include it
-           */
-          if (input.selectionStart !== null && input.selectionEnd !== null) {
-            return true;
-          }
-
-          /**
-           * Check if this input is between the range boundaries
-           */
-          const startPosition = startContainer.compareDocumentPosition(input);
-          const endPosition = endContainer.compareDocumentPosition(input);
-
-          const isBetween = (
-            Boolean(startPosition & Node.DOCUMENT_POSITION_FOLLOWING)
-            && Boolean(endPosition & Node.DOCUMENT_POSITION_PRECEDING)
-          );
-
-          return isBetween;
-        }
-
-        /**
-         * Case 2: Input is a contenteditable element — check if it's between start and end
-         */
-        if (input.isContentEditable) {
-          /**
-           * Case 2.1 — input contains either start  or end of selection
-           */
-          if (input.contains(startContainer) || input.contains(endContainer)) {
-            return true;
-          }
-
-          /**
-           * Case 2.2 — collapsed selection inside the input
-           */
-          if (isCollapsed) {
-            return input.contains(startContainer);
-          }
-
-          /**
-           * Case 2.3 — input is between start and end
-           */
-          const startPosition = startContainer.compareDocumentPosition(input);
-          const endPosition = endContainer.compareDocumentPosition(input);
-
-          const isBetween = (
-            Boolean(startPosition & Node.DOCUMENT_POSITION_FOLLOWING)
-            && Boolean(endPosition & Node.DOCUMENT_POSITION_PRECEDING)
-          );
-
-          return isBetween;
-        }
-
-        return false;
-      });
-    });
-  }
-
-  /**
-   * Handles 'beforeinput' event delegated from the blocks host element
-   * @param event - event containig necessary data
+   * Handles 'beforeinput' event delegated from the blocks host element.
+   *
+   * Every block adapter receives the event; exactly one acts on it:
+   * - for a backward/forward delete with a collapsed DOM selection, the adapter whose input holds the caret;
+   * - otherwise, the adapter whose block holds the start of the target range.
+   *
+   * The first adapter to receive the event decides which one, before any of them changes the document:
+   * the target range and the selection may point at replaced DOM nodes by the time later adapters see it.
+   * @param event - event containing necessary data
    */
   #processDelegatedBeforeInput(event: BeforeInputUIEvent): void {
-    const { targetRanges } = event.detail;
-    const inputs = this.#findInputsByRanges(targetRanges);
+    const payload = event.detail;
+    const inputType = payload.inputType as InputType;
 
-    if (inputs.length === 0) {
+    if (inputType.startsWith('format')) {
       return;
     }
 
-    inputs.forEach(([dataKey, input]) => {
-      this.#handleBeforeInputEvent(event.detail, input, dataKey);
-    });
-  }
+    let resolved = resolvedBeforeInputs.get(event);
 
-  /**
-   * Handles delete events in contenteditable element
-   * @param input - input element
-   * @param key - data key input is attached to
-   * @param range - target range for this input
-   * @param isRestoreCaretToTheEnd - by default caret is restored to the range start,
-   *                                 but sometimes (e.g. when inserting paragraph)
-   *                                 it should be restored to the end of the input
-   */
-  #handleDeleteInContentEditable(
-    input: HTMLElement,
-    key: string,
-    range: StaticRange,
-    isRestoreCaretToTheEnd: boolean = false
-  ): void {
-    /**
-     * Middle block in a cross-input selection: remove the whole block, not the same as removeText(0, length).
-     */
-    if (isInputInBetweenSelection(input, range)) {
-      this.#api.blocks.delete({ block: this.blockId });
+    if (resolved === undefined) {
+      resolved = this.#resolveBeforeInput(payload);
+      resolvedBeforeInputs.set(event, resolved);
+    }
 
+    if (resolved === null || resolved.actor !== this.blockId) {
       return;
     }
 
-    /**
-     * `beforeinput` exposes `StaticRange`; {@link getClippedTextRangeForInput} expects a `Range`
-     * so we can call `intersectsNode` and reuse the same clipping logic as the selection pipeline.
-     */
-    const docRange = document.createRange();
-
-    docRange.setStart(range.startContainer, range.startOffset);
-    docRange.setEnd(range.endContainer, range.endOffset);
-
-    const clipped = getClippedTextRangeForInput(docRange, input);
-
-    /**
-     * No overlap between the selection range and this `input`,
-     * so there is no text span to delete here. Unusual in this
-     * path: delete is usually for the field that owns the selection. Possible if `beforeinput` is
-     * tied to one block while the range only touches another (focus / event target mismatch), or a rare
-     * browser edge case.
-     */
-    if (clipped === null) {
+    if (resolved.caret !== undefined && this.#handleBoundaryDelete(inputType, resolved.caret.key, resolved.caret.offset)) {
       return;
     }
 
-    const [start, end] = clipped;
-    const removedText = this.#api.text.remove({
-      block: this.blockId,
-      key,
-      start,
-      end,
-    });
-
-    let newCaretIndex: number | null = null;
-
-    if (!isRestoreCaretToTheEnd) {
-      /**
-       * Default mode: place the caret where the deletion started.
-       * Applies when the input owns the start of the selection, or when
-       * the entire selection falls inside this input (whole-selection delete).
-       * Also covers the case where the input owns only the end of a cross-input
-       * selection — the remaining text has shifted to `start` (= 0 for a
-       * leading-edge clip), so that is the correct landing position.
-       */
-      newCaretIndex = start;
-    } else if (isInputContainsOnlyEndOfSelection(input, range)) {
-      /**
-       * InsertParagraph / split mode: the caller wants the caret at the end
-       * of the surviving text in the input that held the selection end.
-       */
-      newCaretIndex = end - removedText.length;
-    }
-
-    if (newCaretIndex !== null) {
-      this.#caretAdapter.updateIndex(
-        Index.text([{
-          blockIndex: this.#api.blocks.getIndexById(this.blockId),
-          dataKey: createDataKey(key),
-          textRange: [newCaretIndex, newCaretIndex],
-        }])
-      );
+    if (resolved.segments.length > 0) {
+      this.#handleRange(payload, resolved.segments);
     }
   }
 
   /**
-   * Handles beforeinput event from user input and updates model data
-   *
-   * We prevent beforeinput event of any type to handle it manually via model update
-   * @param payload - payload of input event
-   * @param input - input element
-   * @param key - data key input is attached to
+   * Decides which block's adapter acts on a beforeinput event, and on what
+   * @param payload - beforeinput payload
+   * @returns the acting block with the caret or range it acts on, or null when no adapter should act
    */
-  #handleBeforeInputEvent(payload: BeforeInputUIEventPayload, input: HTMLElement, key: string): void {
-    const { data, inputType, targetRanges } = payload;
-    const range = targetRanges[0];
-    const isFormattingInputType = inputType.startsWith('format');
+  #resolveBeforeInput(payload: BeforeInputUIEventPayload): ResolvedBeforeInput | null {
+    const inputType = payload.inputType as InputType;
+    const range = payload.targetRanges[0] as StaticRange | undefined;
+    const index = range === undefined ? null : this.#caretAdapter.getIndexForRange(range);
+    const segments: TextSegment[] = index instanceof TextIndex ? [...index.segments] : [];
 
-    let start: number;
+    if (BACKWARD_DELETE_TYPES.has(inputType) || FORWARD_DELETE_TYPES.has(inputType)) {
+      const caret = this.#findCollapsedDomCaret();
 
-    /**
-     * @todo support input merging
-     */
+      if (caret !== undefined) {
+        const caretBlockIndex = this.#api.blocks.getIndexById(caret.block);
 
-    /**
-     * In all cases (except formatting commands) we need to handle delete selected text if range is not collapsed.
-     */
-    if (!range.collapsed && !isFormattingInputType) {
-      this.#handleDeleteInContentEditable(input, key, range);
+        /**
+         * Not treated as crossing blocks: if the caret is not at an edge, only its own input's part of the range is used
+         */
+        return {
+          actor: caret.block,
+          caret: {
+            key: caret.key,
+            offset: caret.offset,
+          },
+          segments: segments.filter(segment => segment.blockIndex === caretBlockIndex && segment.dataKey === caret.key),
+        };
+      }
     }
 
-    switch (inputType as InputType) {
-      case InputType.InsertReplacementText:
-      case InputType.InsertFromDrop:
-      case InputType.InsertFromPaste: {
-        if (data !== undefined && input.contains(range.startContainer)) {
-          start = getAbsoluteRangeOffset(input, range.startContainer, range.startOffset);
+    const trimmed = this.#dropNextBlockStart(segments);
 
-          this.#api.text.insert({
-            text: data,
+    if (trimmed.length === 0) {
+      return null;
+    }
+
+    const actor = this.#api.blocks.getIdByIndex(trimmed[0].blockIndex);
+
+    if (actor === undefined) {
+      return null;
+    }
+
+    return {
+      actor,
+      segments: trimmed,
+    };
+  }
+
+  /**
+   * Removes the content of a target range and performs the input type's usual action where it started.
+   * A range across blocks is removed with one `merge`; a range within this block is removed input by input.
+   * @param payload - beforeinput payload
+   * @param segments - target range segments, starting in this block
+   */
+  #handleRange(payload: BeforeInputUIEventPayload, segments: TextSegment[]): void {
+    const [first] = segments;
+    const isCrossBlock = segments.some(segment => segment.blockIndex !== first.blockIndex);
+    const isCollapsed = segments.every(segment => segment.textRange[0] === segment.textRange[1]);
+
+    let junction: MergeResult;
+
+    if (isCrossBlock) {
+      junction = this.#api.blocks.merge({ index: Index.text(segments) });
+    } else {
+      segments.forEach(({ dataKey, textRange: [start, end] }) => {
+        if (end > start) {
+          this.#api.text.remove({
             block: this.blockId,
-            key,
+            key: dataKey as string,
             start,
+            end,
           });
         }
-        break;
-      }
+      });
+
+      junction = {
+        block: this.blockId,
+        key: first.dataKey as string,
+        offset: first.textRange[0],
+      };
+    }
+
+    if (!isCollapsed) {
+      this.#setCaret(junction);
+    }
+
+    this.#performFollowUp(payload, junction);
+  }
+
+  /**
+   * Performs an input type's usual action at a position, after the selected content was removed
+   * @param payload - beforeinput payload
+   * @param position - where the removed range started; may be in another block than this adapter's
+   */
+  #performFollowUp(payload: BeforeInputUIEventPayload, position: MergeResult): void {
+    const { data, inputType } = payload;
+
+    switch (inputType as InputType) {
       case InputType.InsertText:
       /**
        * @todo Handle composition events
        */
-      case InputType.InsertCompositionText: {
-        if (data !== undefined && input.contains(range.startContainer)) {
-          start = getAbsoluteRangeOffset(input, range.startContainer, range.startOffset);
-
+      case InputType.InsertCompositionText:
+      case InputType.InsertReplacementText:
+      case InputType.InsertFromDrop:
+      case InputType.InsertFromPaste: {
+        if (typeof data === 'string' && data.length > 0) {
           this.#api.text.insert({
             text: data,
-            block: this.blockId,
-            key,
-            start,
+            block: position.block,
+            key: position.key,
+            start: position.offset,
           });
         }
         break;
       }
 
-      case InputType.DeleteContent:
-      case InputType.DeleteContentBackward:
-      case InputType.DeleteContentForward:
-      case InputType.DeleteByCut:
-      case InputType.DeleteByDrag:
-      case InputType.DeleteHardLineBackward:
-      case InputType.DeleteHardLineForward:
-      case InputType.DeleteSoftLineBackward:
-      case InputType.DeleteSoftLineForward:
-      case InputType.DeleteEntireSoftLine:
-      case InputType.DeleteWordBackward:
-      case InputType.DeleteWordForward: {
-        /**
-         * We already handle delete above
-         */
-        break;
-      }
-
       case InputType.InsertParagraph:
-
-        /**
-         * In case of cross-input selection we don't need to split the block, just remove range
-         */
-        if (
-          (isInputContainsOnlyStartOfSelection(input, range) || isInputContainsWholeSelection(input, range))
-          && payload.isCrossInputSelection === false
-        ) {
-          start = getAbsoluteRangeOffset(input, range.startContainer, range.startOffset);
-
-          this.#handleSplit(key, start, start);
-        }
+        this.#handleSplit(position);
         break;
-      case InputType.InsertLineBreak:
+
+      default:
         /**
+         * Delete types have nothing to do after the removal
          * @todo handle insert linebreak for content editable elements
          */
-        break;
-      default:
     }
   }
 
   /**
-   * Splits the current block's data field at the specified index
-   * Removes selected range if it's not collapsed
-   * Sets caret to the beginning of the next block
-   * @param key - data key to split
-   * @param start - start index of the split
-   * @param end - end index of the selected range
+   * Returns where a collapsed DOM selection is, if it is in a registered input
+   * @returns block id, input key and offset of the caret, or undefined if the selection is not collapsed in an input
    */
-  #handleSplit(key: string, start: number, end: number): void {
-    const currentBlockIndex = this.#api.blocks.getIndexById(this.blockId);
+  #findCollapsedDomCaret(): (MergeResult & { block: BlockId }) | undefined {
+    const selection = document.getSelection();
 
-    /**
-     * Remove selected text if range is not collapsed
-     * @todo Maybe move to the API
-     */
-    if (start !== end) {
-      this.#api.text.remove({
-        block: this.blockId,
-        key,
-        start,
-        end,
-      });
+    if (selection === null || selection.rangeCount === 0 || !selection.isCollapsed || selection.anchorNode === null) {
+      return undefined;
     }
 
+    const node = selection.anchorNode;
+
+    for (const [block, key, input] of this.#inputsRegistry.entries()) {
+      if (input.contains(node)) {
+        return {
+          block,
+          key,
+          offset: getAbsoluteRangeOffset(input, node, selection.anchorOffset),
+        };
+      }
+    }
+
+    return undefined;
+  }
+
+  /**
+   * Handles a backward/forward delete with a collapsed caret at an edge of this block's input.
+   * Between inputs of this block, moves the caret; at the block edge, merges with the neighbour,
+   * or removes a neighbour without text inputs.
+   * @param inputType - backward or forward delete type
+   * @param key - input holding the caret
+   * @param offset - caret offset in the input
+   * @returns true if the caret was at an edge and the event is handled
+   */
+  #handleBoundaryDelete(inputType: InputType, key: string, offset: number): boolean {
+    const isBackward = BACKWARD_DELETE_TYPES.has(inputType);
+    const keys = this.#api.blocks.getTextKeys({ block: this.blockId });
+    const position = keys.indexOf(key);
+
+    if (isBackward
+      ? offset !== 0
+      : offset !== this.#api.text.get({
+        block: this.blockId,
+        key,
+      }).length) {
+      return false;
+    }
+
+    const neighbourKey = keys[isBackward ? position - 1 : position + 1] as string | undefined;
+
+    if (position !== -1 && neighbourKey !== undefined) {
+      this.#setCaret({
+        block: this.blockId,
+        key: neighbourKey,
+        offset: isBackward
+          ? this.#api.text.get({
+            block: this.blockId,
+            key: neighbourKey,
+          }).length
+          : 0,
+      });
+
+      return true;
+    }
+
+    const blockIndex = this.#api.blocks.getIndexById(this.blockId);
+    const neighbourIndex = isBackward ? blockIndex - 1 : blockIndex + 1;
+
+    if (neighbourIndex < 0 || neighbourIndex >= this.#api.blocks.getBlocksCount()) {
+      return true;
+    }
+
+    const neighbourId = this.#api.blocks.getIdByIndex(neighbourIndex)!;
+
+    if (this.#api.blocks.getTextKeys({ block: neighbourId }).length === 0) {
+      this.#api.blocks.delete({ block: neighbourId });
+      this.#setCaret({
+        block: this.blockId,
+        key,
+        offset,
+      });
+
+      return true;
+    }
+
+    this.#setCaret(this.#api.blocks.merge({ block: isBackward ? this.blockId : neighbourId }));
+
+    return true;
+  }
+
+  /**
+   * Drops a last segment that only touches the start of the next block, as a triple-click selection does:
+   * one collapsed at offset 0 of its block's first text input, when the range starts at offset 0 of its block's
+   * first text input, another segment is not collapsed, and no block without text inputs lies in between
+   * @param segments - target range segments
+   */
+  #dropNextBlockStart(segments: TextSegment[]): TextSegment[] {
+    if (segments.length === 0) {
+      return segments;
+    }
+
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    const previous = segments[segments.length - 2];
+    const rest = segments.slice(0, -1);
+    const firstKeyOf = (blockIndex: number): string | undefined => this.#api.blocks.getTextKeys({ block: blockIndex })[0];
+
+    if (
+      last.textRange[1] !== 0
+      || firstKeyOf(last.blockIndex) !== last.dataKey
+      || first.textRange[0] !== 0
+      || firstKeyOf(first.blockIndex) !== first.dataKey
+      || rest.every(segment => segment.textRange[0] === segment.textRange[1])
+    ) {
+      return segments;
+    }
+
+    for (let blockIndex = previous.blockIndex + 1; blockIndex < last.blockIndex; blockIndex++) {
+      if (this.#api.blocks.getTextKeys({ block: blockIndex }).length === 0) {
+        return segments;
+      }
+    }
+
+    return rest;
+  }
+
+  /**
+   * Places the current user's caret at a position
+   * @param position - block id, data key and offset
+   */
+  #setCaret(position: MergeResult): void {
+    this.#caretAdapter.updateIndex(
+      Index.text([
+        {
+          blockIndex: this.#api.blocks.getIndexById(position.block),
+          dataKey: createDataKey(position.key),
+          textRange: [position.offset, position.offset],
+        },
+      ])
+    );
+  }
+
+  /**
+   * Splits a block at a position and moves the caret to the beginning of the new block
+   * @param position - block id, data key and offset to split at
+   */
+  #handleSplit(position: MergeResult): void {
+    const blockIndex = this.#api.blocks.getIndexById(position.block);
+
     this.#api.blocks.split({
-      block: currentBlockIndex,
-      key,
-      offset: start,
+      block: position.block,
+      key: position.key,
+      offset: position.offset,
     });
 
     /**
@@ -480,13 +542,28 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
      */
     requestAnimationFrame(() => {
       this.#caretAdapter.updateIndex(
-        Index.text([{
-          blockIndex: currentBlockIndex + 1,
-          dataKey: createDataKey(key),
-          textRange: [0, 0],
-        }])
+        Index.text([
+          {
+            blockIndex: blockIndex + 1,
+            dataKey: createDataKey(position.key),
+            textRange: [0, 0],
+          },
+        ])
       );
     });
+  }
+
+  /**
+   * Checks if the current user has neither a text caret nor a DOM selection in the editor, e.g. when they type
+   * in a field outside it. A text change must not give them a caret then: it would take the focus from that field
+   * @param userId - user who made the change
+   */
+  #isUserOutsideEditor(userId: string | number | undefined): boolean {
+    if (userId !== this.config.userId || this.#api.selection.getCaret(userId)?.index instanceof TextIndex) {
+      return false;
+    }
+
+    return !this.config.holder.contains(document.getSelection()?.anchorNode ?? null);
   }
 
   /**
@@ -534,7 +611,7 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
 
     input.normalize();
 
-    if (newCaretIndex !== null) {
+    if (newCaretIndex !== null && !this.#isUserOutsideEditor(userId)) {
       this.#caretAdapter.updateIndex(
         Index.text([{
           blockIndex: blockIndex,

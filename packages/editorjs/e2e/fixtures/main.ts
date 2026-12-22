@@ -1,5 +1,6 @@
 import EditorJS from '../../src/index.js';
 import { DEFAULT_BLOCK_TEXT, DEFAULT_PLACEHOLDER } from './constants.js';
+import { FixtureParagraph, TestDelimiter, TestHeader, TestSlowHeader, TestTwoInputs } from './tools.js';
 
 /**
  * Block texts to mount. `?text=Alpha&text=Beta` gives a multi-block document; with no
@@ -9,6 +10,23 @@ import { DEFAULT_BLOCK_TEXT, DEFAULT_PLACEHOLDER } from './constants.js';
  */
 const params = new URLSearchParams(window.location.search);
 const texts = params.getAll('text');
+
+/**
+ * `?doc=<JSON>` mounts any blocks, e.g. `[{"type":"testHeader","data":{"text":"Title"}}]`, using the
+ * fixture tools registered below (a header-like tool, a two-input tool and a delimiter-like tool
+ * without text inputs). It takes precedence over `text`.
+ */
+const doc = params.get('doc');
+
+/**
+ * Block as passed in `?doc=`
+ */
+interface FixtureBlock {
+  /** Tool name */
+  type: string;
+  /** Block data */
+  data: Record<string, unknown>;
+}
 
 /**
  * Reaches the paragraph tool as `config.placeholder` (it is the default block tool),
@@ -55,11 +73,20 @@ for (let index = 1; index < requestedEditors; index++) {
 const editors = holders.map(holder => new EditorJS({
   holder,
   ...(placeholder !== '' ? { placeholder } : {}),
+  tools: {
+    paragraph: FixtureParagraph,
+    testHeader: TestHeader,
+    testSlowHeader: TestSlowHeader,
+    testTwoInputs: TestTwoInputs,
+    testDelimiter: TestDelimiter,
+  },
   data: {
-    blocks: (texts.length > 0 ? texts : [DEFAULT_BLOCK_TEXT]).map(text => ({
-      type: 'paragraph',
-      data: { text },
-    })),
+    blocks: doc !== null
+      ? JSON.parse(doc) as FixtureBlock[]
+      : (texts.length > 0 ? texts : [DEFAULT_BLOCK_TEXT]).map(text => ({
+          type: 'paragraph',
+          data: { text },
+        })),
   },
 }));
 
