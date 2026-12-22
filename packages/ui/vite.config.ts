@@ -5,7 +5,6 @@ import cssInjectedByJsPlugin from 'vite-plugin-css-injected-by-js';
 import postcssPreset from 'postcss-preset-env';
 // @ts-ignore -- seems to work fine
 import postcssNested from 'postcss-nested';
-import postcssApply from 'postcss-apply';
 
 export default defineConfig({
   plugins: [
@@ -48,7 +47,6 @@ export default defineConfig({
       plugins: [
         postcssNested(),
         postcssPreset(),
-        postcssApply(),
       ],
     },
   }

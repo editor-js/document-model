@@ -13,7 +13,6 @@
     "clear": "rm -rf dist && rm -f tsconfig.build.tsbuildinfo && rm -f tsconfig.tsbuildinfo"
   },
   "devDependencies": {
-    "@types/eslint": "^9.6.1",
     "@types/node": "^26.6.12",
     "eslint": "^9.24.0",
     "eslint-config-codex": "^2.0.3",
