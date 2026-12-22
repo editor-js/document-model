@@ -57,6 +57,7 @@ None.
 - `core`: new "Block merging" requirement (`BlocksAPI.merge`, both forms, conversion of the end block, empty and unmergeable blocks, junction, caret, `getTextKeys`) and "Range removal" requirement (`BlocksAPI.removeRange`); the "EditorAPI surface" requirement lists every `BlocksAPI` method, `merge`, `removeRange` and `getTextKeys` included. The "Block rendering lifecycle" requirement no longer dispatches `BlockRemovedCoreEvent` for a block that hasn't rendered: deleting before such a block would otherwise remove the next one from the page.
 - `sdk`: the "EditorAPI surface" requirement gains the `BlocksAPI.merge`, `removeRange` and `getTextKeys` signatures and the `MergeResult` type.
 - `dom-adapters`: the "Block-level DOM binding and input translation" requirement replaces per-adapter cross-block deletion with a single `merge` call, and adds the boundary Backspace/Delete mapping, including removal of neighbours without text inputs. Text events no longer give a caret to a user who is outside the editor, so a programmatic merge doesn't take the focus from another field.
+- `ui`: `BlocksUI` passes the drop position and text with `deleteByDrag` and drops the `insertFromDrop` after it, so that moving text by dragging puts it where it was dropped in every browser.
 
 ## Impact
 
@@ -68,6 +69,7 @@ None.
   - `packages/core/src/components/BlockRenderer.ts` — no removal event for a block the UI never got.
   - `packages/dom-adapters/src/BlockToolAdapter/index.ts` (and `CaretAdapter` for range → `Index`) — map events to `merge`; remove per-adapter cross-block slicing.
   - `packages/dom-adapters/src/utils/getAbsoluteRangeOffset.ts` — offsets of a caret anchored on an element.
+  - `packages/ui/src/Blocks/Blocks.ts`, and `drop` on `BeforeInputUIEventPayload` in `packages/sdk` — where a dragged selection was dropped.
   - Co-located Jest specs; Playwright e2e in `packages/editorjs/e2e/tests`.
 - **APIs**: three additive methods on `BlocksAPI` (`merge`, `removeRange`, read-only `getTextKeys`). No breaking changes, no tool changes required — `Paragraph` and `@editorjs/header` merge without opting in.
 - **Depends on**: `undo-group-by-task` ([#201](https://github.com/editor-js/document-model/pull/201)) for merges to undo as one step and for undo of the removed blocks to work at all. #201 builds on [#211](https://github.com/editor-js/document-model/pull/211), which builds on [#210](https://github.com/editor-js/document-model/pull/210).

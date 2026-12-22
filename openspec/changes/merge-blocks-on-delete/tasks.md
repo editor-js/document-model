@@ -56,7 +56,7 @@
 ## 8. Docs and verification
 
 - [x] 8.1 Add a "Merging blocks" section to `docs/input-handling.md` describing how cross-block and boundary deletions map to `BlocksAPI.merge` (and to `blocks.delete` for blocks without text inputs), the conversion of the second block, the empty-block rules, how the caret is kept, what happens to plugin data, that tools should save text inputs in the order they render them, and the reliance on `undo-group-by-task` for undo
-- [ ] 8.2 Check by hand in Chrome, Safari and Firefox (Playwright can't drive a native text drag): dragging a selection across blocks with the copy modifier leaves the source unchanged and inserts a copy; dragging it without the modifier removes it, joins its edge blocks and inserts it at the drop point
+- [x] 8.2 Check by hand in Chrome, Safari and Firefox (Playwright can't drive a native text drag): dragging a selection across blocks with the copy modifier leaves the source unchanged and inserts a copy; dragging it without the modifier removes it, joins its edge blocks and inserts it at the drop point
 - [x] 8.3 Run `yarn workspace @editorjs/core test`, `yarn workspace @editorjs/dom-adapters test`, `yarn workspace @editorjs/sdk test`, `yarn workspace @editorjs/editorjs test:e2e` and `yarn lint` across the affected workspaces; fix any fallout
 - [x] 8.4 Run `openspec validate merge-blocks-on-delete --type change` and fix any reported issues
 
@@ -84,3 +84,4 @@
 - [x] 11.2 Don't dispatch `BlockRemovedCoreEvent` for a block that is still rendering or failed to render; add an e2e test with a tool that renders slowly
 - [x] 11.3 Don't set the current user's caret after a text event while they have no text caret and the DOM selection is outside the editor; cover it with unit and e2e tests
 - [x] 11.4 Limit a delete with a collapsed caret that is not at an edge to the caret's input, not its block; cover it with unit and e2e tests
+- [x] 11.5 Move dragged text in one step on `deleteByDrag`, using the position and text of the native `drop` event: insert at the drop point, then remove the range; ignore the `insertFromDrop` that follows. Cover it with unit tests and with e2e tests that fire the browsers' events

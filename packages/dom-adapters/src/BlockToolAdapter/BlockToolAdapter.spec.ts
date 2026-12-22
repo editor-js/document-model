@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import 'reflect-metadata';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { BlockId, CoreConfig, EditorAPI, EventBus, MergeResult } from '@editorjs/sdk';
+import type { BlockId, CoreConfig, DropTarget, EditorAPI, EventBus, MergeResult } from '@editorjs/sdk';
 import { BeforeInputUIEventName, createDataKey, Index, TextAddedEvent, TextIndex } from '@editorjs/sdk';
 
 /**
@@ -103,7 +103,7 @@ interface Harness {
   /** Input elements by block id and key */
   inputs: Record<string, Record<string, HTMLElement>>;
   /** Dispatches a delegated beforeinput event */
-  fire: (inputType: string, range: AbstractRange, data?: string) => void;
+  fire: (inputType: string, range: AbstractRange, data?: string, drop?: DropTarget) => void;
   /** Last caret position set by the adapters, or undefined */
   lastCaret: () => CaretPosition | CaretPosition[] | undefined;
   /** Removes the holder and destroys the adapters */
@@ -159,6 +159,7 @@ function setup(blocks: FakeBlock[], mergeResult?: MergeResult & { removes?: stri
       delete: jest.fn(({ block }: { block: string }) => {
         blocks.splice(blocks.findIndex(candidate => candidate.id === block), 1);
       }),
+      removeRange: jest.fn(),
       split: jest.fn(),
     },
     text: {
@@ -213,7 +214,7 @@ function setup(blocks: FakeBlock[], mergeResult?: MergeResult & { removes?: stri
     api: api as unknown as Harness['api'],
     caretAdapter,
     inputs,
-    fire: (inputType, targetRange, data) => {
+    fire: (inputType, targetRange, data, drop) => {
       eventBus.dispatchEvent(Object.assign(new Event(`ui:${BeforeInputUIEventName}`), {
         detail: {
           data,
@@ -221,6 +222,7 @@ function setup(blocks: FakeBlock[], mergeResult?: MergeResult & { removes?: stri
           isComposing: false,
           targetRanges: [targetRange],
           isCrossInputSelection: true,
+          drop,
         },
       }));
     },
@@ -893,6 +895,208 @@ describe('DOMBlockToolAdapter', () => {
         block: 'b',
         key: 'text',
         start: 4,
+      });
+    });
+  });
+
+  describe('moving text by dragging', () => {
+    const paragraphs = (): FakeBlock[] => ['111', '222', '333'].map((text, i) => ({
+      id: 'abc'[i],
+      inputs: { text },
+    }));
+    const junction = {
+      block: 'a',
+      key: 'text',
+      offset: 1,
+      removes: ['b'],
+    };
+
+    /**
+     * Drags from "1|11" to "22|2" and drops at a position
+     * @param to - input and offset of the drop point
+     */
+    const move = (to: [HTMLElement, number]): void => {
+      harness.fire('deleteByDrag', range([harness.inputs.a.text, 1], [harness.inputs.b.text, 2]), '', {
+        range: range(to),
+        data: 'XY',
+      });
+    };
+
+    /**
+     * Segments passed to a range method of the API
+     * @param method - stubbed method
+     */
+    const segmentsOf = (method: jest.Mock): unknown => (method.mock.calls[0][0] as { index: TextIndex }).index.segments;
+
+    it('should insert at the drop point before merging, and put the caret after the text', () => {
+      harness = setup(paragraphs(), junction);
+      move([harness.inputs.c.text, 3]);
+
+      expect(harness.api.text.insert).toHaveBeenCalledTimes(1);
+      expect(harness.api.text.insert).toHaveBeenCalledWith({
+        text: 'XY',
+        block: 'c',
+        key: 'text',
+        start: 3,
+      });
+      expect(harness.api.text.insert.mock.invocationCallOrder[0]).toBeLessThan(harness.api.blocks.merge.mock.invocationCallOrder[0]);
+      expect(segmentsOf(harness.api.blocks.merge)).toMatchObject([{ textRange: [1, 3] }, { textRange: [0, 2] }]);
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 1,
+        dataKey: 'text',
+        textRange: [5, 5],
+      });
+    });
+
+    it('should keep the text when it is dropped into the rest of the end block', () => {
+      harness = setup(paragraphs(), junction);
+      harness.api.text.get.mockReturnValue('12XY');
+      move([harness.inputs.b.text, 3]);
+
+      expect(harness.api.text.insert).toHaveBeenCalledWith({
+        text: 'XY',
+        block: 'b',
+        key: 'text',
+        start: 3,
+      });
+      expect(segmentsOf(harness.api.blocks.merge)).toMatchObject([{ textRange: [1, 3] }, { textRange: [0, 2] }]);
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 0,
+        dataKey: 'text',
+        textRange: [4, 4],
+      });
+    });
+
+    it('should not put the caret past the merged text', () => {
+      harness = setup(paragraphs(), junction);
+      harness.api.text.get.mockReturnValue('12');
+      move([harness.inputs.b.text, 3]);
+
+      expect(harness.lastCaret()).toMatchObject({ textRange: [2, 2] });
+    });
+
+    it.each([0, 1])('should shift the removed range when the text is dropped before it, at offset %i of the start block', (offset) => {
+      harness = setup(paragraphs(), junction);
+      move([harness.inputs.a.text, offset]);
+
+      expect(harness.api.text.insert).toHaveBeenCalledWith(expect.objectContaining({
+        block: 'a',
+        start: offset,
+      }));
+      expect(segmentsOf(harness.api.blocks.merge)).toMatchObject([{ textRange: [3, 5] }, { textRange: [0, 2] }]);
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 0,
+        dataKey: 'text',
+        textRange: [offset + 2, offset + 2],
+      });
+    });
+
+    it('should do nothing when the text is dropped inside the dragged range', () => {
+      harness = setup(paragraphs());
+      harness.fire('deleteByDrag', range([harness.inputs.a.text, 1], [harness.inputs.c.text, 2]), '', {
+        range: range([harness.inputs.b.text, 0]),
+        data: 'XY',
+      });
+
+      expect(harness.api.text.insert).not.toHaveBeenCalled();
+      expect(harness.api.blocks.merge).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing when the text is dropped outside the inputs', () => {
+      harness = setup(paragraphs());
+
+      const outside = document.createRange();
+
+      outside.setStart(document.body, 0);
+      harness.fire('deleteByDrag', range([harness.inputs.a.text, 1], [harness.inputs.b.text, 2]), '', {
+        range: outside,
+        data: 'XY',
+      });
+
+      expect(harness.api.text.insert).not.toHaveBeenCalled();
+      expect(harness.api.blocks.merge).not.toHaveBeenCalled();
+    });
+
+    it('should keep the blocks apart when the text is dropped into an end block with several inputs', () => {
+      harness = setup([
+        {
+          id: 'a',
+          inputs: { text: '111' },
+        },
+        {
+          id: 'b',
+          inputs: {
+            text: '222',
+            caption: 'cap',
+          },
+        },
+      ]);
+      move([harness.inputs.b.caption, 1]);
+
+      expect(harness.api.blocks.merge).not.toHaveBeenCalled();
+      expect(segmentsOf(harness.api.blocks.removeRange)).toMatchObject([{ textRange: [1, 3] }, { textRange: [0, 2] }]);
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 1,
+        dataKey: 'caption',
+        textRange: [3, 3],
+      });
+    });
+
+    it.each([
+      ['before', 0, [3, 5], 2],
+      ['after', 5, [1, 3], 5],
+    ])('should move text within one input to a point %s it', (_, offset, [start, end], caret) => {
+      harness = setup([{
+        id: 'a',
+        inputs: { text: 'Hello' },
+      }]);
+
+      const input = harness.inputs.a.text;
+
+      harness.fire('deleteByDrag', range([input, 1], [input, 3]), '', {
+        range: range([input, offset]),
+        data: 'el',
+      });
+
+      expect(harness.api.text.insert).toHaveBeenCalledWith(expect.objectContaining({ start: offset }));
+      expect(harness.api.text.remove).toHaveBeenCalledWith({
+        block: 'a',
+        key: 'text',
+        start,
+        end,
+      });
+      expect(harness.lastCaret()).toMatchObject({ textRange: [caret, caret] });
+    });
+
+    it('should move text to an earlier input of the same block', () => {
+      harness = setup([{
+        id: 'a',
+        inputs: {
+          title: 'Title',
+          body: 'Body',
+        },
+      }]);
+
+      const { title, body } = harness.inputs.a;
+
+      harness.fire('deleteByDrag', range([body, 1], [body, 3]), '', {
+        range: range([title, 5]),
+        data: 'od',
+      });
+
+      expect(harness.api.text.insert).toHaveBeenCalledWith(expect.objectContaining({
+        key: 'title',
+        start: 5,
+      }));
+      expect(harness.api.text.remove).toHaveBeenCalledWith({
+        block: 'a',
+        key: 'body',
+        start: 1,
+        end: 3,
+      });
+      expect(harness.lastCaret()).toMatchObject({
+        dataKey: 'title',
+        textRange: [7, 7],
       });
     });
   });

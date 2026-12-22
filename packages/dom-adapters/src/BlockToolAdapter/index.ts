@@ -11,7 +11,9 @@ import type {
   BlockId,
   BeforeInputUIEvent,
   BeforeInputUIEventPayload,
-  CoreConfig, EditorAPI,
+  CoreConfig,
+  DropTarget,
+  EditorAPI,
   MergeResult
 } from '@editorjs/sdk';
 import {
@@ -33,6 +35,11 @@ import { InputsRegistry } from '../InputsRegistry/index.js';
  * A segment of a text index
  */
 type TextSegment = TextIndex['segments'][number];
+
+/**
+ * Block index, data key and offset of a position in a text input
+ */
+type TextPosition = [TextSegment['blockIndex'], TextSegment['dataKey'], number];
 
 /**
  * Which block's adapter acts on a beforeinput event, and on what
@@ -245,9 +252,17 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
       return;
     }
 
-    if (resolved.segments.length > 0) {
-      this.#handleRange(payload, resolved.segments);
+    if (resolved.segments.length === 0) {
+      return;
     }
+
+    if (payload.drop !== undefined) {
+      this.#handleMove(payload.drop, resolved.segments);
+
+      return;
+    }
+
+    this.#handleRange(payload, resolved.segments);
   }
 
   /**
@@ -315,16 +330,7 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     if (isCrossBlock) {
       junction = this.#api.blocks.merge({ index: Index.text(segments) });
     } else {
-      segments.forEach(({ dataKey, textRange: [start, end] }) => {
-        if (end > start) {
-          this.#api.text.remove({
-            block: this.blockId,
-            key: dataKey as string,
-            start,
-            end,
-          });
-        }
-      });
+      this.#removeWithinBlock(segments);
 
       junction = {
         block: this.blockId,
@@ -338,6 +344,126 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     }
 
     this.#performFollowUp(payload, junction);
+  }
+
+  /**
+   * Moves the dragged text to where it was dropped. The text is inserted before the dragged range is removed, so that
+   * a merge carries it along when it was dropped into the block that the merge removes.
+   * Does nothing when the drop point is not in a text input or lies inside the dragged range.
+   * @param drop - drop point and the dragged text
+   * @param segments - dragged range segments, starting in this block
+   */
+  #handleMove(drop: DropTarget, segments: TextSegment[]): void {
+    const index = this.#caretAdapter.getIndexForRange(drop.range);
+
+    if (!(index instanceof TextIndex)) {
+      return;
+    }
+
+    const [{ blockIndex, dataKey, textRange: [offset] }] = index.segments;
+    const first = segments[0];
+    const last = segments[segments.length - 1];
+    const block = this.#api.blocks.getIdByIndex(blockIndex)!;
+    const isBefore = this.#comparePositions([blockIndex, dataKey, offset], [first.blockIndex, first.dataKey, first.textRange[0]]) <= 0;
+    const isAfter = this.#comparePositions([blockIndex, dataKey, offset], [last.blockIndex, last.dataKey, last.textRange[1]]) >= 0;
+
+    if (!isBefore && !isAfter) {
+      return;
+    }
+
+    this.#api.text.insert({
+      text: drop.data,
+      block,
+      key: dataKey as string,
+      start: offset,
+    });
+
+    const length = drop.data.length;
+    const isInInputOf = (segment: TextSegment): boolean => segment.blockIndex === blockIndex && segment.dataKey === dataKey;
+    const [lastStart, lastEnd] = last.textRange;
+    const caret: MergeResult = {
+      block,
+      key: dataKey as string,
+      offset: offset + length - (!isBefore && isInInputOf(last) ? lastEnd - lastStart : 0),
+    };
+    const shifted = segments.map(segment => isBefore && isInInputOf(segment)
+      ? {
+          ...segment,
+          textRange: [segment.textRange[0] + length, segment.textRange[1] + length] as TextSegment['textRange'],
+        }
+      : segment);
+
+    if (first.blockIndex === last.blockIndex) {
+      this.#removeWithinBlock(shifted);
+      this.#setCaret(caret);
+
+      return;
+    }
+
+    const isInEndBlock = blockIndex === last.blockIndex;
+
+    /**
+     * A merge keeps only what the end block's tool exports. With several inputs, that may not be the one
+     * the text was dropped into, so the blocks are kept apart rather than losing the text
+     */
+    if (isInEndBlock && this.#api.blocks.getTextKeys({ block }).length > 1) {
+      this.#api.blocks.removeRange({ index: Index.text(shifted) });
+      this.#setCaret(caret);
+
+      return;
+    }
+
+    const junction = this.#api.blocks.merge({ index: Index.text(shifted) });
+
+    this.#setCaret(isInEndBlock
+      ? {
+          ...junction,
+          /**
+           * An export function may return a shorter text than the input had
+           */
+          offset: Math.min(junction.offset + caret.offset, this.#api.text.get({
+            block: junction.block,
+            key: junction.key,
+          }).length),
+        }
+      : caret);
+  }
+
+  /**
+   * Compares two text positions by their order in the document
+   * @param a - block index, data key and offset of the first position
+   * @param b - block index, data key and offset of the second position
+   * @returns a negative number when `a` is before `b`, a positive one when it is after, 0 when they are the same
+   */
+  #comparePositions(a: TextPosition, b: TextPosition): number {
+    if (a[0] !== b[0]) {
+      return a[0] - b[0];
+    }
+
+    if (a[1] !== b[1]) {
+      const keys = this.#api.blocks.getTextKeys({ block: a[0] });
+
+      return keys.indexOf(a[1] as string) - keys.indexOf(b[1] as string);
+    }
+
+    return a[2] - b[2];
+  }
+
+  /**
+   * Removes the text of a range within this block, input by input
+   * @param segments - range segments, all in this block
+   */
+  #removeWithinBlock(segments: TextSegment[]): void {
+    segments.forEach(({ dataKey, textRange: [start, end] }) => {
+      if (end > start) {
+        this.#api.text.remove({
+          block: this.blockId,
+          key: dataKey as string,
+          start,
+          end,
+        });
+      }
+    });
   }
 
   /**

@@ -538,4 +538,94 @@ test.describe('merging blocks', () => {
     await expect(page.locator('#outside')).toBeFocused();
     expect(await readCaret(page)).toBeUndefined();
   });
+
+  /**
+   * Playwright can't drive a native text drag, so these tests fire the events browsers fire for one.
+   * `insertFromDrop` targets the live selection, as Safari reports it, not the drop point
+   */
+  test.describe('moving text by dragging', () => {
+    /**
+     * Selects "1|11" to "22|2" and drops the selection at a text position
+     * @param page - Playwright page
+     * @param to - input index and offset of the drop point
+     */
+    const move = async (page: Page, to: [number, number]): Promise<void> => {
+      await select(page, [0, 1], [1, 2]);
+      await page.evaluate(([inputIndex, offset]) => {
+        const textOf = (index: number): Text => {
+          const input = document.querySelectorAll('[role="textbox"]')[index];
+
+          return document.createTreeWalker(input, NodeFilter.SHOW_TEXT).nextNode() as Text;
+        };
+        const target = textOf(inputIndex);
+        const point = document.createRange();
+
+        point.setStart(target, offset);
+
+        const { x, y, height } = point.getBoundingClientRect();
+        const source = textOf(0);
+        const dragged = document.getSelection()!.getRangeAt(0).cloneRange();
+        const dataTransfer = { getData: (type: string) => type === 'text/plain' ? 'XY' : '' };
+        const fire = (type: string, on: Node, props: object): void => {
+          const event = new Event(type, {
+            bubbles: true,
+            cancelable: true,
+          });
+
+          Object.entries(props).forEach(([name, value]) => Object.defineProperty(event, name, { value }));
+          (on.parentElement ?? document.querySelector('[role="textbox"]')!).dispatchEvent(event);
+        };
+
+        fire('dragstart', source, { dataTransfer });
+        fire('drop', target, {
+          dataTransfer,
+          clientX: x,
+          clientY: y + height / 2,
+        });
+        fire('beforeinput', source, {
+          inputType: 'deleteByDrag',
+          dataTransfer: null,
+          data: null,
+          getTargetRanges: () => [dragged],
+        });
+        fire('beforeinput', source, {
+          inputType: 'insertFromDrop',
+          dataTransfer,
+          data: null,
+          getTargetRanges: () => [document.getSelection()!.getRangeAt(0)],
+        });
+      }, to);
+    };
+
+    for (const [name, to, expected, caret] of [
+      ['into a block after it', [7, 3], ['12', '333', '444', '555', '666', '777', '888XY'], [6, 5]],
+      ['into the rest of its end block', [1, 3], ['12XY', '333', '444', '555', '666', '777', '888'], [0, 4]],
+      ['into the rest of its start block', [0, 0], ['XY12', '333', '444', '555', '666', '777', '888'], [0, 2]],
+    ] as [string, [number, number], string[], [number, number]][]) {
+      /**
+       * The last block is far enough down not to be covered by the inline toolbar
+       */
+      test(`moves a selection across blocks ${name}`, async ({ page }) => {
+        await mount(page, ['111', '222', '333', '444', '555', '666', '777', '888'].map(paragraph));
+        await move(page, to);
+
+        await expect.poll(() => readBlocks(page)).toEqual(expected.map(text => ({
+          type: 'paragraph',
+          text: { text },
+        })));
+        await expect(page.getByRole('textbox')).toHaveText(expected);
+        await expect.poll(() => readCaret(page)).toMatchObject([{
+          blockIndex: caret[0],
+          textRange: [caret[1], caret[1]],
+        }]);
+      });
+    }
+
+    test('leaves the document unchanged when the text is dropped inside the selection', async ({ page }) => {
+      await mount(page, ['111', '222', '333'].map(paragraph));
+      await move(page, [1, 1]);
+
+      await expect(page.getByRole('textbox')).toHaveText(['111', '222', '333']);
+    });
+  });
 });

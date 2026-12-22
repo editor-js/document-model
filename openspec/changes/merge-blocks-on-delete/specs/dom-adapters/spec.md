@@ -62,6 +62,21 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **WHEN** the `beforeinput` event fires
 - **THEN** only the two spaces are removed from the second input, and the first is unchanged
 
+#### Scenario: Moving a selection by dragging
+- **GIVEN** the paragraphs "111", "222" and "333", and a `deleteByDrag` event for "1|11" to "22|2" that carries a drop at the end of "333"
+- **WHEN** the event fires
+- **THEN** the dragged text is inserted at the drop point first, then the range is removed with `merge({ index })`, and the caret is placed after the inserted text
+
+#### Scenario: Moving a selection into the rest of its end block
+- **GIVEN** the same selection, dropped at the end of "222"
+- **WHEN** the event fires
+- **THEN** the merge carries the dropped text into the start block, and no text is lost; when the end block has several text inputs, `removeRange({ index })` is called instead of `merge`, so that text dropped into an input its export does not carry is kept
+
+#### Scenario: Dropping where the text can't go
+- **GIVEN** a `deleteByDrag` event whose drop is inside the dragged range or outside every text input
+- **WHEN** the event fires
+- **THEN** the document is unchanged
+
 #### Scenario: Caret anchored on the input element
 - **GIVEN** the DOM selection is collapsed on a block's input element after its last child, as `selection.collapse(input, input.childNodes.length)` leaves it
 - **WHEN** a `deleteContentBackward` event fires
