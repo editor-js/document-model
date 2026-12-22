@@ -29,13 +29,15 @@ jobs:
           node-version-file: '.nvmrc'
           registry-url: https://registry.npmjs.org/
 
-      - run: corepack enable
+      - run: npm install -g corepack@0.37.0 && corepack enable
 
       - name: Setup environment
         uses: ./.github/actions/setup
 
+      # Build serially: some packages rebuild (and clear) their dependencies' dist,
+      # so parallel builds can delete files another build is reading.
       - name: Build all packages
-        run: yarn workspaces foreach -Apt run build
+        run: yarn build
 
       - name: Publish changed packages
         env:

@@ -2,13 +2,12 @@
   "name": "@editorjs/editorjs",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "yarn@4.0.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
   "scripts": {
     "build": "yarn build:dependencies && yarn clear && tsc --build tsconfig.build.json",
-    "build:dependencies": "yarn workspaces foreach -Rp --topological-dev --from $npm_package_name --exclude $npm_package_name run build",
+    "build:dependencies": "yarn workspaces foreach -R --topological-dev --from $npm_package_name --exclude $npm_package_name run build",
     "build:declaration": "yarn build --emitDeclarationOnly",
     "lint": "eslint ./src ./e2e playwright.config.ts playwright.voiceover.config.ts",
     "lint:ci": "yarn lint --max-warnings 0",
@@ -40,7 +39,7 @@
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",
     "typescript": "^5.5.4",
-    "vite": "^5.4.11"
+    "vite": "^8.4.5"
   },
   "dependencies": {
     "@editorjs/bold": "workspace:^",

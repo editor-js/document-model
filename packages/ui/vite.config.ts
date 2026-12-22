@@ -21,11 +21,11 @@ export default defineConfig({
   ],
   build: {
     lib: {
-      entry: resolve(__dirname, 'src/index.ts'),
+      entry: resolve(import.meta.dirname, 'src/index.ts'),
       name: 'EditorUI',
       formats: ['es', 'cjs']
     },
-    rollupOptions: {
+    rolldownOptions: {
       external: [
         '@editorjs/dom',
         '@editorjs/helpers',
@@ -36,7 +36,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src')
+      '@': resolve(import.meta.dirname, 'src')
     }
   },
   css: {
@@ -51,8 +51,5 @@ export default defineConfig({
         postcssApply(),
       ],
     },
-  },
-  esbuild: {
-    target: 'esnext'
   }
 });
