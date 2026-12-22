@@ -21,8 +21,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
-    "@babel/core": "^7.29.0",
-    "@babel/preset-env": "^7.29.2",
+    "@babel/core": "^8.1.9",
+    "@babel/preset-env": "^8.1.5",
     "@guidepup/guidepup": "^0.29.2",
     "@guidepup/playwright": "^0.18.0",
     "@jest/globals": "^30.5.2",
