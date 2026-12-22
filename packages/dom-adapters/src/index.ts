@@ -9,6 +9,7 @@ import { EventBus } from '@editorjs/sdk';
 import { PluginType } from '@editorjs/sdk';
 import { DOMBlockToolAdapter } from './BlockToolAdapter/index.js';
 import { InputsRegistry } from './InputsRegistry/index.js';
+import { BlockPositions } from './BlockPositions/index.js';
 import type { BlockId } from '@editorjs/sdk';
 import { Container } from 'inversify';
 import { TOKENS } from './tokens.js';
@@ -58,8 +59,9 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
       .inTransientScope();
 
     /**
-     * Initialize singleton adapters
+     * Initialize singleton adapters. BlockPositions goes first, as the others rely on it having handled an event already
      */
+    this.#iocContainer.get(BlockPositions);
     this.#iocContainer.get(FormattingAdapter);
     this.#iocContainer.get(CaretAdapter);
   }
@@ -98,6 +100,7 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
 
     this.#safely('CaretAdapter', () => this.#iocContainer.get(CaretAdapter).destroy());
     this.#safely('FormattingAdapter', () => this.#iocContainer.get(FormattingAdapter).destroy());
+    this.#safely('BlockPositions', () => this.#iocContainer.get(BlockPositions).destroy());
   }
 
   /**

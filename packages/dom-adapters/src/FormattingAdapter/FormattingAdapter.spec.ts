@@ -5,6 +5,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import type { DataKey, EditorAPI, EventBus, InlineFragment, InlineTool, InlineToolName } from '@editorjs/sdk';
 import { CoreEventType, Index, TextFormattedEvent, TextUnformattedEvent } from '@editorjs/sdk';
 import type { CaretAdapter } from '../CaretAdapter/index.js';
+import type { BlockPositions } from '../BlockPositions/index.js';
 
 /**
  * The DOM helpers package ships extensionless ESM imports that Jest can't resolve
@@ -14,6 +15,8 @@ jest.unstable_mockModule('@editorjs/dom', () => ({
 }));
 
 const { FormattingAdapter } = await import('./index.js');
+
+const blockPositions = { getId: () => 'block' } as unknown as BlockPositions;
 
 /**
  * Adapter under test with handles on its stubs
@@ -44,7 +47,7 @@ function createAdapter(): LifecycleHarness {
     },
   } as unknown as EditorAPI;
 
-  const adapter = new FormattingAdapter(api, { findInput } as unknown as CaretAdapter, eventBus as EventBus);
+  const adapter = new FormattingAdapter(api, { findInput } as unknown as CaretAdapter, eventBus as EventBus, blockPositions);
 
   return {
     adapter,
@@ -135,6 +138,13 @@ function createHarness(text: string): Harness {
         return () => undefined;
       },
     },
+    blocks: {
+      getIndexById: () => 0,
+      getData: () => ({
+        value: text,
+        fragments,
+      }),
+    },
     text: {
       /**
        * Model semantics: whole fragments sharing a character with the range
@@ -145,7 +155,7 @@ function createHarness(text: string): Harness {
     },
   } as unknown as EditorAPI;
   const caretAdapter = { findInput: () => input } as unknown as CaretAdapter;
-  const adapter = new FormattingAdapter(api, caretAdapter, new EventTarget() as EventBus);
+  const adapter = new FormattingAdapter(api, caretAdapter, new EventTarget() as EventBus, blockPositions);
 
   adapter.attachTool(bold, createTool('b'));
   adapter.attachTool(italic, createTool('i'));

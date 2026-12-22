@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { CoreConfig, DataKey, EditorAPI } from '@editorjs/sdk';
 import { Index } from '@editorjs/sdk';
+import type { BlockPositions } from '../BlockPositions/index.js';
 
 /**
  * The DOM helpers package ships extensionless ESM imports that Node can't resolve
@@ -29,7 +30,7 @@ Object.assign(globalThis, { document: fakeDocument });
 interface Harness {
   adapter: InstanceType<typeof CaretAdapter>;
   unsubscribeCaret: jest.Mock;
-  getIdByIndex: jest.Mock;
+  getId: jest.Mock;
   emitCaretUpdate: (event: unknown) => void;
 }
 
@@ -43,7 +44,7 @@ const created: InstanceType<typeof CaretAdapter>[] = [];
  */
 function createAdapter(): Harness {
   const unsubscribeCaret = jest.fn();
-  const getIdByIndex = jest.fn(() => undefined);
+  const getId = jest.fn(() => undefined);
   let onCaretUpdate: (event: unknown) => void = () => undefined;
   const api = {
     selection: {
@@ -57,7 +58,6 @@ function createAdapter(): Harness {
         return unsubscribeCaret;
       }),
     },
-    blocks: { getIdByIndex },
   } as unknown as EditorAPI;
 
   const adapter = new CaretAdapter(
@@ -66,7 +66,8 @@ function createAdapter(): Harness {
       userId: 'user',
     } as Required<CoreConfig>,
     api,
-    new InputsRegistry()
+    new InputsRegistry(),
+    { getId } as unknown as BlockPositions
   );
 
   created.push(adapter);
@@ -74,7 +75,7 @@ function createAdapter(): Harness {
   return {
     adapter,
     unsubscribeCaret,
-    getIdByIndex,
+    getId,
     emitCaretUpdate: event => onCaretUpdate(event),
   };
 }
@@ -85,7 +86,7 @@ describe('CaretAdapter', () => {
   });
 
   it('should look up the input for the current user\'s model caret update', () => {
-    const { emitCaretUpdate, getIdByIndex } = createAdapter();
+    const { emitCaretUpdate, getId } = createAdapter();
 
     emitCaretUpdate({
       detail: {
@@ -98,7 +99,7 @@ describe('CaretAdapter', () => {
       },
     });
 
-    expect(getIdByIndex).toHaveBeenCalledWith(0);
+    expect(getId).toHaveBeenCalledWith(0);
   });
 
   it('should stop updating the model caret on selectionchange after destroy', () => {

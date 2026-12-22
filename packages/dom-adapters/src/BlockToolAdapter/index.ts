@@ -8,6 +8,7 @@ import {
   TextRemovedEvent
 } from '@editorjs/sdk';
 import type {
+  BlockId,
   BeforeInputUIEvent,
   BeforeInputUIEventPayload,
   CoreConfig, EditorAPI
@@ -31,6 +32,7 @@ import { InputType } from './types/InputType.js';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { InputsRegistry } from '../InputsRegistry/index.js';
+import { BlockPositions } from '../BlockPositions/index.js';
 
 /**
  * BlockToolAdapter is using inside Block tools to connect browser DOM elements to the model
@@ -47,6 +49,7 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
   #caretAdapter: CaretAdapter;
   #formattingAdapter: FormattingAdapter;
   #inputsRegistry: InputsRegistry;
+  #blockPositions: BlockPositions;
 
   /**
    * Editor API instance
@@ -61,6 +64,7 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
    * @param formattingAdapter - needed to render formatted text
    * @param registry - shared inputs registry
    * @param api - EditorJS API
+   * @param blockPositions - resolves block indexes of model events
    */
   constructor(
     @inject(TOKENS.EditorConfig) config: Required<CoreConfig>,
@@ -68,13 +72,15 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     caretAdapter: CaretAdapter,
     formattingAdapter: FormattingAdapter,
     registry: InputsRegistry,
-    @inject(TOKENS.EditorAPI) api: EditorAPI
+    @inject(TOKENS.EditorAPI) api: EditorAPI,
+    blockPositions: BlockPositions
   ) {
     super(config, api, eventBus);
 
     this.#caretAdapter = caretAdapter;
     this.#formattingAdapter = formattingAdapter;
     this.#inputsRegistry = registry;
+    this.#blockPositions = blockPositions;
     this.#api = api;
 
     /**
@@ -135,10 +141,9 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
 
     this.#inputsRegistry.register(this.blockId, key, input);
 
-    input.textContent = value;
-
-    fragments.forEach((fragment) => {
-      this.#formattingAdapter.formatElementContent(input, fragment);
+    this.#formattingAdapter.renderInput(input, {
+      value,
+      fragments,
     });
   }
 
@@ -503,48 +508,78 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
       return;
     }
 
-    const [start, end] = textRange!;
+    const content = this.#formattingAdapter.getInputContent(this.blockId, key);
 
-    const [startNode, startOffset] = getBoundaryPointByAbsoluteOffset(input, start);
-    const [endNode, endOffset] = getBoundaryPointByAbsoluteOffset(input, end);
+    /**
+     * The input is already removed from the model, and the event about it is on its way
+     */
+    if (content === undefined) {
+      return;
+    }
+
+    /**
+     * An input rendered from the model in this task may already contain the change, so it can't be applied on top
+     */
+    if (this.#formattingAdapter.isRendered(input)) {
+      this.#formattingAdapter.renderInput(input, content);
+    } else {
+      this.#patchInput(event, input);
+    }
+
+    if (action !== EventAction.Added) {
+      return;
+    }
+
+    /**
+     * The caret is stored in the current model, which may be ahead of the event
+     */
+    const newCaretIndex = Math.min(textRange![0] + data.length, content.value.length);
+
+    this.#caretAdapter.updateIndex(
+      Index.text([{
+        blockIndex: this.#api.blocks.getIndexById(this.blockId),
+        dataKey: createDataKey(key),
+        textRange: [newCaretIndex, newCaretIndex],
+      }]),
+      userId
+    );
+  };
+
+  /**
+   * Inserts or removes the event's text in the input
+   * @param event - text event
+   * @param input - input element
+   */
+  #patchInput(event: TextAddedEvent | TextRemovedEvent, input: HTMLElement): void {
+    const { action, index, data } = event.detail;
+    const [start, end] = index.textRange!;
+
     const range = new Range();
 
-    range.setStart(startNode, startOffset);
-
-    let newCaretIndex: number | null = null;
+    range.setStart(...getBoundaryPointByAbsoluteOffset(input, start));
 
     switch (action) {
-      case EventAction.Added: {
-        const text = data;
-        const textNode = document.createTextNode(text);
+      case EventAction.Added:
+        range.insertNode(document.createTextNode(data));
 
-        range.insertNode(textNode);
-
-        newCaretIndex = start + text.length;
         break;
-      }
-      case EventAction.Removed: {
-        range.setEnd(endNode, endOffset);
-
+      case EventAction.Removed:
+        range.setEnd(...getBoundaryPointByAbsoluteOffset(input, end));
         range.deleteContents();
 
         break;
-      }
     }
 
     input.normalize();
+  }
 
-    if (newCaretIndex !== null) {
-      this.#caretAdapter.updateIndex(
-        Index.text([{
-          blockIndex: blockIndex,
-          dataKey: createDataKey(key),
-          textRange: [newCaretIndex, newCaretIndex],
-        }]),
-        userId
-      );
-    }
-  };
+  /**
+   * Returns id of the block the event was dispatched for, even if the block has moved since
+   * @param blockIndex - block index from the event
+   */
+  protected override getEventBlockId(blockIndex: number): BlockId | undefined {
+    return this.#blockPositions.getId(blockIndex);
+  }
 
   /**
    * Handles model update events and updates DOM
