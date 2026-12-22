@@ -68,7 +68,7 @@ export function getClippedTextRangeForInput(selectionRange: Range, input: HTMLEl
   } else if (isInputInBetweenSelection(input, selectionRange)) {
     /**
      * Selection spans this input in the middle (anchors lie in other blocks).
-     * `getAbsoluteRangeOffset(input, input, …)` is not valid here: for a non-Text root it returns 0.
+     * Neither range boundary is inside it, so its whole text is covered.
      */
     start = 0;
     end = input.textContent?.length ?? 0;

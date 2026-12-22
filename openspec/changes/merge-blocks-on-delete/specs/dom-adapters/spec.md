@@ -3,7 +3,7 @@
 ### Requirement: Block-level DOM binding and input translation
 The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contenteditable element for a model data key, which intercepts `beforeinput` events and applies model text-add/remove events back into the DOM. A target range SHALL be treated as crossing blocks when its model `Index` has segments in more than one block, after dropping a last segment that only touches the start of the next block: one that is collapsed at offset 0 of its block's first text input, when the range starts at offset 0 of the first text input of its block, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's.
 
-For a backward or forward delete type with a collapsed DOM selection, the adapter whose input holds the caret SHALL act, whether or not the reported target range includes that input, and the event SHALL NOT be treated as crossing blocks. A range across several inputs of one block SHALL have its text removed from each of them without removing the block, and the caret placed at the start of the range. For every non-formatting input type, removing a selected range SHALL be followed by the type's usual action, if it has one, at the place where the range started. A block's first, last, previous and next text input SHALL be determined with `api.blocks.getTextKeys()`.
+For a backward or forward delete type with a collapsed DOM selection, the adapter whose input holds the caret SHALL act, whether or not the reported target range includes that input, and the event SHALL NOT be treated as crossing blocks. When that caret is not at an edge of its input, only the part of the target range inside that input SHALL be removed. A caret anchored on the input element itself, not on a text node, SHALL be read as the offset of the text before it. A range across several inputs of one block SHALL have its text removed from each of them without removing the block, and the caret placed at the start of the range. For every non-formatting input type, removing a selected range SHALL be followed by the type's usual action, if it has one, at the place where the range started. A block's first, last, previous and next text input SHALL be determined with `api.blocks.getTextKeys()`.
 
 Deletions that cross a block boundary — a target range spanning blocks, or a collapsed caret at the start of a block's first text input or the end of its last text input with a delete input type — SHALL be performed by exactly one adapter: through a single `api.blocks.merge()` call when the blocks on both sides have text inputs, after which the adapter SHALL place the caret at the returned junction, or through `api.blocks.delete({ block })` with the neighbouring block's id when that block has no text inputs, after which the adapter SHALL re-set the caret to the same block id, key and offset. Whether a neighbouring block has text inputs SHALL be decided from the model with `api.blocks.getTextKeys()`, not from the inputs registered in the DOM, which stay empty until the block has rendered. Adapters SHALL NOT clip cross-block ranges or join blocks themselves, and every follow-up after `merge()` SHALL address the block id it returns, since the merge may remove the acting adapter's own block.
 
@@ -57,6 +57,31 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **WHEN** the `beforeinput` event fires
 - **THEN** the adapter of the block holding the caret calls `api.blocks.merge({ block })` with its own block, and no text is removed from the previous paragraph
 
+#### Scenario: Word delete whose target range reaches another input of the block
+- **GIVEN** a block with the text inputs "Some title" and "  foo", the DOM selection collapsed at offset 2 of the second, and a `deleteWordBackward` event whose target range starts in the first
+- **WHEN** the `beforeinput` event fires
+- **THEN** only the two spaces are removed from the second input, and the first is unchanged
+
+#### Scenario: Moving a selection by dragging
+- **GIVEN** the paragraphs "111", "222" and "333", and a `deleteByDrag` event for "1|11" to "22|2" that carries a drop at the end of "333"
+- **WHEN** the event fires
+- **THEN** the dragged text is inserted at the drop point first, then the range is removed with `merge({ index })`, and the caret is placed after the inserted text
+
+#### Scenario: Moving a selection into the rest of its end block
+- **GIVEN** the same selection, dropped at the end of "222"
+- **WHEN** the event fires
+- **THEN** the range is removed with `merge({ index })` first, then the dragged text is inserted into the merged block at the matching position, or at the end of its text if that is shorter, so no text is lost even if the end block's export ignores its input; when the end block has several text inputs, `removeRange({ index })` is called instead of `merge`, so that text dropped into an input its export does not carry is kept
+
+#### Scenario: Dropping where the text can't go
+- **GIVEN** a `deleteByDrag` event whose drop is inside the dragged range or outside every text input
+- **WHEN** the event fires
+- **THEN** the document is unchanged
+
+#### Scenario: Caret anchored on the input element
+- **GIVEN** the DOM selection is collapsed on a block's input element after its last child, as `selection.collapse(input, input.childNodes.length)` leaves it
+- **WHEN** a `deleteContentBackward` event fires
+- **THEN** the caret is treated as being at the end of the text: the last character is removed and the block is not merged into the previous one
+
 #### Scenario: Delete at the end of a block
 - **GIVEN** the DOM selection is collapsed at the end of a block's last text input, the input type is the forward counterpart of a backward delete type, and the next block has a text input in the model
 - **WHEN** the `beforeinput` event fires
@@ -75,7 +100,7 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 #### Scenario: Backspace or Delete at the edge of the document
 - **GIVEN** the caret is at the start of the first block with a backward delete type, or at the end of the last block with a forward delete type
 - **WHEN** the `beforeinput` event fires
-- **THEN** the adapter makes no API call and the document is unchanged
+- **THEN** the adapter makes no API call that changes the document, and the caret stays where it was
 
 #### Scenario: Selection within one formatted input
 - **GIVEN** a target range inside a single text input whose start and end lie in different DOM text nodes because of inline formatting
@@ -100,11 +125,16 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 #### Scenario: Splitting a block on Enter
 - **GIVEN** the caret is within a bound input
 - **WHEN** an `insertParagraph` `beforeinput` event fires
-- **THEN** any selected text is removed — through `api.blocks.merge({ index })` when the selection spans blocks — `api.blocks.split` is called at the resulting caret position, and after the next animation frame the caret moves to offset `[0,0]` of the newly created next block
+- **THEN** any selected text is removed — through `api.blocks.merge({ index })` when the selection spans blocks — `api.blocks.split` is called at the resulting caret position, and after the next animation frame the caret moves to offset `[0,0]` of the first text input of the next block, whatever that input's key is
 
 #### Scenario: Model-to-DOM text sync
 - **GIVEN** a `TextAddedEvent` or `TextRemovedEvent` affects a bound input's data key
 - **WHEN** the event is received
 - **THEN** the adapter inserts/deletes DOM text nodes at the mapped boundary point, normalizes the node, and updates the caret index to the new position
+
+#### Scenario: Text added while the user is outside the editor
+- **GIVEN** the current user has no text caret and the DOM selection is outside the editor, for example in another field on the page
+- **WHEN** a `TextAddedEvent` of that user is received, as after a programmatic `merge`
+- **THEN** the DOM text is updated, but no caret is set and the focus stays where it is
 
 Implemented in `src/BlockToolAdapter/index.ts`, `src/BlockToolAdapter/types/InputType.ts`.

@@ -6,6 +6,21 @@ import { UIEventBase } from './UIEventBase.js';
 export const BeforeInputUIEventName = 'before-input';
 
 /**
+ * Where a drag was dropped, and the text it carries
+ */
+export interface DropTarget {
+  /**
+   * Collapsed DOM range at the drop point
+   */
+  range: AbstractRange;
+
+  /**
+   * Plain text of the dragged content
+   */
+  data: string;
+}
+
+/**
  * Payload of the BeforeInputUIEvent
  * Contains InlineToolbar HTML element
  */
@@ -36,6 +51,13 @@ export interface BeforeInputUIEventPayload {
    * Whether the selection is across multiple inputs
    */
   isCrossInputSelection: boolean;
+
+  /**
+   * Set for `deleteByDrag` when the content is moved within the same blocks holder.
+   * The handler of the event has to do the whole move: no `insertFromDrop` follows, because browsers
+   * report a wrong position for it, or lose it, once the removal has changed the document
+   */
+  drop?: DropTarget;
 }
 
 /**

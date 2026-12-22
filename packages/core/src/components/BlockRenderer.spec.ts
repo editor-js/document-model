@@ -57,7 +57,7 @@ jest.unstable_mockModule('../tools/ToolsManager', () => ({
 
 // Now import the modules (they will receive the mocks registered above)
 const { EditorJSModel } = await import('@editorjs/model');
-const { BlockAddedEvent, BlockRemovedEvent, EventBus } = await import('@editorjs/sdk');
+const { BlockAddedCoreEvent, BlockAddedEvent, BlockRemovedCoreEvent, BlockRemovedEvent, EventBus } = await import('@editorjs/sdk');
 const ToolsManager = (await import('../tools/ToolsManager')).default;
 const { BlockRenderer } = await import('./BlockRenderer.js');
 
@@ -72,6 +72,9 @@ describe('BlockRenderer (unit, mocked deps)', () => {
       changedListener = callback;
     }
   });
+
+  model.getBlockIndexById = jest.fn(() => 0);
+  model.getBlockId = jest.fn(() => undefined);
 
   const eventBus = new EventBus();
   // @ts-expect-error - Mock instance
@@ -200,22 +203,6 @@ describe('BlockRenderer (unit, mocked deps)', () => {
     });
 
     describe('BlockRemovedEvent handling', () => {
-      it('should dispatch BlockRemovedCoreEvent via EventBus', () => {
-        const event = new BlockRemovedEvent(
-          { blockIndex: 1 } as unknown as BlockIndex,
-          {
-            name: 'tool',
-            id: 'test-block-id' as BlockId,
-            data: {}
-          },
-          USER_ID,
-        );
-
-        void changedListener(event);
-
-        expect(eventBus.dispatchEvent).toHaveBeenCalled();
-      });
-
       it('should call destroyBlockToolAdapter with the block id', () => {
         const blockId = 'test-block-id' as unknown as BlockId;
         const event = new BlockRemovedEvent(
@@ -269,7 +256,8 @@ describe('BlockRenderer lifecycle', () => {
   }
 
   /**
-   * Creates a renderer whose model honours the abort signal, like a real EventTarget
+   * Creates a renderer whose model honours the abort signal, like a real EventTarget,
+   * and keeps the order of the blocks added and removed with `emit`
    * @param createTool - returns the tool instance for each added block
    */
   function setup(createTool: () => {
@@ -278,8 +266,11 @@ describe('BlockRenderer lifecycle', () => {
   }): Setup {
     let listener: ((event: unknown) => void | Promise<void>) | undefined;
     let listenerSignal: AbortSignal | undefined;
+    const order: string[] = [];
 
     const model = {
+      getBlockId: (index: number) => order[index],
+      getBlockIndexById: (id: string) => order.indexOf(id),
       addEventListener: jest.fn((_type: string, callback: (event: unknown) => void, options?: AddEventListenerOptions) => {
         listener = callback;
         listenerSignal = options?.signal;
@@ -309,6 +300,19 @@ describe('BlockRenderer lifecycle', () => {
     return {
       renderer,
       emit: async (event: unknown) => {
+        const { index, data } = (event as {
+          detail: {
+            index: { blockIndex: number };
+            data: { id: string };
+          };
+        }).detail;
+
+        if (event instanceof BlockAddedEvent) {
+          order.splice(index.blockIndex, 0, data.id);
+        } else if (order.includes(data.id)) {
+          order.splice(order.indexOf(data.id), 1);
+        }
+
         if (listenerSignal?.aborted === true) {
           return;
         }
@@ -418,6 +422,77 @@ describe('BlockRenderer lifecycle', () => {
     expect(dispatchEvent).not.toHaveBeenCalled();
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(adapter.destroyBlockToolAdapter).toHaveBeenCalledWith('a');
+  });
+
+  it('should dispatch BlockRemovedCoreEvent once for a rendered block', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => Promise.resolve({}) }));
+
+    await emit(added('a'));
+    dispatchEvent.mockClear();
+
+    await emit(removed('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not dispatch BlockRemovedCoreEvent for a block that is still rendering', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => new Promise(() => undefined) }));
+
+    void emit(added('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it('should not dispatch BlockRemovedCoreEvent for a block that failed to render', async () => {
+    const { emit, dispatchEvent } = setup(() => ({ render: () => Promise.reject(new Error('render failed')) }));
+
+    await emit(added('a'));
+    await emit(removed('a'));
+
+    expect(dispatchEvent).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['is still rendering', () => new Promise(() => undefined)],
+    ['failed to render', () => Promise.reject(new Error('render failed'))],
+  ])('should not count a block that %s in the indexes sent to the UI', async (_, renderFirst) => {
+    const renders = [renderFirst, () => Promise.resolve({}), () => Promise.resolve({})];
+    const { emit } = setup(() => ({ render: renders.shift()! }));
+
+    jest.mocked(BlockAddedCoreEvent).mockClear();
+    jest.mocked(BlockRemovedCoreEvent).mockClear();
+
+    void emit(added('unrendered', 0));
+    await emit(added('b', 1));
+    await emit(added('c', 2));
+    await emit(removed('c', 2));
+
+    expect(jest.mocked(BlockAddedCoreEvent).mock.calls.map(([{ index }]) => index)).toEqual([0, 1]);
+    expect(jest.mocked(BlockRemovedCoreEvent).mock.calls.map(([{ index }]) => index)).toEqual([1]);
+  });
+
+  it('should announce a block at the position it has when its render finishes', async () => {
+    let resolveRender: (value: unknown) => void = () => undefined;
+    const renders = [
+      () => Promise.resolve({}),
+      () => new Promise((resolve) => {
+        resolveRender = resolve;
+      }),
+    ];
+    const { emit } = setup(() => ({ render: renders.shift()! }));
+
+    await emit(added('a', 0));
+
+    const pending = emit(added('b', 1));
+
+    await emit(removed('a', 0));
+    jest.mocked(BlockAddedCoreEvent).mockClear();
+    resolveRender({});
+    await pending;
+
+    expect(BlockAddedCoreEvent).toHaveBeenCalledWith(expect.objectContaining({ index: 0 }));
   });
 
   it('should not dispatch BlockAddedCoreEvent for a block removed while it renders', async () => {

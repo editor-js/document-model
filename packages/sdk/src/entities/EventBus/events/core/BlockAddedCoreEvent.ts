@@ -22,7 +22,7 @@ export interface BlockAddedCoreEventPayload<UI = unknown> {
    */
   readonly ui: UI;
   /**
-   * Index of the added Block
+   * Index of the added Block among the rendered ones: Blocks that are still rendering or failed to render don't count
    */
   readonly index: number;
 }

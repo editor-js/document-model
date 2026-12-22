@@ -940,4 +940,40 @@ describe('BlocksManager (unit, mocked deps)', () => {
         .toThrow('does not have import configuration');
     });
   });
+
+  describe('.getTextKeys()', () => {
+    it('should return the keys of the block\'s text content in model order', () => {
+      jest.mocked(model.resolveBlockIndex).mockReturnValue(1);
+      jest.mocked(model.getBlockTextContent).mockReturnValue({
+        title: {
+          value: 'T',
+          fragments: []
+        },
+        'items.0.text': {
+          value: '1',
+          fragments: []
+        },
+      } as never);
+
+      expect(blocksManager.getTextKeys('b' as never)).toEqual(['title', 'items.0.text']);
+      expect(model.getBlockTextContent).toHaveBeenCalledWith(1);
+    });
+
+    it('should return [] for a block without text inputs', () => {
+      jest.mocked(model.resolveBlockIndex).mockReturnValue(0);
+      jest.mocked(model.getBlockTextContent).mockReturnValue({} as never);
+
+      expect(blocksManager.getTextKeys(0)).toEqual([]);
+    });
+
+    it.each([
+      ['an unknown id', -1, 'nope', 'Block nope does not exist'],
+      ['an index equal to the block count', BLOCKS_COUNT, BLOCKS_COUNT, `Block ${BLOCKS_COUNT} does not exist`],
+    ])('should throw for %s', (_, resolved, block, message) => {
+      jest.mocked(model.resolveBlockIndex).mockReturnValue(resolved);
+
+      expect(() => blocksManager.getTextKeys(block as never)).toThrow(message);
+      expect(model.getBlockTextContent).not.toHaveBeenCalled();
+    });
+  });
 });

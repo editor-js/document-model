@@ -17,6 +17,37 @@ _Block inserted → `BlockAddedEvent` → `BlockRenderer` creates adapter → to
 
 The `contenteditable` blocks holder is owned by `BlocksUI` (`@editorjs/ui`). It intercepts the browser `beforeinput` event, prevents its default, and re-dispatches it as `BeforeInputUIEvent` on the global `EventBus`. `DOMBlockToolAdapter` listens for this event and performs the actual model mutation (`insertText`, `removeText`, etc.).
 
+## Merging blocks
+
+Every block adapter receives each `BeforeInputUIEvent`. The first one to get it decides, before anything changes, which single adapter acts:
+
+- **Backward or forward delete with a collapsed caret** (`deleteContentBackward`, `deleteWordForward`, …): the adapter whose input holds the caret, whatever target range the browser reports.
+  - Between two inputs of one block, it only moves the caret to the neighbouring input.
+  - At the start of a block's first text input (backward) or the end of its last (forward), it calls `api.blocks.merge({ block })`, with its own block for a backward delete and with the next block for a forward one, then places the caret at the returned junction.
+  - If the neighbouring block has no text inputs (`api.blocks.getTextKeys()` returns `[]`), it calls `api.blocks.delete({ block })` for that block instead, and puts the caret back where it was.
+  - At the start of the first block or the end of the last one, it does nothing.
+- **Any other input type** (formatting types aside): the adapter whose block holds the start of the target range. It converts the range to an `Index` with `CaretAdapter.getIndexForRange()`.
+  - A range across blocks is removed with one `api.blocks.merge({ index })`.
+  - A range across several inputs of one block is removed input by input, and the block stays.
+  - The caret goes to where the range started, and the input type's usual action follows there: typed, pasted or dropped text is inserted, and Enter splits the block and moves the caret to the new block's first text input.
+  - A range that only reaches offset 0 of the next block's first input, as a triple-click selects, is treated as ending in the block it started in, so typing over a triple-clicked paragraph doesn't join it with the next block.
+- **Moving a selection by dragging** (`deleteByDrag` with `drop` in its payload): the same adapter does the whole move. It inserts the text at the drop point first, then removes the range. Text dropped into the block that a merge removes is inserted after the merge instead, because that block's tool may not export it.
+  - `BlocksUI` takes `drop` from the native `drop` event and doesn't pass on the `insertFromDrop` that follows. Once the document has changed, Safari reports a wrong position for that event, and Chrome and Firefox can lose it.
+  - A drop inside the dragged range or outside the text inputs changes nothing.
+
+First, last, previous and next inputs are taken from `api.blocks.getTextKeys()`, which reads the model in the order of the block's data. **Tools should save their text inputs in the order they render them.** The model is used instead of the registered DOM inputs, which stay empty until a block finishes rendering.
+
+`BlocksAPI.merge` (in the core `BlockMerger`) joins two blocks:
+
+- **The end block is converted into the start block.** The content picked by its tool's `conversionConfig.export` is appended at the junction, and the end block is removed. A key path keeps inline formatting, a function gives plain text, and without a conversion config the first text input is used. Formatting at the end of the start block doesn't spread over the appended text. What the export doesn't carry is dropped with the block.
+- **Empty blocks give way.** If the start block was empty before the merge, it is removed instead, and the end block keeps its tool. The removed block's per-block plugin data goes with it; the surviving block keeps its own.
+- **Blocks without text inputs can't be merged.** `merge` throws for them, leaving the document unchanged, and the adapter deletes them instead.
+- **The caret stays put.** `merge` uses only synchronous model operations, so every event is dispatched before it returns. `BlockMerger` records the caller's caret by block id first. Afterwards it puts the caret back, unless the caret was inside the joined blocks, in which case it goes to the junction. So a programmatic merge doesn't pull the caret into the merged input.
+
+`BlocksAPI.removeRange` does only the first part of `merge({ index })`: it removes the text in a range and the blocks between its edges, but never joins or removes the edge blocks. Use it to put something else between them, such as pasted blocks. It also accepts a range within one block. The caret stays with the text around it, or goes to the range start when that text was removed.
+
+Undo of a merge as one step relies on the `undo-group-by-task` change: until it lands, undo replays a merge as several steps.
+
 ## Caret & selection
 
 `CaretAdapter` listens to browser `selectionchange`, scans attached inputs, and builds an `Index` in document coordinates.
