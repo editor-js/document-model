@@ -153,6 +153,7 @@ Public API or architectural changes should be reflected in `docs/` (see the map 
 
 - CI runs per affected package (lint, unit tests, build, and mutation tests where configured) — only packages whose files (or dependencies) changed will run.
 - Make sure `yarn build`, `yarn test`, and `yarn lint` pass locally for any package you touched.
+- If you changed dependencies, run `yarn dedupe` and commit the updated `yarn.lock`. CI fails when `yarn dedupe --check` finds duplicates or `yarn constraints` reports a violation.
 - If your change is behavior-affecting, link the relevant OpenSpec change (or note that one wasn't needed and why).
 - Keep PRs scoped to one package/concern where possible, matching the existing commit convention.
 
