@@ -1377,13 +1377,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@babel/runtime@npm:^7.21.0":
-  version: 7.29.20
-  resolution: "@babel/runtime@npm:7.29.20"
-  checksum: 10/d9156a877b0abf1f50271f635e594c097849abb8b437f8b2d4549d1459e45da75aa5ee049c156529efc3161c7276b13e76777e3f5918cfe7cec2c47fe6c73b5d
-  languageName: node
-  linkType: hard
-
 "@babel/template@npm:^7.23.9, @babel/template@npm:^7.29.17, @babel/template@npm:^7.3.3":
   version: 7.29.17
   resolution: "@babel/template@npm:7.29.17"
@@ -1466,10 +1459,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/cascade-layer-name-parser@npm:^3.0.3":
+  version: 3.0.3
+  resolution: "@csstools/cascade-layer-name-parser@npm:3.0.3"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/39db9a1af76b87c5f50c2559a77217877209f6c9ffbd555fd8cb16e27ab2ac52263d4ce512f434592075e792c1e97066f1ebee50822b18980ffc2873dc7debc1
+  languageName: node
+  linkType: hard
+
 "@csstools/color-helpers@npm:^5.1.0":
   version: 5.1.0
   resolution: "@csstools/color-helpers@npm:5.1.0"
   checksum: 10/0138b3d5ccbe77aeccf6721fd008a53523c70e932f0c82dca24a1277ca780447e1d8357da47512ebf96358476f8764de57002f3e491920d67e69202f5a74c383
+  languageName: node
+  linkType: hard
+
+"@csstools/color-helpers@npm:^6.1.3":
+  version: 6.1.3
+  resolution: "@csstools/color-helpers@npm:6.1.3"
+  checksum: 10/38ea844344ff5898d4445e001706de76c0a3041d8a66aa401c33d7300558b8b4f0ff70be1ed134ae987fe2495eeb2dacc55941ab4d0e2f153336d37067acbca9
   languageName: node
   linkType: hard
 
@@ -1480,6 +1490,16 @@ __metadata:
     "@csstools/css-parser-algorithms": ^3.0.5
     "@csstools/css-tokenizer": ^3.0.4
   checksum: 10/06975b650c0f44c60eeb7afdb3fd236f2dd607b2c622e0bc908d3f54de39eb84e0692833320d03dac04bd6c1ab0154aa3fa0dd442bd9e5f917cf14d8e2ba8d74
+  languageName: node
+  linkType: hard
+
+"@csstools/css-calc@npm:^3.4.4":
+  version: 3.4.4
+  resolution: "@csstools/css-calc@npm:3.4.4"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/43fb1959b99cb115ead413dc5bb64016c3d4695b0473d1fd081487208682a23ffc2720cea5475f1ddae0fd06ade443bcd32cd19997a84fd2b0a256c593eb9001
   languageName: node
   linkType: hard
 
@@ -1496,12 +1516,34 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/css-color-parser@npm:^4.2.8":
+  version: 4.2.8
+  resolution: "@csstools/css-color-parser@npm:4.2.8"
+  dependencies:
+    "@csstools/color-helpers": "npm:^6.1.3"
+    "@csstools/css-calc": "npm:^3.4.4"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/eaa37eb9c2260349ba7a214ac729fe10ca645110d15d31fb6c44284dfa7b4e5dfd027341caf5e77b54f929e93fcd84f3b5d44fa9fccc22206682ca1716e640f9
+  languageName: node
+  linkType: hard
+
 "@csstools/css-parser-algorithms@npm:^3.0.5":
   version: 3.0.5
   resolution: "@csstools/css-parser-algorithms@npm:3.0.5"
   peerDependencies:
     "@csstools/css-tokenizer": ^3.0.4
   checksum: 10/e93083b5cb36a3c1e7a47ce10cf62961d05bd1e4c608bb3ee50186ff740157ab0ec16a3956f7b86251efd10703034d849693201eea858ae904848c68d2d46ada
+  languageName: node
+  linkType: hard
+
+"@csstools/css-parser-algorithms@npm:^4.0.3":
+  version: 4.0.3
+  resolution: "@csstools/css-parser-algorithms@npm:4.0.3"
+  peerDependencies:
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/9f52e61ea26575db567e48335d6e6b1c7685233c6e4214c0163bd3c1b1e4169787c8848089c338c728a5586c3e6c777b9b67766955bae444219098edb7c79e72
   languageName: node
   linkType: hard
 
@@ -1512,6 +1554,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/css-tokenizer@npm:^4.0.3":
+  version: 4.0.3
+  resolution: "@csstools/css-tokenizer@npm:4.0.3"
+  checksum: 10/6bd8a3100cd7b71f356074cd1419fbf93ce5b397c76f8c4953888d2f3fb8a59186813f2e2638d530028ae7a05f17c22607c69b4e059cb09702eeac688f7ad5f0
+  languageName: node
+  linkType: hard
+
+"@csstools/custom-function-parser@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "@csstools/custom-function-parser@npm:2.0.0"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/d51e59f92990349b8b4652d9cf01e61f6f41f834bc7011676ad658a73cc9ee3df798adf7b7fc93c7496d67cfc4e55c89de4bbbd682a42440de416f0b15b66534
+  languageName: node
+  linkType: hard
+
+"@csstools/generate-idents@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "@csstools/generate-idents@npm:1.0.0"
+  checksum: 10/8a706cf30065fe40cf2da3c5fe5c2f7d3386472acfa3260c36d323d1a4efc5852a8dbb9990f1f110a0fde2e33cbfbafc504603268fa64ba0f0cda5a8d1042312
+  languageName: node
+  linkType: hard
+
 "@csstools/media-query-list-parser@npm:^4.0.3":
   version: 4.0.3
   resolution: "@csstools/media-query-list-parser@npm:4.0.3"
@@ -1519,6 +1585,16 @@ __metadata:
     "@csstools/css-parser-algorithms": ^3.0.5
     "@csstools/css-tokenizer": ^3.0.4
   checksum: 10/ac4e34c21a1c7fc8b788274f316c29ff2f07e7a08996d27b9beb06454666591be9946362c1b7c4d342558c278c8e7d0e35655043e47a9ffd94c3fdb292fbe020
+  languageName: node
+  linkType: hard
+
+"@csstools/media-query-list-parser@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "@csstools/media-query-list-parser@npm:5.0.3"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+  checksum: 10/aa8e6193a772c7e2b11976904da7bf141e598d46a979f54b1325cff91e773c078bd815f82354ba8e74f86547bc0b9538e122ca121dcb4d16c08a0835438b656e
   languageName: node
   linkType: hard
 
@@ -1537,6 +1613,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-alpha-function@npm:^2.0.17":
+  version: 2.0.18
+  resolution: "@csstools/postcss-alpha-function@npm:2.0.18"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/f0b11514dff19c33ec5f327dd7ad404d3e335ebdb6cc1d39f8071a67514364366a1d4b4186582c2f918ecee51060b6018511ccc18bd9e16f770a8e4463e998ed
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-cascade-layers@npm:^5.0.2":
   version: 5.0.2
   resolution: "@csstools/postcss-cascade-layers@npm:5.0.2"
@@ -1546,6 +1637,18 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/9b73c28338f75eebd1032d6375e76547f90683806971f1dd3a47e6305901c89642094e1a80815fcfbb10b0afb61174f9ab3207db860a5841ca92ae993dc87cbe
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-cascade-layers@npm:^6.0.2":
+  version: 6.0.2
+  resolution: "@csstools/postcss-cascade-layers@npm:6.0.2"
+  dependencies:
+    "@csstools/selector-specificity": "npm:^6.0.1"
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/be6b7e3b18df2f96a4d69217b9200b1a14d2cd7d607f19ba89e1d3f29ca4a9a0ecdf295a10f2e6599e08e31b3f167022faf6c0f3384b81b3639f6466fa2c5e5c
   languageName: node
   linkType: hard
 
@@ -1564,6 +1667,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-color-function-display-p3-linear@npm:^2.0.17":
+  version: 2.0.17
+  resolution: "@csstools/postcss-color-function-display-p3-linear@npm:2.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/f35863bf08c410097357112c9b233f4f515e1dc03c6a94d6d9956993a4f7e3834cf79810c08c89314848d3955af3237f1e0e482ebb9894b4f53207ac58501839
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-color-function@npm:^4.0.12":
   version: 4.0.12
   resolution: "@csstools/postcss-color-function@npm:4.0.12"
@@ -1576,6 +1694,21 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/b13563a097966f9f670544e7f76abe8d170a59d09c5e7bd26533daf5b6bffcc74a82e694d5d970326299b5fa70c52972d9aeabe5dbd2fd90a3322668d4aa3e74
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-color-function@npm:^5.0.16":
+  version: 5.0.17
+  resolution: "@csstools/postcss-color-function@npm:5.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/94bcdf391aad0736fc14557e255651650597664ad64d8c3267ed165cc93af00a72f996f37be54c71a457eb8b7599c4adf85d88d15c0f8c3f0b159b1095984786
   languageName: node
   linkType: hard
 
@@ -1594,6 +1727,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-color-mix-function@npm:^4.0.17":
+  version: 4.0.17
+  resolution: "@csstools/postcss-color-mix-function@npm:4.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/43a68e4b716a186329c02ee411e55a4098aa9eb6cc33439affa5e61b4bc01c08c71dbac8c0c516155651ebfd8a24148efd3aed5618a4b60a910950e5a26180e2
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-color-mix-variadic-function-arguments@npm:^1.0.2":
   version: 1.0.2
   resolution: "@csstools/postcss-color-mix-variadic-function-arguments@npm:1.0.2"
@@ -1609,6 +1757,33 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-color-mix-variadic-function-arguments@npm:^2.0.17":
+  version: 2.0.17
+  resolution: "@csstools/postcss-color-mix-variadic-function-arguments@npm:2.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/9b6c8cc357967e49f8aa19418636bc51ca2680feb0f05330a515a7a53a2cf15c8d15b8d96ab13228d6f9441ef53acee303ec29a5d49a43ed8f0fdae5c5f4322c
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-container-rule-prelude-list@npm:^1.0.5":
+  version: 1.0.5
+  resolution: "@csstools/postcss-container-rule-prelude-list@npm:1.0.5"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/3eba920f09370db40ef1354745187063f7a47fba6702a5e234e212918ae05d8db6dd10777220d6d72bb06bed21788986df22008af7b377e9f9c6afa21c3e2b3c
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-content-alt-text@npm:^2.0.8":
   version: 2.0.8
   resolution: "@csstools/postcss-content-alt-text@npm:2.0.8"
@@ -1620,6 +1795,20 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/a69e1daf2fddd4cfb46806a7e5888b9138d498e173b15040d27d963a3d66aaaed9097a780291229e5dafaf8292443b4adcb329d4f1a4fb7d3f04ef2edd798c12
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-content-alt-text@npm:^3.0.9":
+  version: 3.0.9
+  resolution: "@csstools/postcss-content-alt-text@npm:3.0.9"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/00dd47b2dacec9fc338a6e5d2343e422ffd73a7c228bdd351cbd62f4e8a664df62530cb73259eb18e46ea1c081570bc0c99fc00a0534dbd580007ac023f39c37
   languageName: node
   linkType: hard
 
@@ -1638,6 +1827,37 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-contrast-color-function@npm:^3.0.17":
+  version: 3.0.17
+  resolution: "@csstools/postcss-contrast-color-function@npm:3.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/40a4b15407b80a87671925f9b98938d84b9a72e89672bb3a81f925d7d01c339a8265bae7db12804c4b4744054c1eafcbc32098a101fd20ea976874007444bba5
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-custom-functions@npm:^1.1.0":
+  version: 1.1.0
+  resolution: "@csstools/postcss-custom-functions@npm:1.1.0"
+  dependencies:
+    "@csstools/cascade-layer-name-parser": "npm:^3.0.3"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/custom-function-parser": "npm:^2.0.0"
+    "@csstools/generate-idents": "npm:^1.0.0"
+    "@csstools/utilities-for-property-registrations": "npm:^1.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/5400a2df20930b658635b540273508965dcc5740a0132091765513d5efc865d854f683f2398d0ae74a93f087f063dc5f0d228c356535c8a4432d375e7fb1f89f
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-exponential-functions@npm:^2.0.9":
   version: 2.0.9
   resolution: "@csstools/postcss-exponential-functions@npm:2.0.9"
@@ -1648,6 +1868,28 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/80d5847d747fc67c32ee3ba49f9c9290654fb086c58b2f13256b14124b7349dac68ba8e107f631248cef2448ca57ef18adbbbc816dd63a54ba91826345373f39
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-exponential-functions@npm:^3.0.10":
+  version: 3.0.10
+  resolution: "@csstools/postcss-exponential-functions@npm:3.0.10"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/5c17e73158914320d50dbb9596c44b508a0cc194b8711b89d309b5e4c57a90aa29ff322df55d72ac148439334c498db88af45665deb93d77e61c6c4244079f78
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-fit-tolerance-property@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "@csstools/postcss-fit-tolerance-property@npm:1.0.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/816e4370a6df32dec79da0a9a8a4d558df67ff8c5b50303a8000c954b3180f0184b296a06ca11ffd299b60b6e6c84809fdff535685b280dbdc0811907f808449
   languageName: node
   linkType: hard
 
@@ -1663,6 +1905,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-font-format-keywords@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "@csstools/postcss-font-format-keywords@npm:5.0.0"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/29e865ea10678a62d13c05a44563d02d6134271f7ce04c9b8b780cb485835bb60fc9b071a9300bf5eda05cc235adb71cdcf309eff0cfc55b6ecb768651451ea3
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-font-width-property@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "@csstools/postcss-font-width-property@npm:1.0.0"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/c47a552d47b85f69f26056fc12217a1da0969963b6ea86fd12b177c13e502a60516f4df6601bff29beb0a0cc471986aa585bc858027337ec3df5378c1b631004
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-gamut-mapping@npm:^2.0.11":
   version: 2.0.11
   resolution: "@csstools/postcss-gamut-mapping@npm:2.0.11"
@@ -1673,6 +1938,19 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/be4cb5a14eef78acbd9dfca7cdad0ab4e8e4a11c9e8bbb27e427bfd276fd5d3aa37bc1bf36deb040d404398989a3123bd70fc51be970c4d944cf6a18d231c1b8
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-gamut-mapping@npm:^3.0.17":
+  version: 3.0.17
+  resolution: "@csstools/postcss-gamut-mapping@npm:3.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/85c58fea6b124c54fd389bf420236252072019a7c5a3eb46643268e79294dc6b78f500e8aad91d916b63bda743990ef0797ef40cf198377af3397d25976b7773
   languageName: node
   linkType: hard
 
@@ -1691,6 +1969,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-gradients-interpolation-method@npm:^6.0.17":
+  version: 6.0.17
+  resolution: "@csstools/postcss-gradients-interpolation-method@npm:6.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0d0fca380d194e24910402de9bbf02aeef0a28f41a1220bbb2536dd49da9be841d4a7bbbc1d6c78d14fd4ccae86489934ba69a756e2e42c88e95851a11884660
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-hwb-function@npm:^4.0.12":
   version: 4.0.12
   resolution: "@csstools/postcss-hwb-function@npm:4.0.12"
@@ -1703,6 +1996,21 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/8e37a45cffa9458466fa9a05a0926ea1579e6b21501c59bb464282481f41a2694f45343e85d37da744a36a99a4ceb3e263aeca46ea5fcfb8a12a5558cc11efaa
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-hwb-function@npm:^5.0.17":
+  version: 5.0.17
+  resolution: "@csstools/postcss-hwb-function@npm:5.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/3d067d6c66f1f2413463112f07011461840c5ec2be82d5b6d1e0a064650045bdf178d46e87277e88d273381bcc988447a55f2b636f78a389dc3d1220a7756d89
   languageName: node
   linkType: hard
 
@@ -1719,12 +2027,48 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-ic-unit@npm:^5.0.6":
+  version: 5.0.6
+  resolution: "@csstools/postcss-ic-unit@npm:5.0.6"
+  dependencies:
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/d7165ff093eda3c92e21fca0d75d3f859cca8c1c00d37c6a115295b4a24c0240d9c4a70b662488fdcf005e53aa1222f9d219e365a60a507b23557595f747caf8
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-image-function@npm:^1.0.8":
+  version: 1.0.8
+  resolution: "@csstools/postcss-image-function@npm:1.0.8"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/e98fe72482715d0eba96aab878e56986faf328d502d8894594c1deff16faac7ff92c9fc6173f6736c6177808650dbde3ee0c20d55bdcf6ccbcf357e3a0e6839e
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-initial@npm:^2.0.1":
   version: 2.0.1
   resolution: "@csstools/postcss-initial@npm:2.0.1"
   peerDependencies:
     postcss: ^8.4
   checksum: 10/d0e7205d1db23f7957472738f039c9029f2cc80a7ed03a47d459a543f687327e3a92e75ad871dd0ca0522999e00cd834c4b225e3fbee72edffbb051ea6cec014
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-initial@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@csstools/postcss-initial@npm:3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/27f3bb247c6ffc305050811ece336249f2792578843267c02f956a9c4ce4320bd94a6d8bd39c559446c44f43a380883fd3a749e0b9415f0a9afcdcc6ba49c6f7
   languageName: node
   linkType: hard
 
@@ -1737,6 +2081,18 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/99abf2595c3b92ba993f26704c622837ec7546832037f75778d74a2c3d2e5009a027e52178d7f5c967d9c0dcda44244db9a8131c51e42fcbf4a0c22f21b3b1b6
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-is-pseudo-class@npm:^6.0.3":
+  version: 6.0.3
+  resolution: "@csstools/postcss-is-pseudo-class@npm:6.0.3"
+  dependencies:
+    "@csstools/selector-specificity": "npm:^6.0.1"
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/92b12fc75b18d53787c152ad23ab16c44b180a6507cda19927cbb1a0104560eeef6324eeeeb69786b73633517c61d53282270c77c45c890c5b6e8fed88f8d0b7
   languageName: node
   linkType: hard
 
@@ -1754,12 +2110,35 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-light-dark-function@npm:^3.0.9":
+  version: 3.0.9
+  resolution: "@csstools/postcss-light-dark-function@npm:3.0.9"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/2e559178854a3acd3baea013aff0cfeff926c519eeb8e60a631629204b20e13d69a5a7c0c225fa77d604c23cea0b2125cd836dda47fd5b7bb28cb3d9546d4f08
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-logical-float-and-clear@npm:^3.0.0":
   version: 3.0.0
   resolution: "@csstools/postcss-logical-float-and-clear@npm:3.0.0"
   peerDependencies:
     postcss: ^8.4
   checksum: 10/793d9a89c28d4809a83b6111d321f60947a59f119d61046e5c4023ce2caedbb221298e69b6df38995e51b763545807db7b03da47e47461622f32928fec92b65f
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-logical-float-and-clear@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "@csstools/postcss-logical-float-and-clear@npm:4.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/f2a901855008813a0b17044bfc17dca9162bfef44b3619f7f10697f55c0d42715ec37487c10a57a459ff3d3799d0fae6b47cdf30690044e7fbf25a7dd3ef1d5e
   languageName: node
   linkType: hard
 
@@ -1772,12 +2151,30 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-logical-overflow@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@csstools/postcss-logical-overflow@npm:3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/1a29378e8ad705717efa2b5597aaece0660260fcfde40a821b2afd58d1991ffd48ffd37d72496a2a9f198c5019c06ccafbdafb92d4be41edd47b043498a3d067
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-logical-overscroll-behavior@npm:^2.0.0":
   version: 2.0.0
   resolution: "@csstools/postcss-logical-overscroll-behavior@npm:2.0.0"
   peerDependencies:
     postcss: ^8.4
   checksum: 10/bf043fdad02b9578fc2dcddb409b014a15dee65a9813ceb583237dff1caf807e18101f68bde2b0d8b685139d823114ab8deed6da3027878d11a945755824d3b1
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-logical-overscroll-behavior@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@csstools/postcss-logical-overscroll-behavior@npm:3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/b1f0d498e286b1d4d37f77b90ecb9627fc3b1e33c36bd4d54a5dfe36c4aedb750b84d18b79a516d586d4ef1457b3555cf40ca79aa7b4ad3809ffb17fa26eb0dd
   languageName: node
   linkType: hard
 
@@ -1792,6 +2189,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-logical-resize@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "@csstools/postcss-logical-resize@npm:4.0.0"
+  dependencies:
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/6fa5b015f9954dbfba6199c48b0b18acc8630cefdb93a93386945f7532374cd1b6d81e4aad8f0de9506c1283e66349b05f77cfadcf4278565bcf262010d09779
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-logical-viewport-units@npm:^3.0.4":
   version: 3.0.4
   resolution: "@csstools/postcss-logical-viewport-units@npm:3.0.4"
@@ -1801,6 +2209,19 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/ddb8d9b473c55cce1c1261652d657d33d9306d80112eac578d53b05dd48a5607ea2064fcf6bc298ccc1e63143e11517d35230bad6063dae14d445530c45a81ec
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-logical-viewport-units@npm:^4.0.5":
+  version: 4.0.5
+  resolution: "@csstools/postcss-logical-viewport-units@npm:4.0.5"
+  dependencies:
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/e9562e860d4f030f7cefc24e55e2e6dd0d5e426dcbb709604851c8799ad224d9f40eaf081090ac056ffd9b16dead928eedd203c55062519a0fa5161f7d276098
   languageName: node
   linkType: hard
 
@@ -1818,6 +2239,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-media-minmax@npm:^3.0.9":
+  version: 3.0.9
+  resolution: "@csstools/postcss-media-minmax@npm:3.0.9"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/media-query-list-parser": "npm:^5.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/ac127aab5c8bf957e42a44a65c97f4a39b75ed06eb7e2be81efe8a7db5f67aa7394c792e1b8b304d8d5ab688a95b7ed29182952c4d3a6c575e222747b3d2ea38
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-media-queries-aspect-ratio-number-values@npm:^3.0.5":
   version: 3.0.5
   resolution: "@csstools/postcss-media-queries-aspect-ratio-number-values@npm:3.0.5"
@@ -1828,6 +2263,34 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/b0124a071c7880327b23ebcd77e2c74594a852bf9193f2f552630d9e8b0996789884c05cf4ebff4dbf5c3bfb5e6cb70e9e52a740f150034bfae87208898d3d9d
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-media-queries-aspect-ratio-number-values@npm:^4.0.3":
+  version: 4.0.3
+  resolution: "@csstools/postcss-media-queries-aspect-ratio-number-values@npm:4.0.3"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/media-query-list-parser": "npm:^5.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/2874fc727aabacd78e7e4240586c82074d16cec7e8d0aa528419daa21bf373b9fa19d8e7f11f9ed2b794e1ce5804e718621c65d935f4ab119fb69b8a59c8005a
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-mixins@npm:^1.2.0":
+  version: 1.2.0
+  resolution: "@csstools/postcss-mixins@npm:1.2.0"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/custom-function-parser": "npm:^2.0.0"
+    "@csstools/generate-idents": "npm:^1.0.0"
+    "@csstools/utilities-for-private-properties": "npm:^1.0.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/c91fb106fbb2fcc58c3058fbc91b9c144841be17778a2b279dda886c5625ad61bdad3c09c43465022cf7be93b82dfcea4fafdd409b55bce40187e82d34c6768a
   languageName: node
   linkType: hard
 
@@ -1843,6 +2306,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-nested-calc@npm:^5.0.2":
+  version: 5.0.2
+  resolution: "@csstools/postcss-nested-calc@npm:5.0.2"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/46228b8cf0ac9e00c427b1a526fcd5c1bb9a24327afdf0657d6b116e0aaed0b8901de5b609049d03743cd726a5dc00cac6c459a6a336e62df49f80377faf7311
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-normalize-display-values@npm:^4.0.1":
   version: 4.0.1
   resolution: "@csstools/postcss-normalize-display-values@npm:4.0.1"
@@ -1851,6 +2326,17 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/46138f696ddadc0777dc66e97ff3a5f5a4dfa4f25ac396590b22df66dcc46d335c19af4fb4468e35472e1379ff180c858839c3ad51e7763ba3f9d898b00fb8a1
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-normalize-display-values@npm:^5.0.1":
+  version: 5.0.1
+  resolution: "@csstools/postcss-normalize-display-values@npm:5.0.1"
+  dependencies:
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/a31c4a7d5c9ef444da0cfd8928b23ee587bb23f46e7b36805cebf22473a575b4a537551279797376d3e9385741f31c2723b0e55b158ec57b3d260387c0655546
   languageName: node
   linkType: hard
 
@@ -1869,12 +2355,36 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-oklab-function@npm:^5.0.17":
+  version: 5.0.17
+  resolution: "@csstools/postcss-oklab-function@npm:5.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/04b9d0f9b0dc64c2d175e2ba1b1e04c435bbbf63b26361a011ac23bcb23c0da21aa86b7a275bbe64aea79c937bf4b7d8193d745103d86145b1e39ef532a1e491
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-position-area-property@npm:^1.0.0":
   version: 1.0.0
   resolution: "@csstools/postcss-position-area-property@npm:1.0.0"
   peerDependencies:
     postcss: ^8.4
   checksum: 10/50f1274b8f88d89d90494f7511c2d34736ccc6f48ce650efe85772fb1a355c98bc41b749ba6c7129de24a26536c77166a850a912b650c9c6781665ed9e85321e
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-position-area-property@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "@csstools/postcss-position-area-property@npm:2.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/bcf295eaff7c495cd9ca58cabdc2395e747f5238d5912263fd32971d65d9256269ecbe3adb09eda1564b79b0bb25fafc00db62c773767afc1180531b137ef472
   languageName: node
   linkType: hard
 
@@ -1886,6 +2396,26 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/aefbdcd7ceaa25c004c454245148ed03cdeecf420887062c04eb0ff1a0ea0394ac174da2968250db34278236ecae5b25d8b3fb0c6b9b9e594b67f13e99ba56fd
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-progressive-custom-properties@npm:^5.1.5":
+  version: 5.1.5
+  resolution: "@csstools/postcss-progressive-custom-properties@npm:5.1.5"
+  dependencies:
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0c6a5310d9fe7bee7d37715a39d2b8a20e60d9c0bde605d4a4595766044dd6a205500ba413d3f10c1eb1b1b61c9ec42641729d7d09085eb8014d44ba0f390ab0
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-property-rule-optional-descriptors@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "@csstools/postcss-property-rule-optional-descriptors@npm:1.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/42d0c4ca71549af2df1a101e82573d6fc99822ab1252dd7a30cf10ccb6a2710118c7b25b8d1d5156ae25905c7238cb0a7bed0a84ab68aaf4b9a45ba03aa205c7
   languageName: node
   linkType: hard
 
@@ -1901,6 +2431,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-property-rule-prelude-list@npm:^2.0.4":
+  version: 2.0.4
+  resolution: "@csstools/postcss-property-rule-prelude-list@npm:2.0.4"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/9de66fb8e6576b93c98a2ee6a8fc39c5c9b0e9fceb357e40b958dcc6c6e8dcfd9a01d73c2889acbde0661efe225bc096c8f113fea7b6089e8da29baa72e39e42
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-random-function@npm:^2.0.1":
   version: 2.0.1
   resolution: "@csstools/postcss-random-function@npm:2.0.1"
@@ -1911,6 +2453,19 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/d421a790b11675edf493f3e48259636beca164c494ed2883042118b35674d26f04e1a46f9e89203a179e20acc2a1f5912078ec81b330a2c1a1abef7e7387e587
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-random-function@npm:^4.0.6":
+  version: 4.0.6
+  resolution: "@csstools/postcss-random-function@npm:4.0.6"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/7e2ab072a78f3a98b63df8cf07339e8f8c2379fe352230b4cea07a5268e644c35020b6710c110b49716c08bb1fc2884187e2a9197cf52c81035e353589f52b66
   languageName: node
   linkType: hard
 
@@ -1929,6 +2484,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-relative-color-syntax@npm:^4.0.17":
+  version: 4.0.17
+  resolution: "@csstools/postcss-relative-color-syntax@npm:4.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/dadd292695d6d267396dfebee854472ce2eb8a752cf48ee879e573c9b837fb286945368c14893c6af55323e9aa77cc05336259d01ed495de3015ca70d08caccd
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-scope-pseudo-class@npm:^4.0.1":
   version: 4.0.1
   resolution: "@csstools/postcss-scope-pseudo-class@npm:4.0.1"
@@ -1937,6 +2507,17 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/043667ad54b3a26e619d6c16129c1f4d8f8c7cd1c52443475aa7782dbc411390c23bd2fe41ea9c6a3f280594abbcdd9d4117a3d7c27cd2a77e31e6fd11e29fc0
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-scope-pseudo-class@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "@csstools/postcss-scope-pseudo-class@npm:5.0.0"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/85dfab83a7b70064bfe1a04f232768f1de029a65f6e8f3db8fd90b2eda0a9a9cc1a4fc457e36e50486387503de795f79c391a963726052b9a31c5166eb36571e
   languageName: node
   linkType: hard
 
@@ -1953,6 +2534,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-sign-functions@npm:^2.0.10":
+  version: 2.0.10
+  resolution: "@csstools/postcss-sign-functions@npm:2.0.10"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/595d87adeab34ada1495c52522f2e9b4eeb3d061f50a7217705f3e08c5d8b971b92b91e9ca643576a8c18469310f1454595ebb052a7ba81fb1784bc81505372e
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-stepped-value-functions@npm:^4.0.9":
   version: 4.0.9
   resolution: "@csstools/postcss-stepped-value-functions@npm:4.0.9"
@@ -1966,6 +2560,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-stepped-value-functions@npm:^5.0.10":
+  version: 5.0.10
+  resolution: "@csstools/postcss-stepped-value-functions@npm:5.0.10"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/943b186b62d8f918a9603f6b365c6804f578f1e0d4d4c55c83315317e199158dfa1c96f271b2a078fc4fb8d1afc88bccc19a79ab0a980b3e57206f1504c5ba18
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-syntax-descriptor-syntax-production@npm:^1.0.1":
   version: 1.0.1
   resolution: "@csstools/postcss-syntax-descriptor-syntax-production@npm:1.0.1"
@@ -1974,6 +2581,17 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/d0216cf3cd0b86203c5927cb211500543dec498d6d91b393caaa1df82af7dd7570a477a9a829ab15341ef812e341a7b34193f204a18c10e571b6da8df14c2127
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-syntax-descriptor-syntax-production@npm:^2.0.2":
+  version: 2.0.2
+  resolution: "@csstools/postcss-syntax-descriptor-syntax-production@npm:2.0.2"
+  dependencies:
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/62358cc4b6c96528b576fb0faa843a2acc6ad405d0195c8d4eb9dab1136ecaa8931c2823e05f41d54b88162120b289ad5be44ed1401ca84350f04ec48bea245b
   languageName: node
   linkType: hard
 
@@ -1989,6 +2607,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-system-ui-font-family@npm:^2.0.4":
+  version: 2.0.4
+  resolution: "@csstools/postcss-system-ui-font-family@npm:2.0.4"
+  dependencies:
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/a0f029065ab93c02561f0c34fedafb28086d9f109282571ac3b0e0c904365269ea4e5de7f6459ca7a52392e638dd99c13ca72892606df3ff9bf71a7f9af82ae5
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-text-decoration-shorthand@npm:^4.0.3":
   version: 4.0.3
   resolution: "@csstools/postcss-text-decoration-shorthand@npm:4.0.3"
@@ -1998,6 +2628,18 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/afc350e389bae7fdceecb3876b9be00bdbd56e5f43054f9f5de2d42b3c55a163e5ba737212030479389c9c1fca5d066f5b051da1fdf72e13191a035d2cc6f4e0
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-text-decoration-shorthand@npm:^5.0.8":
+  version: 5.0.8
+  resolution: "@csstools/postcss-text-decoration-shorthand@npm:5.0.8"
+  dependencies:
+    "@csstools/color-helpers": "npm:^6.1.3"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/e2a8162b9e1d35fdaa5378ca6067390f094dbf062df5720094ea67dde7a565b3797f17b251732e059c6bacec8749d022a6826ddeb9aad5a8856178892c931fdd
   languageName: node
   linkType: hard
 
@@ -2014,12 +2656,34 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/postcss-trigonometric-functions@npm:^5.0.10":
+  version: 5.0.10
+  resolution: "@csstools/postcss-trigonometric-functions@npm:5.0.10"
+  dependencies:
+    "@csstools/css-calc": "npm:^3.4.4"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/ae51ede0401c9a648844de76676222196a1ff5c4c743f3068d41a6f04fa7ba3b6a1082c92a0ff88588186428a76e10639684cfa4e157db63d3318cedb93e6b51
+  languageName: node
+  linkType: hard
+
 "@csstools/postcss-unset-value@npm:^4.0.0":
   version: 4.0.0
   resolution: "@csstools/postcss-unset-value@npm:4.0.0"
   peerDependencies:
     postcss: ^8.4
   checksum: 10/af65b1c59fe93fa15ad6e5a6edbfd6fe89a3c6e19118a4729592f623c1f55b14518f2de3e8ef2bb6838b1540ebffc9df1a4f1e097dea44abf0faeefeb93d1f58
+  languageName: node
+  linkType: hard
+
+"@csstools/postcss-unset-value@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "@csstools/postcss-unset-value@npm:5.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/7338f023d368d7ff34cd2eafe3bc34c7d8e992d941a488e4985aac19eeafddb1fb9e14507ef922ba75e03b21bee0d197840197a91ec2573b29d1907ca537f626
   languageName: node
   linkType: hard
 
@@ -2032,12 +2696,55 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/selector-resolve-nested@npm:^4.0.2":
+  version: 4.0.2
+  resolution: "@csstools/selector-resolve-nested@npm:4.0.2"
+  peerDependencies:
+    postcss-selector-parser: ^7.1.1
+  checksum: 10/c4ec8b263b41c36f63d68391954fddbb96d95e0cc0446505855caee20ee578c803f6387c7e2218fe69252786ae06d500770d5f2ae0882afb4185b66c331c410d
+  languageName: node
+  linkType: hard
+
 "@csstools/selector-specificity@npm:^5.0.0":
   version: 5.0.0
   resolution: "@csstools/selector-specificity@npm:5.0.0"
   peerDependencies:
     postcss-selector-parser: ^7.0.0
   checksum: 10/8df1a01a1fa52b66c7ba0286e1c77d1faff45009876f09ddcac542a1c4bca9f34ee92a10acf056b8e7b7ac93679c1635496c6cdfd7d88dbaff2b6afd1eb823ec
+  languageName: node
+  linkType: hard
+
+"@csstools/selector-specificity@npm:^6.0.1":
+  version: 6.0.1
+  resolution: "@csstools/selector-specificity@npm:6.0.1"
+  peerDependencies:
+    postcss-selector-parser: ^7.1.1
+  checksum: 10/1dfe1af0a272b7f63779b70e5ee89b5c47ed6241cb2bf105b7925ce9b219c0d597f5975d614255d1f4db1e0cc31298cad1dbe59ff35c2dc8eb9a0c5cf470d2d4
+  languageName: node
+  linkType: hard
+
+"@csstools/utilities-for-private-properties@npm:^1.0.1":
+  version: 1.0.1
+  resolution: "@csstools/utilities-for-private-properties@npm:1.0.1"
+  dependencies:
+    "@csstools/generate-idents": "npm:^1.0.0"
+    "@csstools/utilities-for-property-registrations": "npm:^1.0.0"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+    postcss: ^8.4
+  checksum: 10/e0e0f20559229aa0bcddd409142d115574f3edb27f0c4442d8ee7c2339ad88269188f35ec9afbffa5c66a1718214cff7dcde1eaeb4fd4194f3242df94ee9bc86
+  languageName: node
+  linkType: hard
+
+"@csstools/utilities-for-property-registrations@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "@csstools/utilities-for-property-registrations@npm:1.0.0"
+  peerDependencies:
+    "@csstools/css-parser-algorithms": ^4.0.3
+    "@csstools/css-tokenizer": ^4.0.3
+    postcss: ^8.4
+  checksum: 10/928e1ececd1ebec7131239637b11df11a00ad09fa82bb713c694eb1d4ffca65dbaf61a151b48ad4dcd288670cc86ba91369ce48bc78c2c4e1e3ddf7782f222a6
   languageName: node
   linkType: hard
 
@@ -2050,6 +2757,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@csstools/utilities@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "@csstools/utilities@npm:3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/964c1a2868807b3e6e0e5975633fc4b87a4ff429a1596c2db57bee510149426b50bbad2ea9d3512be7405c0194286c68a40405f940019580706fd335edce9ddc
+  languageName: node
+  linkType: hard
+
 "@editorjs/bold@workspace:^, @editorjs/bold@workspace:packages/tools/bold":
   version: 0.0.0-use.local
   resolution: "@editorjs/bold@workspace:packages/tools/bold"
@@ -2057,7 +2773,7 @@ __metadata:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/dom": "npm:^1.2.0"
     "@editorjs/sdk": "workspace:^"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
     eslint-plugin-import: "npm:^2.31.0"
@@ -2086,7 +2802,7 @@ __metadata:
     "@stryker-mutator/jest-runner": "npm:^7.0.2"
     "@stryker-mutator/typescript-checker": "npm:^7.0.2"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
@@ -2136,7 +2852,7 @@ __metadata:
     "@stryker-mutator/jest-runner": "npm:^7.0.2"
     "@stryker-mutator/typescript-checker": "npm:^7.0.2"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     editorjs-v2: "npm:@editorjs/editorjs@^2.30.5"
     eslint: "npm:^9.24.0"
@@ -2165,7 +2881,7 @@ __metadata:
     "@stryker-mutator/jest-runner": "npm:^7.0.2"
     "@stryker-mutator/typescript-checker": "npm:^7.0.2"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
@@ -2186,13 +2902,13 @@ __metadata:
     "@editorjs/model": "workspace:^"
     "@editorjs/sdk": "workspace:^"
     "@vitejs/plugin-vue": "npm:^6.1.2"
-    concurrently: "npm:^8.2.2"
+    concurrently: "npm:^10.1.0"
     eslint: "npm:^8.53.0"
     eslint-config-codex: "npm:^2.0.3"
     typescript: "npm:^5.5.4"
     vite: "npm:^8.4.5"
     vue: "npm:^3.3.4"
-    vue-tsc: "npm:^2.0.29"
+    vue-tsc: "npm:^3.4.4"
   languageName: unknown
   linkType: soft
 
@@ -2273,7 +2989,7 @@ __metadata:
     "@jest/globals": "npm:^29.7.0"
     "@playwright/test": "npm:^1.62.0"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
@@ -2327,7 +3043,7 @@ __metadata:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/dom": "npm:^1.2.0"
     "@editorjs/sdk": "workspace:^"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
     eslint-plugin-import: "npm:^2.31.0"
@@ -2342,7 +3058,7 @@ __metadata:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/dom": "npm:^1.2.0"
     "@editorjs/sdk": "workspace:^"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
     eslint-plugin-import: "npm:^2.31.0"
@@ -2420,7 +3136,7 @@ __metadata:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/dom-adapters": "workspace:^"
     "@editorjs/sdk": "workspace:^"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     editorjs-v2: "npm:@editorjs/editorjs@^2.30.5"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
@@ -2440,7 +3156,7 @@ __metadata:
     "@editorjs/ui-kit": "npm:^2.0.1"
     "@jest/globals": "npm:^29.7.0"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     editorjs-v2: "npm:@editorjs/editorjs@^2.30.8"
     eslint: "npm:^9.24.0"
@@ -2465,7 +3181,7 @@ __metadata:
     "@stryker-mutator/jest-runner": "npm:^7.0.2"
     "@stryker-mutator/typescript-checker": "npm:^7.0.2"
     "@types/jest": "npm:^29.5.12"
-    "@types/node": "npm:^22.10.2"
+    "@types/node": "npm:^26.6.12"
     babel-jest: "npm:^29.7.0"
     eslint: "npm:^9.24.0"
     eslint-config-codex: "npm:^2.0.3"
@@ -2513,14 +3229,14 @@ __metadata:
     jest: "npm:^29.7.0"
     jest-environment-jsdom: "npm:^29.7.0"
     postcss: "npm:^8.5.10"
-    postcss-nested: "npm:^7.0.2"
-    postcss-preset-env: "npm:^10.1.5"
+    postcss-nested: "npm:^9.0.1"
+    postcss-preset-env: "npm:^11.6.3"
     ts-jest: "npm:^29.2.5"
     ts-node: "npm:^10.9.2"
     typescript: "npm:^5.5.4"
     vite: "npm:^8.4.5"
-    vite-plugin-css-injected-by-js: "npm:^3.5.2"
-    vite-plugin-dts: "npm:^3.7.3"
+    vite-plugin-css-injected-by-js: "npm:^5.0.3"
+    vite-plugin-dts: "npm:^5.1.2"
   languageName: unknown
   linkType: soft
 
@@ -3652,7 +4368,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@rollup/pluginutils@npm:^5.1.0":
+"@rollup/pluginutils@npm:^5.1.0, @rollup/pluginutils@npm:^5.1.4":
   version: 5.6.1
   resolution: "@rollup/pluginutils@npm:5.6.1"
   dependencies:
@@ -4032,7 +4748,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/node@npm:*":
+"@types/node@npm:*, @types/node@npm:^26.6.12":
   version: 26.6.12
   resolution: "@types/node@npm:26.6.12"
   dependencies:
@@ -4236,12 +4952,55 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@volar/language-core@npm:2.4.15":
-  version: 2.4.15
-  resolution: "@volar/language-core@npm:2.4.15"
+"@volar/language-core@npm:2.4.35":
+  version: 2.4.35
+  resolution: "@volar/language-core@npm:2.4.35"
   dependencies:
-    "@volar/source-map": "npm:2.4.15"
-  checksum: 10/00116468aa7c85ebd1c046437c23de445971358c6fe102dad401d0092d79901d5d43c05eff2b70ed5c7b3779496420d049bdbfba8e8762829834471be33e6e23
+    "@volar/source-map": "npm:2.4.35"
+  checksum: 10/5a1124fc6296131e836c083e8e369e444dabd25be14fa509b9207d7ed95fc374b6e63adaae6274c9788c5b63dd5c99aec8668a09c90323a5beca71b6ea0a3ad3
+  languageName: node
+  linkType: hard
+
+"@volar/language-core@npm:2.4.36":
+  version: 2.4.36
+  resolution: "@volar/language-core@npm:2.4.36"
+  dependencies:
+    "@volar/source-map": "npm:2.4.36"
+  checksum: 10/bb7031f8a94848c9eb0b1ad8d529e7cf1c908c738f734a7356b9d162912d67681b3cfa01153924af56db855da8f0aa76505ca1e33ac1d70493952dd9aff01eed
+  languageName: node
+  linkType: hard
+
+"@volar/language-service@npm:2.4.35":
+  version: 2.4.35
+  resolution: "@volar/language-service@npm:2.4.35"
+  dependencies:
+    "@volar/language-core": "npm:2.4.35"
+    vscode-languageserver-protocol: "npm:^3.17.5"
+    vscode-languageserver-textdocument: "npm:^1.0.11"
+    vscode-uri: "npm:^3.0.8"
+  peerDependencies:
+    typescript: <7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10/17b6518ca3cb28a964dd6ff032682a73f5c422e9e075b47c634c11b654753a27941ad815a56af8aca99f1f1c550be2dbfd185b722452e5682828ae265cc9447d
+  languageName: node
+  linkType: hard
+
+"@volar/language-service@npm:2.4.36":
+  version: 2.4.36
+  resolution: "@volar/language-service@npm:2.4.36"
+  dependencies:
+    "@volar/language-core": "npm:2.4.36"
+    vscode-languageserver-protocol: "npm:^3.17.5"
+    vscode-languageserver-textdocument: "npm:^1.0.11"
+    vscode-uri: "npm:^3.0.8"
+  peerDependencies:
+    typescript: <7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10/b27b3b73b040dd4405aaff211d75d403b692c4a2cb5830d145e341367caa95017fdf8fb5d8d47126d633046f07a0b936875882c01844b4bb1db949152c25719b
   languageName: node
   linkType: hard
 
@@ -4254,21 +5013,51 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@volar/source-map@npm:2.4.15":
-  version: 2.4.15
-  resolution: "@volar/source-map@npm:2.4.15"
-  checksum: 10/80e8c4b6aa39263c89c376b11c82bf9eaa6cfa02aae70ad01410297246496d9d1b1512a0a71a499d1e1fad97411c3a4103664f3be8f0afc7df9b163a515dcfee
+"@volar/source-map@npm:2.4.35":
+  version: 2.4.35
+  resolution: "@volar/source-map@npm:2.4.35"
+  checksum: 10/51c7ecd78bd86a29bb9e98cb3764c8d5568acb6077f6935e2809df461ca8c5e060bcd9ccbacb6cf0bb2f45fcd8acae42a0c7fbbde1108da1fc38b2f974ef0c56
   languageName: node
   linkType: hard
 
-"@volar/typescript@npm:2.4.15":
-  version: 2.4.15
-  resolution: "@volar/typescript@npm:2.4.15"
+"@volar/source-map@npm:2.4.36":
+  version: 2.4.36
+  resolution: "@volar/source-map@npm:2.4.36"
+  checksum: 10/8c8aef31328ed5ea8182d102bc4aad9f99e9efd62d09737c553517cd77122855feb7a20fb65981bda0c2e9ecfebe36fde87ee6dbcffc12bea26c870e5b3e6c6b
+  languageName: node
+  linkType: hard
+
+"@volar/typescript@npm:2.4.35":
+  version: 2.4.35
+  resolution: "@volar/typescript@npm:2.4.35"
   dependencies:
-    "@volar/language-core": "npm:2.4.15"
+    "@volar/language-core": "npm:2.4.35"
+    "@volar/language-service": "npm:2.4.35"
     path-browserify: "npm:^1.0.1"
     vscode-uri: "npm:^3.0.8"
-  checksum: 10/f5b7dccc6abfca8c1943076690788a6a05e8ecea880be2244c2588bb47835a399927092e200e3774abc33ed56551804c8acfff6d90685ff5acafc3409832ccc6
+  peerDependencies:
+    typescript: <7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10/c7b6cabfc0b28a3333b5dccaffd3eb787c22a67df3f9316878b67c560aa916eb72955702bbc5e7ed9f0a23f631dc8d81c85ff650c3858e1d6bec442de25f90ef
+  languageName: node
+  linkType: hard
+
+"@volar/typescript@npm:^2.4.26":
+  version: 2.4.36
+  resolution: "@volar/typescript@npm:2.4.36"
+  dependencies:
+    "@volar/language-core": "npm:2.4.36"
+    "@volar/language-service": "npm:2.4.36"
+    path-browserify: "npm:^1.0.1"
+    vscode-uri: "npm:^3.0.8"
+  peerDependencies:
+    typescript: <7
+  peerDependenciesMeta:
+    typescript:
+      optional: true
+  checksum: 10/92e52c74cd82d17fb5493f5e93eef765a50ad44a63979cac3a0ba1b75d434d1f7b156c3ecd123c18d7df271c6ffc6ef2e0ab886817248b2a7d6916404ed2c179
   languageName: node
   linkType: hard
 
@@ -4332,16 +5121,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/compiler-vue2@npm:^2.7.16":
-  version: 2.7.16
-  resolution: "@vue/compiler-vue2@npm:2.7.16"
-  dependencies:
-    de-indent: "npm:^1.0.2"
-    he: "npm:^1.2.0"
-  checksum: 10/739ad06be19206b2715707c226a070509bcf28c31b539a6fc932d220eb7b0c09109d71fded573ed0c4073429793a3513ca4a4e69ad4f7afc0c5bc3c28639e871
-  languageName: node
-  linkType: hard
-
 "@vue/language-core@npm:1.8.27, @vue/language-core@npm:^1.8.27":
   version: 1.8.27
   resolution: "@vue/language-core@npm:1.8.27"
@@ -4364,24 +5143,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@vue/language-core@npm:2.2.12":
-  version: 2.2.12
-  resolution: "@vue/language-core@npm:2.2.12"
+"@vue/language-core@npm:3.4.4":
+  version: 3.4.4
+  resolution: "@vue/language-core@npm:3.4.4"
   dependencies:
-    "@volar/language-core": "npm:2.4.15"
+    "@volar/language-core": "npm:2.4.35"
     "@vue/compiler-dom": "npm:^3.5.0"
-    "@vue/compiler-vue2": "npm:^2.7.16"
     "@vue/shared": "npm:^3.5.0"
-    alien-signals: "npm:^1.0.3"
-    minimatch: "npm:^9.0.3"
+    alien-signals: "npm:^3.2.1"
+    entities: "npm:^7.0.1"
     muggle-string: "npm:^0.4.1"
     path-browserify: "npm:^1.0.1"
-  peerDependencies:
-    typescript: "*"
-  peerDependenciesMeta:
-    typescript:
-      optional: true
-  checksum: 10/ff3c20da3656bd66786c7317df66d43c9b914778771571a029d019107b3bc83c8e8978514b6aa83b246efe6e2a30051bbb9332340b641b5874b34d72cea136c5
+    picomatch: "npm:^4.0.4"
+  checksum: 10/83eb7c131f7623b7981d336a98bdbdde29dbc8e1ca8821753996f2f2c7d4749a151936943f244c8be468a1728084a017f562203c7ce67a04fe7c4c720ea44810
   languageName: node
   linkType: hard
 
@@ -4504,7 +5278,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"acorn@npm:^8.1.0, acorn@npm:^8.11.0, acorn@npm:^8.15.0, acorn@npm:^8.4.1, acorn@npm:^8.8.1, acorn@npm:^8.9.0":
+"acorn@npm:^8.1.0, acorn@npm:^8.11.0, acorn@npm:^8.15.0, acorn@npm:^8.16.0, acorn@npm:^8.4.1, acorn@npm:^8.8.1, acorn@npm:^8.9.0":
   version: 8.19.2
   resolution: "acorn@npm:8.19.2"
   bin:
@@ -4558,10 +5332,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"alien-signals@npm:^1.0.3":
-  version: 1.0.13
-  resolution: "alien-signals@npm:1.0.13"
-  checksum: 10/93f81f6b2e2f6aa17d521b51cb5fec4ed3029932dc7dc23d382c82f0d3d8b2028bdc309d3f05148407cdbea0e1da7c87dde9b79190685b569624db32258e1694
+"alien-signals@npm:^3.2.1":
+  version: 3.2.1
+  resolution: "alien-signals@npm:3.2.1"
+  checksum: 10/9c8b14c460e748f40d85bbe4e607f81a4177d8ca1c056eab86f9792297003ef10717690019e23cacf19bb68babba97d1cb0bb03c35ca495d736cb6809efb7291
   languageName: node
   linkType: hard
 
@@ -4629,7 +5403,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ansi-styles@npm:^6.1.0":
+"ansi-styles@npm:^6.1.0, ansi-styles@npm:^6.2.1":
   version: 6.2.3
   resolution: "ansi-styles@npm:6.2.3"
   checksum: 10/c49dad7639f3e48859bd51824c93b9eb0db628afc243c51c3dd2410c4a15ede1a83881c6c7341aa2b159c4f90c11befb38f2ba848c07c66c9f9de4bcd7cb9f30
@@ -4777,7 +5551,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"autoprefixer@npm:^10.4.23":
+"autoprefixer@npm:^10.4.23, autoprefixer@npm:^10.6.2":
   version: 10.7.1
   resolution: "autoprefixer@npm:10.7.1"
   dependencies:
@@ -5010,7 +5784,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"browserslist@npm:^4.24.0, browserslist@npm:^4.28.1, browserslist@npm:^4.29.6":
+"browserslist@npm:^4.24.0, browserslist@npm:^4.28.1, browserslist@npm:^4.29.5, browserslist@npm:^4.29.6":
   version: 4.30.0
   resolution: "browserslist@npm:4.30.0"
   dependencies:
@@ -5127,7 +5901,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"chalk@npm:^4.0.0, chalk@npm:^4.1.0, chalk@npm:^4.1.2":
+"chalk@npm:6.0.1":
+  version: 6.0.1
+  resolution: "chalk@npm:6.0.1"
+  checksum: 10/1457692e6327f299da7d7cd6a7774fe1de25bda6c0e33791901d6762a6c0f2409bd3d92bf7695519825c2fbb405c104a0a73fd489e4e9f88af3ef2a1d97455c9
+  languageName: node
+  linkType: hard
+
+"chalk@npm:^4.0.0, chalk@npm:^4.1.0":
   version: 4.1.2
   resolution: "chalk@npm:4.1.2"
   dependencies:
@@ -5273,6 +6054,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"cliui@npm:^9.0.1":
+  version: 9.0.1
+  resolution: "cliui@npm:9.0.1"
+  dependencies:
+    string-width: "npm:^7.2.0"
+    strip-ansi: "npm:^7.1.0"
+    wrap-ansi: "npm:^9.0.0"
+  checksum: 10/df43d8d1c6e3254cbb64b1905310d5f6672c595496a3cbe76946c6d24777136886470686f2772ac9edfe547a74bb70e8017530b3554715aee119efd7752fc0d9
+  languageName: node
+  linkType: hard
+
 "clone@npm:^1.0.2":
   version: 1.0.4
   resolution: "clone@npm:1.0.4"
@@ -5377,6 +6169,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"compare-versions@npm:^6.1.1":
+  version: 6.1.1
+  resolution: "compare-versions@npm:6.1.1"
+  checksum: 10/9325c0fadfba81afa0ec17e6fc2ef823ba785c693089698b8d9374e5460509f1916a88591644d4cb4045c9a58e47fafbcc0724fe8bf446d2a875a3d6eeddf165
+  languageName: node
+  linkType: hard
+
 "computeds@npm:^0.0.1":
   version: 0.0.1
   resolution: "computeds@npm:0.0.1"
@@ -5391,23 +6190,34 @@ __metadata:
   languageName: node
   linkType: hard
 
-"concurrently@npm:^8.2.2":
-  version: 8.2.2
-  resolution: "concurrently@npm:8.2.2"
+"concurrently@npm:^10.1.0":
+  version: 10.1.0
+  resolution: "concurrently@npm:10.1.0"
   dependencies:
-    chalk: "npm:^4.1.2"
-    date-fns: "npm:^2.30.0"
-    lodash: "npm:^4.17.21"
-    rxjs: "npm:^7.8.1"
-    shell-quote: "npm:^1.8.1"
-    spawn-command: "npm:0.0.2"
-    supports-color: "npm:^8.1.1"
-    tree-kill: "npm:^1.2.2"
-    yargs: "npm:^17.7.2"
+    chalk: "npm:6.0.1"
+    rxjs: "npm:7.8.2"
+    shell-quote: "npm:1.12.0"
+    supports-color: "npm:11.0.0"
+    tree-kill: "npm:1.2.2"
+    yargs: "npm:18.2.0"
   bin:
-    conc: dist/bin/concurrently.js
-    concurrently: dist/bin/concurrently.js
-  checksum: 10/dcb1aa69d9c611a7bda9d4fc0fe1e388f971d1744acec7e0d52dffa2ef55743f1266ec9292f414c5789b9f61734b3fce772bd005d4de9564a949fb121b97bae1
+    conc: dist/bin/index.js
+    concurrently: dist/bin/index.js
+  checksum: 10/b13b6f94c9a8ea0571c3caf3a71f8fb4ccbd7c0048ad610e02787c07c35bedf555f3e14c69eebf1d7093bf53ae46be9c5914909a269aefae0a9d39c7e29517c0
+  languageName: node
+  linkType: hard
+
+"confbox@npm:^0.1.8":
+  version: 0.1.8
+  resolution: "confbox@npm:0.1.8"
+  checksum: 10/4ebcfb1c6a3b25276734ec5722e88768eb61fc02f98e11960b845c5c62bc27fd05f493d2a8244d9675b24ef95afe4c0d511cdcad02c72f5eeea463cc26687999
+  languageName: node
+  linkType: hard
+
+"confbox@npm:^0.3.1":
+  version: 0.3.2
+  resolution: "confbox@npm:0.3.2"
+  checksum: 10/fcb280b6108e14f273d040708952e69e52c396df1fa56c93bc8d4dc9038ab03c3b48ba826c03e28e52649ec6a2a4eb302221f8cb3a33011536188ac2906ae5c2
   languageName: node
   linkType: hard
 
@@ -5484,6 +6294,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"css-blank-pseudo@npm:^8.0.2":
+  version: 8.0.2
+  resolution: "css-blank-pseudo@npm:8.0.2"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/8b7855000d99dc006696b6d90753b0d2ae60d826fb7b76cf93b8125a850228b98e48fc8bac29e0f0a99b931eb6bee02840eec86c3efd70957cbb3a125ef29ec7
+  languageName: node
+  linkType: hard
+
 "css-has-pseudo@npm:^7.0.3":
   version: 7.0.3
   resolution: "css-has-pseudo@npm:7.0.3"
@@ -5497,6 +6318,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"css-has-pseudo@npm:^8.0.2":
+  version: 8.0.2
+  resolution: "css-has-pseudo@npm:8.0.2"
+  dependencies:
+    "@csstools/selector-specificity": "npm:^6.0.1"
+    postcss-selector-parser: "npm:^7.1.1"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0fa6907a41a07041bf891eeba85ac88838cfbcd45c6418da1d6ac779a7c77c2bdcd951a1615ef099cbb1d55e87a5b921c6c5ce77dbfa2cb6d45c08dabbbc7ac8
+  languageName: node
+  linkType: hard
+
 "css-prefers-color-scheme@npm:^10.0.0":
   version: 10.0.0
   resolution: "css-prefers-color-scheme@npm:10.0.0"
@@ -5506,7 +6340,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cssdb@npm:^8.6.0":
+"css-prefers-color-scheme@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "css-prefers-color-scheme@npm:11.0.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/87ab1677f86691fdfe80b9f9b3345071bbe9a86a2c0fe6410312dced44adebe57266355202ab1fe711acb31f2ae5291b178772e040c2b03983b3cb3f1297be66
+  languageName: node
+  linkType: hard
+
+"cssdb@npm:^8.12.0, cssdb@npm:^8.6.0":
   version: 8.12.1
   resolution: "cssdb@npm:8.12.1"
   checksum: 10/2dff4e41e6d365ca55f7100ce1fd810ccca99c4236de5ab28f11c5c04833bd3e69fd4cdb6066fc83e5e4a6c906fb6867ad87d9f57f8ad2654196f5985aecd76c
@@ -5587,15 +6430,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"date-fns@npm:^2.30.0":
-  version: 2.30.0
-  resolution: "date-fns@npm:2.30.0"
-  dependencies:
-    "@babel/runtime": "npm:^7.21.0"
-  checksum: 10/70b3e8ea7aaaaeaa2cd80bd889622a4bcb5d8028b4de9162cbcda359db06e16ff6e9309e54eead5341e71031818497f19aaf9839c87d1aba1e27bb4796e758a9
-  languageName: node
-  linkType: hard
-
 "date-format@npm:^4.0.14":
   version: 4.0.14
   resolution: "date-format@npm:4.0.14"
@@ -5610,7 +6444,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:4, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.4, debug@npm:^4.4.1, debug@npm:^4.4.3":
+"debug@npm:4, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.4, debug@npm:^4.4.0, debug@npm:^4.4.1, debug@npm:^4.4.3":
   version: 4.4.3
   resolution: "debug@npm:4.4.3"
   dependencies:
@@ -6531,6 +7365,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"exsolve@npm:^1.1.3":
+  version: 1.3.1
+  resolution: "exsolve@npm:1.3.1"
+  checksum: 10/f3397430a885c25a408f52d74f323e834c2143e432618109c86d92dc902e56bec3cb3f68ef549302e8990d3ec91ab36cb47e87db1c60f326f42ccb6b51e370e3
+  languageName: node
+  linkType: hard
+
 "external-editor@npm:^3.1.0":
   version: 3.1.0
   resolution: "external-editor@npm:3.1.0"
@@ -6853,7 +7694,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"get-east-asian-width@npm:^1.0.0":
+"get-east-asian-width@npm:^1.0.0, get-east-asian-width@npm:^1.5.0":
   version: 1.7.0
   resolution: "get-east-asian-width@npm:1.7.0"
   checksum: 10/8d8d96b54d1cfb6510f1b6dce51c4a6000b4d122757780d519d0147d968a6f5401421dbeff2e6bd3dc742e9b502fbcdbb98a50bf7f62730a6a8d6749a632279c
@@ -6954,6 +7795,13 @@ __metadata:
   dependencies:
     is-glob: "npm:^4.0.3"
   checksum: 10/c13ee97978bef4f55106b71e66428eb1512e71a7466ba49025fc2aec59a5bfb0954d5abd58fc5ee6c9b076eef4e1f6d3375c2e964b88466ca390da4419a786a8
+  languageName: node
+  linkType: hard
+
+"glob-to-regexp@npm:0.4.1":
+  version: 0.4.1
+  resolution: "glob-to-regexp@npm:0.4.1"
+  checksum: 10/9009529195a955c40d7b9690794aeff5ba665cc38f1519e111c58bb54366fd0c106bde80acf97ba4e533208eb53422c83b136611a54c5fefb1edd8dc267cb62e
   languageName: node
   linkType: hard
 
@@ -8566,6 +9414,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"local-pkg@npm:^1.1.1":
+  version: 1.2.1
+  resolution: "local-pkg@npm:1.2.1"
+  dependencies:
+    mlly: "npm:^1.7.4"
+    pkg-types: "npm:^2.3.0"
+    quansync: "npm:^0.2.11"
+  checksum: 10/05a8d5a59e8303832a1886a617fac32ed57371bfd2da6f35d6730332c677c71eeb587c8e86afb449fd179337992dfebbd185e11d2ee9ddd71158fd09faf8845f
+  languageName: node
+  linkType: hard
+
 "locate-path@npm:^3.0.0":
   version: 3.0.0
   resolution: "locate-path@npm:3.0.0"
@@ -8715,7 +9574,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"magic-string@npm:^0.30.21, magic-string@npm:^0.30.8":
+"magic-string@npm:^0.30.17, magic-string@npm:^0.30.21, magic-string@npm:^0.30.8":
   version: 0.30.21
   resolution: "magic-string@npm:0.30.21"
   dependencies:
@@ -8855,6 +9714,18 @@ __metadata:
   version: 7.1.3
   resolution: "minipass@npm:7.1.3"
   checksum: 10/175e4d5e20980c3cd316ae82d2c031c42f6c746467d8b1905b51060a0ba4461441a0c25bb67c025fd9617f9a3873e152c7b543c6b5ac83a1846be8ade80dffd6
+  languageName: node
+  linkType: hard
+
+"mlly@npm:^1.7.4":
+  version: 1.8.2
+  resolution: "mlly@npm:1.8.2"
+  dependencies:
+    acorn: "npm:^8.16.0"
+    pathe: "npm:^2.0.3"
+    pkg-types: "npm:^1.3.1"
+    ufo: "npm:^1.6.3"
+  checksum: 10/e13b79edb113ac9d3ce8b5998d490cd979e907d31b562b9c6630e59623d32710cc83be1da46755ccd3143c57d50debcf98a9903d55e6e07e57910dc3369d96c1
   languageName: node
   linkType: hard
 
@@ -9395,6 +10266,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pathe@npm:^2.0.1, pathe@npm:^2.0.3":
+  version: 2.0.3
+  resolution: "pathe@npm:2.0.3"
+  checksum: 10/01e9a69928f39087d96e1751ce7d6d50da8c39abf9a12e0ac2389c42c83bc76f78c45a475bd9026a02e6a6f79be63acc75667df855862fe567d99a00a540d23d
+  languageName: node
+  linkType: hard
+
 "picocolors@npm:^0.2.1":
   version: 0.2.1
   resolution: "picocolors@npm:0.2.1"
@@ -9416,7 +10294,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"picomatch@npm:^4.0.2, picomatch@npm:^4.0.4, picomatch@npm:^4.0.7":
+"picomatch@npm:^4.0.2, picomatch@npm:^4.0.3, picomatch@npm:^4.0.4, picomatch@npm:^4.0.7":
   version: 4.0.7
   resolution: "picomatch@npm:4.0.7"
   checksum: 10/66e1df34bc39c72fa3756be4069f7887ea3e35e94bba1c3f6167763007698cb04b8a0a365161d186fda6e9571a2d3efb606b2966eb6a7dea6252911224dc2f48
@@ -9436,6 +10314,28 @@ __metadata:
   dependencies:
     find-up: "npm:^4.0.0"
   checksum: 10/9863e3f35132bf99ae1636d31ff1e1e3501251d480336edb1c211133c8d58906bed80f154a1d723652df1fda91e01c7442c2eeaf9dc83157c7ae89087e43c8d6
+  languageName: node
+  linkType: hard
+
+"pkg-types@npm:^1.3.1":
+  version: 1.3.1
+  resolution: "pkg-types@npm:1.3.1"
+  dependencies:
+    confbox: "npm:^0.1.8"
+    mlly: "npm:^1.7.4"
+    pathe: "npm:^2.0.1"
+  checksum: 10/6d491f2244597b24fb59a50e3c258f27da3839555d2a4e112b31bcf536e9359fc4edc98639cd74d2cf16fcd4269e5a09d99fc05d89e2acc896a2f027c2f6ec44
+  languageName: node
+  linkType: hard
+
+"pkg-types@npm:^2.3.0":
+  version: 2.4.0
+  resolution: "pkg-types@npm:2.4.0"
+  dependencies:
+    confbox: "npm:^0.3.1"
+    exsolve: "npm:^1.1.3"
+    pathe: "npm:^2.0.3"
+  checksum: 10/8c787859bd4496ac7152e73e43e9e5cebb01555be084b7118ba784495f3464fb0f6ac1b632d52a239b3001d74be4664f6bdeb88349a450aef52c7ada5ea8f6f2
   languageName: node
   linkType: hard
 
@@ -9487,6 +10387,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-attribute-case-insensitive@npm:^8.0.2":
+  version: 8.0.2
+  resolution: "postcss-attribute-case-insensitive@npm:8.0.2"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/70dd795de0d698104df49000e73c83dd84109d9814bee782d8643b6869b0049057e7e044cbc93a647fe9e64cefefe47664f43f0958e7b4f6ecf03a8639c38cfe
+  languageName: node
+  linkType: hard
+
 "postcss-clamp@npm:^4.1.0":
   version: 4.1.0
   resolution: "postcss-clamp@npm:4.1.0"
@@ -9513,6 +10424,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-color-functional-notation@npm:^8.0.17":
+  version: 8.0.17
+  resolution: "postcss-color-functional-notation@npm:8.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/116944f667cdf22e65b225565838cff56d58b1b76fb7990ec559a82d4dda235984d3175be5bd54ca9bae9bf1e0619b29597895506813dd0f4f8a3c422f41bbbf
+  languageName: node
+  linkType: hard
+
 "postcss-color-hex-alpha@npm:^10.0.0":
   version: 10.0.0
   resolution: "postcss-color-hex-alpha@npm:10.0.0"
@@ -9522,6 +10448,18 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/2dbbd66d76522c7d281c292589360f21806b6dd31a582484e7e4a848e5244d645d5c5e1b6c6219dd5fb7333808cd94a27dd0d2e1db093d043668ed7b42db59ad
+  languageName: node
+  linkType: hard
+
+"postcss-color-hex-alpha@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "postcss-color-hex-alpha@npm:11.0.1"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/14e5c3c4dc488c1b60eaf500bae36a01612046928207611b859dc57b90cd00ddb941b15725cddbb81fe0b97a3b5850e1ea67e5447baa967103d689cc94ad683b
   languageName: node
   linkType: hard
 
@@ -9537,6 +10475,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-color-rebeccapurple@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "postcss-color-rebeccapurple@npm:11.0.1"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/46a7a789df7437d72da5ff8c33fe22f27d0f8260b213df2d7f5f0e0cf594e6ce725b412c3d223eb50412d5f9d711ff02a791491ea1e51d4987135a424fab259a
+  languageName: node
+  linkType: hard
+
 "postcss-custom-media@npm:^11.0.6":
   version: 11.0.6
   resolution: "postcss-custom-media@npm:11.0.6"
@@ -9548,6 +10498,20 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/0fa7ec309065590ce9921bb455947b0a2b8354a1e2f04dae1b3b01e1e4832fd0bb01c983d2bdfc886ceb7ba5d90ffaffc7082afa696aac350f55de0f960c3786
+  languageName: node
+  linkType: hard
+
+"postcss-custom-media@npm:^12.0.4":
+  version: 12.0.4
+  resolution: "postcss-custom-media@npm:12.0.4"
+  dependencies:
+    "@csstools/cascade-layer-name-parser": "npm:^3.0.3"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/media-query-list-parser": "npm:^5.0.3"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0a16a358caf0e6125e45a947ab09181916180d6ee95a87987482e9a1f71cd392a5665dc0a03b21ace34c30c4e9f1036f87a35e637ed040f510928baf3aca9e8d
   languageName: node
   linkType: hard
 
@@ -9566,6 +10530,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-custom-properties@npm:^15.0.5":
+  version: 15.0.5
+  resolution: "postcss-custom-properties@npm:15.0.5"
+  dependencies:
+    "@csstools/cascade-layer-name-parser": "npm:^3.0.3"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/758bb776dfd944ecc13cc9cc440f42c4cf3eb3aab234272a7f23ba7a1772ea9e58a5888d56c43f3061c7dc68ae2524983c0f37d196b7e516cf3ae41b5fc943fc
+  languageName: node
+  linkType: hard
+
 "postcss-custom-selectors@npm:^8.0.5":
   version: 8.0.5
   resolution: "postcss-custom-selectors@npm:8.0.5"
@@ -9577,6 +10556,31 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/191cfe62ad3eaf3d8bff75ed461baebbb3b9a52de9c1c75bded61da4ed2302d7c53c457e9febfa7cffc9a1fb7f6ed98cab8c4b2a071a1097e487e0117018e6cf
+  languageName: node
+  linkType: hard
+
+"postcss-custom-selectors@npm:^9.0.5":
+  version: 9.0.5
+  resolution: "postcss-custom-selectors@npm:9.0.5"
+  dependencies:
+    "@csstools/cascade-layer-name-parser": "npm:^3.0.3"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    postcss-selector-parser: "npm:^7.1.8"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/2128af644d548690f9cb2d45bed055c2ed48f4c4acf17b01fe94bc5b998a6567245b559f6464eb72c8ba03761c0f8c4488884c979b8c9b800d483229f639cfe6
+  languageName: node
+  linkType: hard
+
+"postcss-dir-pseudo-class@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "postcss-dir-pseudo-class@npm:10.0.0"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/440e87cab5b6cc87de5deeb282065f0cfa94fbc70d820b14a3cb211a782ce41992a0189e8f3ece00aa3be9c5a413181238288ccd06726660812030d6420d4742
   languageName: node
   linkType: hard
 
@@ -9604,6 +10608,19 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-double-position-gradients@npm:^7.0.6":
+  version: 7.0.6
+  resolution: "postcss-double-position-gradients@npm:7.0.6"
+  dependencies:
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/ef8c6e42e05b7ea2b6e8781395cf99dd4408d7cc1bd29416f210f1dfc66137236a76a2ba9d6a71cb5228d99d71b796970d43c9b6a33e949eddc2bde3dca2cb7c
+  languageName: node
+  linkType: hard
+
 "postcss-focus-visible@npm:^10.0.1":
   version: 10.0.1
   resolution: "postcss-focus-visible@npm:10.0.1"
@@ -9612,6 +10629,28 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/47c038ccf139bad6a4c12cf59c5ac78acbac96ae0517ae08d5db676680d585ae7943e22328bd0d31876d6bacc24e4b717b5f809d26218d76989f7b9a44369793
+  languageName: node
+  linkType: hard
+
+"postcss-focus-visible@npm:^11.0.0":
+  version: 11.0.0
+  resolution: "postcss-focus-visible@npm:11.0.0"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/ad0ea759a32b04444610ee7e43fb52fc3983c31ca35fa416fa778de5daf63c33c1ad99b2fadc9b9d0e7e33aec7109c388d356a31859159d745e481cdce2eee72
+  languageName: node
+  linkType: hard
+
+"postcss-focus-within@npm:^10.0.1":
+  version: 10.0.1
+  resolution: "postcss-focus-within@npm:10.0.1"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/b01c27a663fca2a5c0cfac32e144043304ed9e1a5d6429010fb78725ff92195c0ae73641b6bdfc435b98c2d9506273fceda4f4ea9726195e78eaaf19dadcff2c
   languageName: node
   linkType: hard
 
@@ -9644,6 +10683,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-gap-properties@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "postcss-gap-properties@npm:7.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/b16633237beafc6e9561f9b7e14cdc02ea80ed37608e1d1bea1149c15ecd1dc8f00fcdc679b3c69d1f3b1cca0c198a1d645580c3933ec90c2c9d7953771802a6
+  languageName: node
+  linkType: hard
+
 "postcss-image-set-function@npm:^7.0.0":
   version: 7.0.0
   resolution: "postcss-image-set-function@npm:7.0.0"
@@ -9653,6 +10701,18 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/44c1e7d8586b36e9a55cc63dde4cc9f2b2632861d51bc8aebc1aca9045de2052b243bed3d0f9838334f3584d19bf04a4d308ed3fea671af30dd404e319fae252
+  languageName: node
+  linkType: hard
+
+"postcss-image-set-function@npm:^8.0.2":
+  version: 8.0.2
+  resolution: "postcss-image-set-function@npm:8.0.2"
+  dependencies:
+    "@csstools/utilities": "npm:^3.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/29ccb861174048d8d421279d9c21f2f8d1ff4cb990c52fa330d213423bf1fb62450e403ee28bfebbd42460c88ea3e5ac54cc4162092726c0ce3b9e949534fc43
   languageName: node
   linkType: hard
 
@@ -9671,6 +10731,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-lab-function@npm:^8.0.17":
+  version: 8.0.17
+  resolution: "postcss-lab-function@npm:8.0.17"
+  dependencies:
+    "@csstools/css-color-parser": "npm:^4.2.8"
+    "@csstools/css-parser-algorithms": "npm:^4.0.3"
+    "@csstools/css-tokenizer": "npm:^4.0.3"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/utilities": "npm:^3.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0888039f6222ed6503ce4cb3544af1bfd2895452c514fd9076bd0e474d6d4d37317aef718775647d4b288f5894e326e82ed04aa0ac2153bb2406128624c3575f
+  languageName: node
+  linkType: hard
+
 "postcss-logical@npm:^8.1.0":
   version: 8.1.0
   resolution: "postcss-logical@npm:8.1.0"
@@ -9682,14 +10757,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"postcss-nested@npm:^7.0.2":
-  version: 7.0.2
-  resolution: "postcss-nested@npm:7.0.2"
+"postcss-logical@npm:^9.0.2":
+  version: 9.0.2
+  resolution: "postcss-logical@npm:9.0.2"
   dependencies:
-    postcss-selector-parser: "npm:^7.0.0"
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/0ea2091bb0efdbd2fa398f4620a04e9a621103c46d5d5f5b95c944dc2e46b2105fd2ba2779dcd04ff5d95af0f273a40363d1e3bd71ce0c62dec2b049cb1f973b
+  languageName: node
+  linkType: hard
+
+"postcss-nested@npm:^9.0.1":
+  version: 9.0.1
+  resolution: "postcss-nested@npm:9.0.1"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.7"
   peerDependencies:
     postcss: ^8.2.14
-  checksum: 10/adcb74bb94869f7313f2677bcdf5dd9e368602ca6d3e1c1e3da514ee00ccf5c2bdd414fdb9141de65b0b7aee83d8f2b149c0d3723bc4af5ee8b8062dc6e09c3d
+  checksum: 10/1fb4f7706819d1c675b44f01dea02be62a1f84df3a6f74f743144f3086ae41c8c0afeef3f6263e3e8546dffe820d63a87851021d04170d35a72cbaa3cb7bcff1
   languageName: node
   linkType: hard
 
@@ -9703,6 +10789,19 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/ac82d7d2d2621d76ca42e065b90728c91206480ef01f874c21d032c5964b723818ab13194b09c7871edee8e4220241160f72d29ece65acbfe8827937a5b6ace0
+  languageName: node
+  linkType: hard
+
+"postcss-nesting@npm:^14.0.3":
+  version: 14.0.3
+  resolution: "postcss-nesting@npm:14.0.3"
+  dependencies:
+    "@csstools/selector-resolve-nested": "npm:^4.0.2"
+    "@csstools/selector-specificity": "npm:^6.0.1"
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/5929a19badff72a3d0cbaa2b98896a49fd6da347c80560bbaaabc385751c1eb6f582bf53987ab4eeb486f07c1d5b9afcb7fca145d1c474af7dc55f1c9a43841f
   languageName: node
   linkType: hard
 
@@ -9726,6 +10825,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-overflow-shorthand@npm:^7.0.1":
+  version: 7.0.1
+  resolution: "postcss-overflow-shorthand@npm:7.0.1"
+  dependencies:
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/c569f20f52f7c63980a616e541bba10db5964eea16a510146982a1353ce9f96939827828adf87678ce0f0e01f5e5b3a37bd5391e72b704f0f2982565ef8ead24
+  languageName: node
+  linkType: hard
+
 "postcss-page-break@npm:^3.0.4":
   version: 3.0.4
   resolution: "postcss-page-break@npm:3.0.4"
@@ -9743,6 +10853,17 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/738cd0dc2412cf573bcfb2f7dce8e1cd21887f61c8808f55114f08fb8fbf03715e957fdd8859241eecebe400a5202771f513610b04e0f17c7742f6a5ea3bafb3
+  languageName: node
+  linkType: hard
+
+"postcss-place@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "postcss-place@npm:11.0.1"
+  dependencies:
+    postcss-value-parser: "npm:^4.2.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/da286eb3267451112225210209e1e7fd9c31cd3a688978982294ae3f53a1bfffa30472452a7b584a5cc2c75187bac3f3dbc940611b84900f6a0a4239e943e3c7
   languageName: node
   linkType: hard
 
@@ -9827,6 +10948,94 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-preset-env@npm:^11.6.3":
+  version: 11.6.3
+  resolution: "postcss-preset-env@npm:11.6.3"
+  dependencies:
+    "@csstools/postcss-alpha-function": "npm:^2.0.17"
+    "@csstools/postcss-cascade-layers": "npm:^6.0.2"
+    "@csstools/postcss-color-function": "npm:^5.0.16"
+    "@csstools/postcss-color-function-display-p3-linear": "npm:^2.0.17"
+    "@csstools/postcss-color-mix-function": "npm:^4.0.17"
+    "@csstools/postcss-color-mix-variadic-function-arguments": "npm:^2.0.17"
+    "@csstools/postcss-container-rule-prelude-list": "npm:^1.0.5"
+    "@csstools/postcss-content-alt-text": "npm:^3.0.9"
+    "@csstools/postcss-contrast-color-function": "npm:^3.0.17"
+    "@csstools/postcss-custom-functions": "npm:^1.1.0"
+    "@csstools/postcss-exponential-functions": "npm:^3.0.10"
+    "@csstools/postcss-fit-tolerance-property": "npm:^1.0.1"
+    "@csstools/postcss-font-format-keywords": "npm:^5.0.0"
+    "@csstools/postcss-font-width-property": "npm:^1.0.0"
+    "@csstools/postcss-gamut-mapping": "npm:^3.0.17"
+    "@csstools/postcss-gradients-interpolation-method": "npm:^6.0.17"
+    "@csstools/postcss-hwb-function": "npm:^5.0.17"
+    "@csstools/postcss-ic-unit": "npm:^5.0.6"
+    "@csstools/postcss-image-function": "npm:^1.0.8"
+    "@csstools/postcss-initial": "npm:^3.0.0"
+    "@csstools/postcss-is-pseudo-class": "npm:^6.0.3"
+    "@csstools/postcss-light-dark-function": "npm:^3.0.9"
+    "@csstools/postcss-logical-float-and-clear": "npm:^4.0.0"
+    "@csstools/postcss-logical-overflow": "npm:^3.0.0"
+    "@csstools/postcss-logical-overscroll-behavior": "npm:^3.0.0"
+    "@csstools/postcss-logical-resize": "npm:^4.0.0"
+    "@csstools/postcss-logical-viewport-units": "npm:^4.0.5"
+    "@csstools/postcss-media-minmax": "npm:^3.0.9"
+    "@csstools/postcss-media-queries-aspect-ratio-number-values": "npm:^4.0.3"
+    "@csstools/postcss-mixins": "npm:^1.2.0"
+    "@csstools/postcss-nested-calc": "npm:^5.0.2"
+    "@csstools/postcss-normalize-display-values": "npm:^5.0.1"
+    "@csstools/postcss-oklab-function": "npm:^5.0.17"
+    "@csstools/postcss-position-area-property": "npm:^2.0.0"
+    "@csstools/postcss-progressive-custom-properties": "npm:^5.1.5"
+    "@csstools/postcss-property-rule-optional-descriptors": "npm:^1.0.0"
+    "@csstools/postcss-property-rule-prelude-list": "npm:^2.0.4"
+    "@csstools/postcss-random-function": "npm:^4.0.6"
+    "@csstools/postcss-relative-color-syntax": "npm:^4.0.17"
+    "@csstools/postcss-scope-pseudo-class": "npm:^5.0.0"
+    "@csstools/postcss-sign-functions": "npm:^2.0.10"
+    "@csstools/postcss-stepped-value-functions": "npm:^5.0.10"
+    "@csstools/postcss-syntax-descriptor-syntax-production": "npm:^2.0.2"
+    "@csstools/postcss-system-ui-font-family": "npm:^2.0.4"
+    "@csstools/postcss-text-decoration-shorthand": "npm:^5.0.8"
+    "@csstools/postcss-trigonometric-functions": "npm:^5.0.10"
+    "@csstools/postcss-unset-value": "npm:^5.0.0"
+    autoprefixer: "npm:^10.6.2"
+    browserslist: "npm:^4.29.5"
+    css-blank-pseudo: "npm:^8.0.2"
+    css-has-pseudo: "npm:^8.0.2"
+    css-prefers-color-scheme: "npm:^11.0.1"
+    cssdb: "npm:^8.12.0"
+    postcss-attribute-case-insensitive: "npm:^8.0.2"
+    postcss-clamp: "npm:^4.1.0"
+    postcss-color-functional-notation: "npm:^8.0.17"
+    postcss-color-hex-alpha: "npm:^11.0.1"
+    postcss-color-rebeccapurple: "npm:^11.0.1"
+    postcss-custom-media: "npm:^12.0.4"
+    postcss-custom-properties: "npm:^15.0.5"
+    postcss-custom-selectors: "npm:^9.0.5"
+    postcss-dir-pseudo-class: "npm:^10.0.0"
+    postcss-double-position-gradients: "npm:^7.0.6"
+    postcss-focus-visible: "npm:^11.0.0"
+    postcss-focus-within: "npm:^10.0.1"
+    postcss-font-variant: "npm:^5.0.0"
+    postcss-gap-properties: "npm:^7.0.0"
+    postcss-image-set-function: "npm:^8.0.2"
+    postcss-lab-function: "npm:^8.0.17"
+    postcss-logical: "npm:^9.0.2"
+    postcss-nesting: "npm:^14.0.3"
+    postcss-opacity-percentage: "npm:^3.0.0"
+    postcss-overflow-shorthand: "npm:^7.0.1"
+    postcss-page-break: "npm:^3.0.4"
+    postcss-place: "npm:^11.0.1"
+    postcss-pseudo-class-any-link: "npm:^11.0.1"
+    postcss-replace-overflow-wrap: "npm:^4.0.0"
+    postcss-selector-not: "npm:^9.0.0"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/1c8c222fc3ac25d47629d9530347abd3721433ed8d9a730a75f68e5db56c0a0d6a2bdeb03a54f15b512a00c3c04613033e6c3dfff0ab03b9f41370e37ef504dd
+  languageName: node
+  linkType: hard
+
 "postcss-pseudo-class-any-link@npm:^10.0.1":
   version: 10.0.1
   resolution: "postcss-pseudo-class-any-link@npm:10.0.1"
@@ -9835,6 +11044,17 @@ __metadata:
   peerDependencies:
     postcss: ^8.4
   checksum: 10/376525d1a6fa223d908deb884b93d5cb76f4fa7431c090a8ada63e5ee9657bec7bf8e23eff1c36264c051c5a653928e38392165a862b7c5bf5e39e9364383fce
+  languageName: node
+  linkType: hard
+
+"postcss-pseudo-class-any-link@npm:^11.0.1":
+  version: 11.0.1
+  resolution: "postcss-pseudo-class-any-link@npm:11.0.1"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/5e5233d52093166e56ea199e412c4e1d2678123ece199a33c284f185dd076cca75e8339183eb5e624a3642c27437a2683774692dcd31f6b82eaa5081632d0bd5
   languageName: node
   linkType: hard
 
@@ -9858,6 +11078,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"postcss-selector-not@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "postcss-selector-not@npm:9.0.0"
+  dependencies:
+    postcss-selector-parser: "npm:^7.1.1"
+  peerDependencies:
+    postcss: ^8.4
+  checksum: 10/4817b74373c7643d0b59f887e2289674b23d02aecbd9525ef1415c17bbcfed081bc6aa9461c7590be23fa583e9b05cb53c2991a895cc3405ab6a2ccd2ffc71b8
+  languageName: node
+  linkType: hard
+
 "postcss-selector-parser@npm:^6.0.15":
   version: 6.1.6
   resolution: "postcss-selector-parser@npm:6.1.6"
@@ -9867,7 +11098,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"postcss-selector-parser@npm:^7.0.0":
+"postcss-selector-parser@npm:^7.0.0, postcss-selector-parser@npm:^7.1.1, postcss-selector-parser@npm:^7.1.7, postcss-selector-parser@npm:^7.1.8":
   version: 7.2.1
   resolution: "postcss-selector-parser@npm:7.2.1"
   dependencies:
@@ -9996,6 +11227,13 @@ __metadata:
     es-define-property: "npm:^1.0.1"
     side-channel: "npm:^1.1.1"
   checksum: 10/69c1d895da8c85e7463fd49df2ab23f98a2f4efda19d91949d47e88e1b99be92336fcd1d268d1f771387ea7ce7a824767192519a2e9a486fdb69d7c58ea761c0
+  languageName: node
+  linkType: hard
+
+"quansync@npm:^0.2.11":
+  version: 0.2.11
+  resolution: "quansync@npm:0.2.11"
+  checksum: 10/d4f0cc21a25052a8a6183f17752a6221829c4795b40641de67c06945b356841ff00296d3700d0332dfe8e86100fdcc02f4be7559f3f1774a753b05adb7800d01
   languageName: node
   linkType: hard
 
@@ -10392,7 +11630,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rxjs@npm:^7.8.1, rxjs@npm:~7.8.0":
+"rxjs@npm:7.8.2, rxjs@npm:^7.8.1, rxjs@npm:~7.8.0":
   version: 7.8.2
   resolution: "rxjs@npm:7.8.2"
   dependencies:
@@ -10547,7 +11785,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"shell-quote@npm:^1.8.1":
+"shell-quote@npm:1.12.0":
   version: 1.12.0
   resolution: "shell-quote@npm:1.12.0"
   checksum: 10/18b3e382272804e79fd3187c18877cfd4e736b5afb576bf1ab66a561b0a0e26eada4b7c8eb45473d1f17268ffcf12d0aaa90b9235132123eb673df5d0a5df943
@@ -10658,13 +11896,6 @@ __metadata:
   version: 0.7.6
   resolution: "source-map@npm:0.7.6"
   checksum: 10/c8d2da7c57c14f3fd7568f764b39ad49bbf9dd7632b86df3542b31fed117d4af2fb74a4f886fc06baf7a510fee68e37998efc3080aacdac951c36211dc29a7a3
-  languageName: node
-  linkType: hard
-
-"spawn-command@npm:0.0.2":
-  version: 0.0.2
-  resolution: "spawn-command@npm:0.0.2"
-  checksum: 10/f13e8c3c63abd4a0b52fb567eba5f7940d480c5ed3ec61781d38a1850f179b1196c39e6efa2bbd301f82c1bf1cd7807abc8fbd8fc8e44bcaa3975a124c0d1657
   languageName: node
   linkType: hard
 
@@ -10793,7 +12024,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"string-width@npm:^7.2.0":
+"string-width@npm:^7.0.0, string-width@npm:^7.2.0":
   version: 7.2.0
   resolution: "string-width@npm:7.2.0"
   dependencies:
@@ -10801,6 +12032,16 @@ __metadata:
     get-east-asian-width: "npm:^1.0.0"
     strip-ansi: "npm:^7.1.0"
   checksum: 10/42f9e82f61314904a81393f6ef75b832c39f39761797250de68c041d8ba4df2ef80db49ab6cd3a292923a6f0f409b8c9980d120f7d32c820b4a8a84a2598a295
+  languageName: node
+  linkType: hard
+
+"string-width@npm:^8.2.1":
+  version: 8.3.0
+  resolution: "string-width@npm:8.3.0"
+  dependencies:
+    get-east-asian-width: "npm:^1.5.0"
+    strip-ansi: "npm:^7.1.2"
+  checksum: 10/4cd652495ffb29964d83c341741264b45ffa9843070d553846907bc1f1e10c41399ea3742cb7bca202f2804659967ca713f5caac46675e200fc74fef58c63043
   languageName: node
   linkType: hard
 
@@ -10870,7 +12111,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"strip-ansi@npm:^7.0.1, strip-ansi@npm:^7.1.0":
+"strip-ansi@npm:^7.0.1, strip-ansi@npm:^7.1.0, strip-ansi@npm:^7.1.2":
   version: 7.2.0
   resolution: "strip-ansi@npm:7.2.0"
   dependencies:
@@ -10914,6 +12155,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"supports-color@npm:11.0.0":
+  version: 11.0.0
+  resolution: "supports-color@npm:11.0.0"
+  checksum: 10/6480981c00359da2cd22a25543e8bee3cea248a32194e98fade18ac5ada178bcb950fa225d262ff4dbf23c81caaed65660eb4093302bbdd0d1f1d93a18768854
+  languageName: node
+  linkType: hard
+
 "supports-color@npm:^7.1.0":
   version: 7.2.0
   resolution: "supports-color@npm:7.2.0"
@@ -10923,7 +12171,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"supports-color@npm:^8.0.0, supports-color@npm:^8.1.1, supports-color@npm:~8.1.1":
+"supports-color@npm:^8.0.0, supports-color@npm:~8.1.1":
   version: 8.1.1
   resolution: "supports-color@npm:8.1.1"
   dependencies:
@@ -11034,7 +12282,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tree-kill@npm:^1.2.2, tree-kill@npm:~1.2.2":
+"tree-kill@npm:1.2.2, tree-kill@npm:~1.2.2":
   version: 1.2.2
   resolution: "tree-kill@npm:1.2.2"
   bin:
@@ -11342,6 +12590,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"ufo@npm:^1.6.3":
+  version: 1.6.4
+  resolution: "ufo@npm:1.6.4"
+  checksum: 10/dbf85425e00dd106abb852c0ea4cef6e58b395b9a43858049a8be0b0825e5cc4b53cf58a41da695c3c2a9ab4f8605923b64812be1358c39a56b3920504759d3a
+  languageName: node
+  linkType: hard
+
 "uglify-js@npm:^3.1.4":
   version: 3.19.3
   resolution: "uglify-js@npm:3.19.3"
@@ -11436,6 +12691,62 @@ __metadata:
   languageName: node
   linkType: hard
 
+"unplugin-dts@npm:1.1.2":
+  version: 1.1.2
+  resolution: "unplugin-dts@npm:1.1.2"
+  dependencies:
+    "@rollup/pluginutils": "npm:^5.1.4"
+    "@volar/typescript": "npm:^2.4.26"
+    compare-versions: "npm:^6.1.1"
+    debug: "npm:^4.4.0"
+    glob-to-regexp: "npm:0.4.1"
+    kolorist: "npm:^1.8.0"
+    local-pkg: "npm:^1.1.1"
+    magic-string: "npm:^0.30.17"
+    unplugin: "npm:^2.3.2"
+  peerDependencies:
+    "@microsoft/api-extractor": ">=7"
+    "@rspack/core": ^1
+    "@vue/language-core": ^3.1.5
+    esbuild: "*"
+    rolldown: "*"
+    rollup: ">=3"
+    typescript: ">=4"
+    vite: ">=3"
+    webpack: ^4 || ^5
+  peerDependenciesMeta:
+    "@microsoft/api-extractor":
+      optional: true
+    "@rspack/core":
+      optional: true
+    "@vue/language-core":
+      optional: true
+    esbuild:
+      optional: true
+    rolldown:
+      optional: true
+    rollup:
+      optional: true
+    vite:
+      optional: true
+    webpack:
+      optional: true
+  checksum: 10/3837caaaa5515755a129da90bc9a5368931dec4b0bbc39f3396d5d8258a38b8fa415e310af5b9c32dd459ae234a1849a823110b4996d09f75af85d703b0221c5
+  languageName: node
+  linkType: hard
+
+"unplugin@npm:^2.3.2":
+  version: 2.3.11
+  resolution: "unplugin@npm:2.3.11"
+  dependencies:
+    "@jridgewell/remapping": "npm:^2.3.5"
+    acorn: "npm:^8.15.0"
+    picomatch: "npm:^4.0.3"
+    webpack-virtual-modules: "npm:^0.6.2"
+  checksum: 10/7b4adbfaac8894e8491c452c0b67c612b57e103761e842d9013ebea89a4ae92a78df4ec0aa30e5e3eaaefd47dd287973d5a662271624b7346a15d9236d257f9d
+  languageName: node
+  linkType: hard
+
 "update-browserslist-db@npm:^1.4.0":
   version: 1.4.0
   resolution: "update-browserslist-db@npm:1.4.0"
@@ -11510,6 +12821,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"vite-plugin-css-injected-by-js@npm:^5.0.3":
+  version: 5.0.3
+  resolution: "vite-plugin-css-injected-by-js@npm:5.0.3"
+  peerDependencies:
+    vite: ">8.0.0-0"
+  checksum: 10/c6805f5e40dd5cbcd059d843d2f39f1d4932be38c5dc308f3cf1ff3896939c25dea0ebb37e6b5b6932dc9f3b39506ee5bbdc3131151c153f56f41f6a60296d9a
+  languageName: node
+  linkType: hard
+
 "vite-plugin-dts@npm:^3.7.3":
   version: 3.9.1
   resolution: "vite-plugin-dts@npm:3.9.1"
@@ -11528,6 +12848,26 @@ __metadata:
     vite:
       optional: true
   checksum: 10/3a0c65fb45dd5ce6e83e7525df2de3d7c27d92f39e7d363d27b6c2daf66feaf820c4bc014f326cb903dc816db8027845df7add47a8f33e80aa3927443299e812
+  languageName: node
+  linkType: hard
+
+"vite-plugin-dts@npm:^5.1.2":
+  version: 5.1.2
+  resolution: "vite-plugin-dts@npm:5.1.2"
+  dependencies:
+    unplugin-dts: "npm:1.1.2"
+  peerDependencies:
+    "@microsoft/api-extractor": ">=7"
+    rollup: ">=3"
+    vite: ">=3"
+  peerDependenciesMeta:
+    "@microsoft/api-extractor":
+      optional: true
+    rollup:
+      optional: true
+    vite:
+      optional: true
+  checksum: 10/0ec6a8f931aa0582569cabf1b0fd712c3de22b7a9871814f046bc387d9c3ad92ac4cc748b14eb8223a1b122e270b86853af0f48fb76a44fee84849fb97d0f843
   languageName: node
   linkType: hard
 
@@ -11588,6 +12928,37 @@ __metadata:
   bin:
     vite: bin/vite.js
   checksum: 10/6e14b2a4ed2996bcdf8a797d6c7492a095ba6502d001320cab17c0b71fdee20bcdb82097bc8747ded2e2ae45c6e3ece47d51d245dffa472bad5d6be018dfe964
+  languageName: node
+  linkType: hard
+
+"vscode-jsonrpc@npm:10.0.2":
+  version: 10.0.2
+  resolution: "vscode-jsonrpc@npm:10.0.2"
+  checksum: 10/8e86c38d907f86911d38fa39d9c7dbc46978a4b3cc788801c3813160961cd4715e04f763ef1ef2480fd1c2dd7f31f31dc049b9870c90d0ebeba2ef93c0a45b4a
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-protocol@npm:^3.17.5":
+  version: 3.18.7
+  resolution: "vscode-languageserver-protocol@npm:3.18.7"
+  dependencies:
+    vscode-jsonrpc: "npm:10.0.2"
+    vscode-languageserver-types: "npm:3.18.6"
+  checksum: 10/e4ea8fb2d759026c662356b65eef1d8822091963426d8091da6c99ed34e36bee6af09f09866af3f05f24d09bcd09a7112464febbf690176c28de201d9782517d
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-textdocument@npm:^1.0.11":
+  version: 1.0.16
+  resolution: "vscode-languageserver-textdocument@npm:1.0.16"
+  checksum: 10/779c424346b91a03ce9da05f5aaa2e3bbc0fc44808f4e176d12771a8018dd06bca68fa4bd914e916cd6895d922c6ff71d257ad86ed3e2f30f538feb4db26dbd0
+  languageName: node
+  linkType: hard
+
+"vscode-languageserver-types@npm:3.18.6":
+  version: 3.18.6
+  resolution: "vscode-languageserver-types@npm:3.18.6"
+  checksum: 10/9f9f287fa66d4de63e6f46eec6fd3ce61221977d563474499227d92ba71677dd116a4588cc13b1caf6a370735f77f040e3365c8325c598c08a0a447e251e8482
   languageName: node
   linkType: hard
 
@@ -11656,17 +13027,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vue-tsc@npm:^2.0.29":
-  version: 2.2.12
-  resolution: "vue-tsc@npm:2.2.12"
+"vue-tsc@npm:^3.4.4":
+  version: 3.4.4
+  resolution: "vue-tsc@npm:3.4.4"
   dependencies:
-    "@volar/typescript": "npm:2.4.15"
-    "@vue/language-core": "npm:2.2.12"
+    "@volar/typescript": "npm:2.4.35"
+    "@vue/language-core": "npm:3.4.4"
   peerDependencies:
     typescript: ">=5.0.0"
   bin:
     vue-tsc: ./bin/vue-tsc.js
-  checksum: 10/b637cabea5520144b63832bdbce19191104d6ac225d739c14e6aa70b9de31f751ac84468ad1e2443a10797e8b5b4a8b2ef6b227b0038479d6e1de12f6aeaf1cb
+  checksum: 10/bfa449efd68e08ea21a7d2668817a36dbdbe79594bc8ab54c72137002ddd2831c710fb140f18f73e6f7e9114a6cf6e36fa8b4d43f69e04a5e174b35b690c0349
   languageName: node
   linkType: hard
 
@@ -11726,6 +13097,13 @@ __metadata:
   version: 7.0.0
   resolution: "webidl-conversions@npm:7.0.0"
   checksum: 10/4c4f65472c010eddbe648c11b977d048dd96956a625f7f8b9d64e1b30c3c1f23ea1acfd654648426ce5c743c2108a5a757c0592f02902cf7367adb7d14e67721
+  languageName: node
+  linkType: hard
+
+"webpack-virtual-modules@npm:^0.6.2":
+  version: 0.6.2
+  resolution: "webpack-virtual-modules@npm:0.6.2"
+  checksum: 10/d9a0d035f7ec0c7f1055aaf88bfe48b7f96458043916a1b2926d9012fd61de3810a6b768e31a8cd4b3c84a9b6d55824361a9dd20aaf9f5ccfb6f017af216a178
   languageName: node
   linkType: hard
 
@@ -11903,6 +13281,17 @@ __metadata:
   languageName: node
   linkType: hard
 
+"wrap-ansi@npm:^9.0.0":
+  version: 9.0.2
+  resolution: "wrap-ansi@npm:9.0.2"
+  dependencies:
+    ansi-styles: "npm:^6.2.1"
+    string-width: "npm:^7.0.0"
+    strip-ansi: "npm:^7.1.0"
+  checksum: 10/f3907e1ea9717404ca53a338fa5a017c2121550c3a5305180e2bc08c03e21aa45068df55b0d7676bf57be1880ba51a84458c17241ebedea485fafa9ef16b4024
+  languageName: node
+  linkType: hard
+
 "wrappy@npm:1":
   version: 1.0.2
   resolution: "wrappy@npm:1.0.2"
@@ -12003,6 +13392,27 @@ __metadata:
   languageName: node
   linkType: hard
 
+"yargs-parser@npm:^22.0.0":
+  version: 22.0.1
+  resolution: "yargs-parser@npm:22.0.1"
+  checksum: 10/8bacc34ff3398c116b52ffdcb21f467c6d051c7ffe19c188f88fd775a9032ddba2727d03e3cc83944b4c4d5992b1bb1299caa03f75b6a9fcbc50719d13a71e71
+  languageName: node
+  linkType: hard
+
+"yargs@npm:18.2.0":
+  version: 18.2.0
+  resolution: "yargs@npm:18.2.0"
+  dependencies:
+    cliui: "npm:^9.0.1"
+    escalade: "npm:^3.1.1"
+    get-caller-file: "npm:^2.0.5"
+    string-width: "npm:^8.2.1"
+    y18n: "npm:^5.0.5"
+    yargs-parser: "npm:^22.0.0"
+  checksum: 10/a780cc1fa693028baa50c0c88bcc2c59c92817f0f8e2dfbd226aa1c27cf0dbfb1743511012b73a4f415119d9caa22a6de19350c781d5ef75f874359ae7601ac3
+  languageName: node
+  linkType: hard
+
 "yargs@npm:^13.3.0":
   version: 13.3.2
   resolution: "yargs@npm:13.3.2"
@@ -12021,7 +13431,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yargs@npm:^17.3.1, yargs@npm:^17.7.2":
+"yargs@npm:^17.3.1":
   version: 17.7.3
   resolution: "yargs@npm:17.7.3"
   dependencies:
