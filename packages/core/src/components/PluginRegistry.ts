@@ -25,7 +25,7 @@ export class PluginRegistry {
    * Registry of plugin public APIs, as exposed through `api.plugins`
    */
   public get api(): PluginsAPI {
-    return this.#record as PluginsAPI;
+    return this.#record;
   }
 
   /**

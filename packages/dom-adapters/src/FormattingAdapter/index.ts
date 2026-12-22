@@ -199,7 +199,7 @@ export class FormattingAdapter {
       range.setStart(startNode, startOffset);
     }
 
-    if (endOffset === endNode.textContent!.length) {
+    if (endOffset === endNode.textContent.length) {
       range.setEndAfter(expandRangeNodeBoundary(endNode, true));
     } else {
       range.setEnd(endNode, endOffset);

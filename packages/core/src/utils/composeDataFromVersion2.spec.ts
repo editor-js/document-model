@@ -21,7 +21,7 @@ function v2Data(block: Partial<OutputData['blocks'][number]> = {}): OutputData {
         ...block,
       },
     ],
-  } as OutputData;
+  };
 }
 
 /**

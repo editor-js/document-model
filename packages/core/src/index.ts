@@ -3,7 +3,6 @@ import type { Factory } from 'inversify';
 import { Container } from 'inversify';
 import {
   type BlockToolConstructor,
-  type DocumentId,
   CoreEventType,
   CoreEventBase,
   EventBus,
@@ -155,7 +154,7 @@ export default class Core {
 
     this.#iocContainer.bind(EventBus).toConstantValue(eventBus);
 
-    this.#model = new EditorJSModel(this.#config.userId, { identifier: this.#config.documentId as DocumentId });
+    this.#model = new EditorJSModel(this.#config.userId, { identifier: this.#config.documentId });
 
     this.#iocContainer.bind(EditorJSModel).toConstantValue(this.#model);
 

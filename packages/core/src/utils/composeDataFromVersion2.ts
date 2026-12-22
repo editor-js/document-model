@@ -109,7 +109,7 @@ function composePluginsFromTunes(tunes: NonNullable<OutputBlockData['tunes']>): 
           : { [SCALAR_TUNE_KEY]: tuneData },
       ];
     })
-  ) as Record<string, PluginDataSerialized>;
+  );
 }
 
 /**

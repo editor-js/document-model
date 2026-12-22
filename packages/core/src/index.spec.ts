@@ -37,7 +37,7 @@ function createConfig(overrides: Partial<CoreConfig> = {}): CoreConfig {
     holder: holderStub,
     data: { blocks: [] },
     ...overrides,
-  } as CoreConfig;
+  };
 }
 
 class StubAdapter {
@@ -211,7 +211,7 @@ describe('Core', () => {
           }],
         },
         ...overrides,
-      } as Partial<CoreConfig>));
+      }));
 
       core.use(createAdapter() as typeof StubAdapter);
       core.use(createBlockTool() as typeof StubBlockTool);

@@ -1,7 +1,6 @@
 /* eslint-disable jsdoc/require-jsdoc */
 
 import { describe, expect, it } from '@jest/globals';
-import type { PluginId } from '@editorjs/sdk';
 import { PluginRegistry } from './PluginRegistry.js';
 
 /**
@@ -86,7 +85,7 @@ describe('PluginRegistry', () => {
     const registry = new PluginRegistry();
     const publicApi = { ping: () => 'pong' };
 
-    expect(() => registry.register('toString' as PluginId, publicApi)).not.toThrow();
+    expect(() => registry.register('toString', publicApi)).not.toThrow();
     expect((registry.api as Record<string, unknown>).toString).toBe(publicApi);
   });
 
@@ -94,7 +93,7 @@ describe('PluginRegistry', () => {
     const registry = new PluginRegistry();
     const publicApi = { ping: () => 'pong' };
 
-    registry.register('__proto__' as PluginId, publicApi);
+    registry.register('__proto__', publicApi);
 
     expect(Object.getOwnPropertyDescriptor(registry.api, '__proto__')?.value).toBe(publicApi);
     expect(({}).hasOwnProperty('ping')).toBe(false);

@@ -251,6 +251,6 @@ export class BlocksAPI implements BlocksApiInterface {
    * @param [params.userId] - user id to attribute the change to
    */
   public updatePluginData({ block, plugin, data, userId = this.#config.userId }: Parameters<BlocksApiInterface['updatePluginData']>[0]): void {
-    this.#blocksManager.updatePluginData(block as BlockIndexOrId, plugin, data as Record<string, unknown>, userId);
+    this.#blocksManager.updatePluginData(block as BlockIndexOrId, plugin, data, userId);
   }
 }

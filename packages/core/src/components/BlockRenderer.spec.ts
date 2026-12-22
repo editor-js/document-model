@@ -113,7 +113,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           { blockIndex: 0 } as unknown as BlockIndex,
           {
             name: 'tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -134,7 +134,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           {} as unknown as BlockIndex,
           {
             name: 'tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -154,7 +154,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           { blockIndex: 0 } as unknown as BlockIndex,
           {
             name: 'missing-tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -182,7 +182,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           { blockIndex: 0 } as unknown as BlockIndex,
           {
             name: 'tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -205,7 +205,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           { blockIndex: 1 } as unknown as BlockIndex,
           {
             name: 'tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -238,7 +238,7 @@ describe('BlockRenderer (unit, mocked deps)', () => {
           {} as unknown as BlockIndex,
           {
             name: 'tool',
-            id: 'test-block-id' as BlockId,
+            id: 'test-block-id',
             data: {}
           },
           USER_ID,
@@ -325,7 +325,7 @@ describe('BlockRenderer lifecycle', () => {
     { blockIndex } as unknown as BlockIndex,
     {
       name: 'tool',
-      id: id as BlockId,
+      id,
       data: {}
     },
     USER_ID
@@ -335,7 +335,7 @@ describe('BlockRenderer lifecycle', () => {
     { blockIndex } as unknown as BlockIndex,
     {
       name: 'tool',
-      id: id as BlockId,
+      id,
       data: {}
     },
     USER_ID

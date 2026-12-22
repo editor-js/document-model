@@ -445,7 +445,7 @@ export class BlockNode extends EventBus {
    */
   #serializeData(data: BlockNodeDataValue): BlockNodeDataSerializedValue {
     if (Array.isArray(data)) {
-      return data.map(entry => this.#serializeData(entry)) as BlockNodeDataSerialized[];
+      return data.map(entry => this.#serializeData(entry));
     }
 
     if (data instanceof ValueNode || data instanceof TextNode) {

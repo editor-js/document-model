@@ -182,7 +182,7 @@ export class BlockToolFacade extends BaseToolFacade<ToolType.Block, BlockTool> {
     keypath.set(result, importFnOrProp, {
       value,
       fragments,
-      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text as BlockChildType.Text,
+      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
     });
 
     return result;

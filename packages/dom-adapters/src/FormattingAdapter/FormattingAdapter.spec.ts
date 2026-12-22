@@ -44,7 +44,7 @@ function createAdapter(): LifecycleHarness {
     },
   } as unknown as EditorAPI;
 
-  const adapter = new FormattingAdapter(api, { findInput } as unknown as CaretAdapter, eventBus as EventBus);
+  const adapter = new FormattingAdapter(api, { findInput } as unknown as CaretAdapter, eventBus);
 
   return {
     adapter,
@@ -145,7 +145,7 @@ function createHarness(text: string): Harness {
     },
   } as unknown as EditorAPI;
   const caretAdapter = { findInput: () => input } as unknown as CaretAdapter;
-  const adapter = new FormattingAdapter(api, caretAdapter, new EventTarget() as EventBus);
+  const adapter = new FormattingAdapter(api, caretAdapter, new EventTarget());
 
   adapter.attachTool(bold, createTool('b'));
   adapter.attachTool(italic, createTool('i'));

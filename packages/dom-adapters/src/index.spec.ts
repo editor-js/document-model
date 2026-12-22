@@ -46,7 +46,7 @@ function createPlugin(): {
       userId: 'user',
     },
     api,
-    eventBus: eventBus as EventBus,
+    eventBus,
   } as unknown as EditorjsPluginParams);
 
   return {

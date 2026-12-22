@@ -126,7 +126,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('should return the slice a tool declares for the requested plugin', () => {
       const facade = createBlockFacade(
         { plugins: { facadeProbe: { shortcut: 'CMD+B' } } },
-        {} as ToolOptions
+        {}
       );
 
       expect(facade.pluginOptions('facadeProbe')).toEqual({ shortcut: 'CMD+B' });
@@ -135,14 +135,14 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('should return undefined when the tool declares nothing for the plugin', () => {
       const facade = createBlockFacade(
         { plugins: { facadeOther: { enabled: true } } },
-        {} as ToolOptions
+        {}
       );
 
       expect(facade.pluginOptions('facadeProbe')).toBeUndefined();
     });
 
     it('should return undefined when the tool declares no plugins key at all', () => {
-      const facade = createBlockFacade({}, {} as ToolOptions);
+      const facade = createBlockFacade({}, {});
 
       expect(facade.pluginOptions('facadeProbe')).toBeUndefined();
     });
@@ -150,7 +150,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('should let use() options win over static options for the same plugin', () => {
       const facade = createBlockFacade(
         { plugins: { facadeProbe: { shortcut: 'CMD+B' } } },
-        { plugins: { facadeProbe: { shortcut: 'CMD+SHIFT+B' } } } as ToolOptions
+        { plugins: { facadeProbe: { shortcut: 'CMD+SHIFT+B' } } }
       );
 
       expect(facade.pluginOptions('facadeProbe')).toEqual({ shortcut: 'CMD+SHIFT+B' });
@@ -166,7 +166,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
             },
           },
         },
-        { plugins: { facadeProbe: { shortcut: 'CMD+SHIFT+B' } } } as ToolOptions
+        { plugins: { facadeProbe: { shortcut: 'CMD+SHIFT+B' } } }
       );
 
       expect(facade.pluginOptions('facadeProbe')).toEqual({ shortcut: 'CMD+SHIFT+B' });
@@ -175,7 +175,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('should preserve plugin ids present in only one of the two sources', () => {
       const facade = createBlockFacade(
         { plugins: { facadeProbe: { shortcut: 'CMD+B' } } },
-        { plugins: { facadeOther: { enabled: true } } } as ToolOptions
+        { plugins: { facadeOther: { enabled: true } } }
       );
 
       expect(facade.pluginOptions('facadeProbe')).toEqual({ shortcut: 'CMD+B' });
@@ -203,7 +203,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
           shortcut: 'CMD+USE',
           onlyUse: 2,
           overlap: 'from-use',
-        } as ToolOptions,
+        },
       });
 
       expect(facade.options).toEqual({
@@ -217,7 +217,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('should merge the plugins key per plugin id rather than replacing it wholesale', () => {
       const facade = createBlockFacade(
         { plugins: { facadeProbe: { shortcut: 'CMD+B' } } },
-        { plugins: { facadeOther: { enabled: true } } } as ToolOptions
+        { plugins: { facadeOther: { enabled: true } } }
       );
 
       expect(facade.options.plugins).toEqual({
@@ -229,7 +229,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('uses only use() options when the tool class has no static options', () => {
       const facade = createBlockFacade(undefined, {
         foo: 'bar',
-      } as ToolOptions);
+      });
 
       expect(facade.options).toEqual({
         foo: 'bar',
@@ -251,7 +251,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
             b: 2,
             shared: 'use',
           },
-        } as ToolOptions
+        }
       );
 
       expect(facade.config).toEqual({
@@ -268,7 +268,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
             title: 'Paragraph',
           },
         },
-        {} as ToolOptions,
+        {},
         {
           isDefault: true,
           defaultPlaceholder: 'Start writing...',
@@ -288,7 +288,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
           [UserToolOptions.Config]: {
             placeholder: 'User hint',
           },
-        } as ToolOptions,
+        },
         {
           isDefault: true,
           defaultPlaceholder: 'Editor default',
@@ -301,7 +301,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     });
 
     it('does not inject placeholder when the tool is not the default block', () => {
-      const facade = createBlockFacade({}, {} as ToolOptions, {
+      const facade = createBlockFacade({}, {}, {
         isDefault: false,
         defaultPlaceholder: 'Ignored',
       });
@@ -321,7 +321,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
       createBlockFacade(factory, {
         [UserToolOptions.Config]: { levels: [1, 3] },
-      } as ToolOptions);
+      });
 
       expect(seen).toEqual([{ levels: [1, 3] }]);
     });
@@ -334,7 +334,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
         return { config: { levels: [1] } };
       };
 
-      const facade = createBlockFacade(factory, {} as ToolOptions);
+      const facade = createBlockFacade(factory, {});
 
       void facade.options;
       void facade.config;
@@ -355,7 +355,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
       facadeFor(ToolWithFactoryOptions, {
         [UserToolOptions.Config]: { levels: [2] },
-      } as ToolOptions);
+      });
 
       expect(ToolWithFactoryOptions.options).toBe(factory);
     });
@@ -372,10 +372,10 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
       const first = facadeFor(SharedTool, {
         [UserToolOptions.Config]: { levels: [1] },
-      } as ToolOptions);
+      });
       const second = facadeFor(SharedTool, {
         [UserToolOptions.Config]: { levels: [2, 3] },
-      } as ToolOptions);
+      });
 
       expect(first.config).toEqual({
         levels: [1],
@@ -397,7 +397,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
         }),
         {
           [UserToolOptions.Config]: { levels: [4] },
-        } as ToolOptions
+        }
       );
 
       expect(facade.config).toEqual({
@@ -409,7 +409,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
   describe('exportTextContent', () => {
     it('throws when the tool has no conversionConfig.export', () => {
-      const facade = createBlockFacade({}, {} as ToolOptions);
+      const facade = createBlockFacade({}, {});
 
       expect(() => facade.exportTextContent({})).toThrow(
         /does not have export configuration/
@@ -420,7 +420,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
       const exportFn = (data: BlockToolData): string => (data.text as { value: string }).value;
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { export: exportFn } },
-        {} as ToolOptions
+        {}
       );
 
       const result = facade.exportTextContent({ text: { value: 'hello' } });
@@ -431,7 +431,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('reads a top-level string key from data', () => {
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { export: 'text' } },
-        {} as ToolOptions
+        {}
       );
 
       const result = facade.exportTextContent({
@@ -448,7 +448,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('reads a dot-notation keypath from data', () => {
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { export: 'items.0.text' } },
-        {} as ToolOptions
+        {}
       );
 
       const result = facade.exportTextContent({
@@ -469,7 +469,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
 
   describe('importTextContent', () => {
     it('throws when the tool has no conversionConfig.import', () => {
-      const facade = createBlockFacade({}, {} as ToolOptions);
+      const facade = createBlockFacade({}, {});
 
       expect(() => facade.importTextContent('hello', [])).toThrow(
         /does not have import configuration/
@@ -480,7 +480,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
       const importFn = (text: string): BlockToolData => ({ text: { value: text } });
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { import: importFn } },
-        {} as ToolOptions
+        {}
       );
 
       const result = facade.importTextContent('hello', []);
@@ -491,7 +491,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('creates a top-level key when conversionConfig.import is a simple string', () => {
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { import: 'text' } },
-        {} as ToolOptions
+        {}
       );
       const fragments = [{
         tool: 'bold',
@@ -512,7 +512,7 @@ describe('BaseToolFacade (via BlockToolFacade)', () => {
     it('creates nested structure when conversionConfig.import is a dot-notation key', () => {
       const facade = createBlockFacade(
         { [BlockToolOptionKey.ConversionConfig]: { import: 'items.0.text' } },
-        {} as ToolOptions
+        {}
       );
       const fragments = [{
         tool: 'bold',

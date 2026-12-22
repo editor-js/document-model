@@ -8,7 +8,6 @@ import type ToolsManager from '../tools/ToolsManager';
 import type { TextNodeSerialized } from '@editorjs/sdk';
 import { EventBus, EventType, BlockAddedEvent, BlockRemovedEvent } from '@editorjs/sdk';
 import { EditorJSModel } from '@editorjs/model';
-import type { OutputData } from 'editorjs-v2';
 const USER_ID = 'integration-user';
 const DOCUMENT_ID = 'integration-doc';
 
@@ -1431,7 +1430,7 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
             },
           },
         ],
-      } as OutputData);
+      });
 
       model.initializeDocument({ blocks });
 

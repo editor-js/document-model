@@ -2,7 +2,6 @@
 import { describe, it, expect } from '@jest/globals';
 import type { EditorAPI, ToolConstructable, ToolStaticOptions } from '@editorjs/sdk';
 import { BlockToolFacade, InlineToolFacade, ToolType } from '@editorjs/sdk';
-import type { EditorConfig } from 'editorjs-v2';
 import { ToolsFactory } from './ToolsFactory.js';
 
 class StubBlockTool {
@@ -26,7 +25,7 @@ class StubInlineTool {
 function createFactory(blockToolSettings?: ToolStaticOptions): ToolsFactory {
   const factory = new ToolsFactory(
     {},
-    { defaultBlock: 'paragraph' } as EditorConfig,
+    { defaultBlock: 'paragraph' },
     {} as EditorAPI
   );
 
