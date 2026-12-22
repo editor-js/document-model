@@ -16,6 +16,9 @@ jest.unstable_mockModule('@editorjs/sdk', () => ({
   set: jest.fn(() => undefined),
   renumberKeys: jest.fn(() => new Map()),
   TextIndex: class TextIndex {},
+  DocumentReplacedCoreEvent: class DocumentReplacedCoreEvent {
+    public name = 'document:replaced';
+  },
 }));
 
 // Register ESM mocks before importing the module under test
@@ -81,6 +84,18 @@ describe('BlocksManager (unit, mocked deps)', () => {
   beforeEach(() => {
     jest.resetAllMocks();
   });
+
+  /**
+   * Records the names of core events dispatched on the event bus
+   * @param target - array to collect the names in
+   */
+  const recordEvents = (target: string[]): void => {
+    jest.mocked(eventBus.dispatchEvent).mockImplementation(((event: Record<'name', string>) => {
+      target.push(event.name);
+
+      return true;
+    }) as never);
+  };
 
   describe('.blocksCount', () => {
     it('should proxy model.length', () => {
@@ -289,6 +304,23 @@ describe('BlocksManager (unit, mocked deps)', () => {
 
       expect(model.initializeDocument).toHaveBeenCalledWith(doc);
     });
+
+    it('should dispatch the document replaced event once, after the model holds the new blocks', () => {
+      const calls: string[] = [];
+
+      jest.mocked(model.initializeDocument).mockImplementation(() => {
+        calls.push('model');
+      });
+      recordEvents(calls);
+
+      blocksManager.render({
+        identifier: 'doc',
+        blocks: [],
+        properties: {},
+      });
+
+      expect(calls).toEqual(['model', 'document:replaced']);
+    });
   });
 
   describe('.clear()', () => {
@@ -296,6 +328,19 @@ describe('BlocksManager (unit, mocked deps)', () => {
       blocksManager.clear();
 
       expect(model.clearBlocks).toHaveBeenCalled();
+    });
+
+    it('should dispatch the document replaced event once, after the model is cleared', () => {
+      const calls: string[] = [];
+
+      jest.mocked(model.clearBlocks).mockImplementation(() => {
+        calls.push('model');
+      });
+      recordEvents(calls);
+
+      blocksManager.clear();
+
+      expect(calls).toEqual(['model', 'document:replaced']);
     });
   });
 
@@ -526,6 +571,26 @@ describe('BlocksManager (unit, mocked deps)', () => {
       blocksManager.splitBlock(0, 'title' as DataKey, 3);
 
       expect(model.removeDataNode).toHaveBeenCalledWith(USER_ID, 0, 'caption');
+    });
+
+    it('canBeSplit = true: multiple flat inputs — should remove inputs after the split point from last to first', () => {
+      const input = {
+        value: 'text',
+        fragments: [],
+      };
+
+      model.getBlockTextContent = jest.fn(() => ({
+        a: input,
+        b: input,
+        c: input,
+      }));
+      // @ts-expect-error — mock
+      toolsManager.blockTools.get = jest.fn(() => ({ options: { canBeSplit: true } }));
+
+      blocksManager.splitBlock(0, 'a' as DataKey, 2);
+
+      expect(jest.mocked(model.removeDataNode).mock.calls.map(([, , key]) => key)).toEqual(['c', 'b']);
+      expect(renumberKeys).toHaveBeenCalledWith(['a', 'b', 'c']);
     });
 
     it('canBeSplit = true: multiple flat inputs — should set both the split text and subsequent inputs in the new block data', () => {

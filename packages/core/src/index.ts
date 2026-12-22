@@ -20,6 +20,7 @@ import { composeDataFromVersion2 } from './utils/composeDataFromVersion2.js';
 import ToolsManager from './tools/ToolsManager.js';
 import type { CoreConfigValidated, CoreConfig, EditorjsPluginConstructor, ToolConstructable, EditorjsAdapterPluginConstructor } from '@editorjs/sdk';
 import { EditorAPI } from './api/index.js';
+import { DocumentAPI } from './api/DocumentAPI/index.js';
 import { generateId } from './utils/uid.js';
 import { BlocksManager } from './components/BlockManager.js';
 import { BlockRenderer } from './components/BlockRenderer.js';
@@ -66,6 +67,11 @@ interface CoreServices {
    * Local undo/redo history
    */
   undoRedoManager?: UndoRedoManager;
+
+  /**
+   * Document API, which may hold undo and redo requests deferred until the model has finished dispatching
+   */
+  documentAPI?: DocumentAPI;
 
   /**
    * Rendering adapter plugin
@@ -237,6 +243,7 @@ export default class Core {
      * @todo add e2e initialization tests
      * Currently only BlockRenderer would be enough, but that would be hard to debug. Easier just add every module here
      */
+    this.#services.documentAPI = this.#iocContainer.get(DocumentAPI);
     this.#services.selectionManager = this.#iocContainer.get(SelectionManager);
     this.#iocContainer.get(BlocksManager);
     this.#services.blockRenderer = this.#iocContainer.get(BlockRenderer);
@@ -294,8 +301,9 @@ export default class Core {
 
     this.#pluginInstances = [];
 
-    const { undoRedoManager, selectionManager, blockRenderer, adapter, toolsManager } = this.#services;
+    const { documentAPI, undoRedoManager, selectionManager, blockRenderer, adapter, toolsManager } = this.#services;
 
+    this.#safely('DocumentAPI', () => documentAPI?.destroy());
     this.#safely('UndoRedoManager', () => undoRedoManager?.destroy());
     this.#safely('SelectionManager', () => selectionManager?.destroy());
     this.#safely('BlockRenderer', () => blockRenderer?.destroy());
