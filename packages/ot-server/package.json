@@ -26,7 +26,6 @@
   "devDependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.2",
-    "@types/eslint": "^9.6.1",
     "@types/jest": "^29.5.12",
     "@types/ws": "^8.18.1",
     "babel-jest": "^29.7.0",
