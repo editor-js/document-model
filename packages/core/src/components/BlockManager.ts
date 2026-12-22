@@ -179,16 +179,25 @@ export class BlocksManager {
    * @param document - serialized document data
    */
   public render(document: EditorDocumentSerialized): void {
-    this.#model.initializeDocument(document);
-    this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    try {
+      this.#model.initializeDocument(document);
+    } finally {
+      /**
+       * Old blocks are removed before new ones are added, so the document is replaced even if adding a block throws
+       */
+      this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    }
   }
 
   /**
    * Remove all blocks from Document
    */
   public clear(): void {
-    this.#model.clearBlocks();
-    this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    try {
+      this.#model.clearBlocks();
+    } finally {
+      this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    }
   }
 
   /**

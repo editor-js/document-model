@@ -72,6 +72,11 @@ export class UndoRedoManager {
   #isApplying = false;
 
   /**
+   * True after the document was replaced from a model listener, while events of the previous document may still be queued
+   */
+  #isReplacing = false;
+
+  /**
    * Releases the manager's model and EventBus listeners on destroy
    */
   readonly #controller = new AbortController();
@@ -114,7 +119,7 @@ export class UndoRedoManager {
     /**
      * Recorded steps refer to the previous document, so replaying them would corrupt the new one
      */
-    eventBus.addEventListener(`core:${CoreEventType.DocumentReplaced}`, () => this.#reset(), { signal });
+    eventBus.addEventListener(`core:${CoreEventType.DocumentReplaced}`, () => this.#handleDocumentReplaced(), { signal });
   }
 
   /**
@@ -237,6 +242,27 @@ export class UndoRedoManager {
   }
 
   /**
+   * Clears the history when the document is replaced.
+   *
+   * If a model listener replaced it, events of the changes made before that are still queued and would be recorded
+   * after the reset. The model delivers them synchronously, so events are ignored until a microtask runs. Changes made
+   * to the new document in the same task aren't recorded either: they can't be told apart
+   */
+  #handleDocumentReplaced(): void {
+    this.#reset();
+
+    if (!this.#model.isDispatching) {
+      return;
+    }
+
+    this.#isReplacing = true;
+
+    queueMicrotask(() => {
+      this.#isReplacing = false;
+    });
+  }
+
+  /**
    * Clears the history
    */
   #reset(): void {
@@ -250,7 +276,7 @@ export class UndoRedoManager {
    * @param e - model event emitted by EditorJSModel
    */
   #handleEvent(e: ModelEvents): void {
-    if (this.#isApplying) {
+    if (this.#isApplying || this.#isReplacing) {
       return;
     }
 

@@ -695,6 +695,68 @@ describe('Undo steps in Core', () => {
     });
   });
 
+  describe('replacing the document with invalid data', () => {
+    it('should do nothing on undo after render() throws', async () => {
+      await load(paragraph('old'));
+      api.blocks.delete({ block: 0 });
+      await endTask();
+
+      expect(() => api.blocks.render({ blocks: [paragraph('a', 'same'), paragraph('b', 'same')] } as never)).toThrow('already exists');
+
+      api.document.undo();
+
+      expect(texts()).toEqual(['a']);
+    });
+  });
+
+  describe('replacing the document from a model listener', () => {
+    /**
+     * Makes a change whose listener replaces the document
+     * @param replace - replaces the document
+     */
+    async function replaceDuringChange(replace: () => void): Promise<void> {
+      await load(paragraph('old'));
+
+      onModelUpdate = () => {
+        onModelUpdate = undefined;
+        replace();
+      };
+      model.insertText(USER, 0, TEXT, 'x', 3);
+    }
+
+    it.each([
+      ['render()', () => api.blocks.render({ blocks: [paragraph('new', 'n1')] } as never), ['new']],
+      ['clear()', () => api.blocks.clear(), []],
+    ])('should do nothing on undo after %s, once the task has ended', async (_name, replace, expected) => {
+      await replaceDuringChange(replace);
+      await endTask();
+
+      api.document.undo();
+
+      expect(texts()).toEqual(expected);
+    });
+
+    it('should do nothing on undo in the same task', async () => {
+      await replaceDuringChange(() => api.blocks.render({ blocks: [paragraph('new', 'n1')] } as never));
+
+      api.document.undo();
+
+      expect(texts()).toEqual(['new']);
+    });
+
+    it('should record changes made to the new document in a later task', async () => {
+      await replaceDuringChange(() => api.blocks.render({ blocks: [paragraph('new', 'n1')] } as never));
+      await endTask();
+      await type('!', 3);
+
+      expect(texts()).toEqual(['new!']);
+
+      api.document.undo();
+
+      expect(texts()).toEqual(['new']);
+    });
+  });
+
   describe('a block added and removed in one dispatch', () => {
     it('should build its tool without throwing or creating inputs, and deliver the events in order', async () => {
       const error = jest.spyOn(console, 'error').mockImplementation(() => undefined);
