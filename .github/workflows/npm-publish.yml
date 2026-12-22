@@ -34,8 +34,10 @@ jobs:
       - name: Setup environment
         uses: ./.github/actions/setup
 
+      # Build serially: some packages rebuild (and clear) their dependencies' dist,
+      # so parallel builds can delete files another build is reading.
       - name: Build all packages
-        run: yarn workspaces foreach -Apt run build
+        run: yarn build
 
       - name: Publish changed packages
         env:
