@@ -86,6 +86,8 @@ export * from './tools/index.js';
 export type * from './api/index.js';
 export { matchKeyboardShortcut } from './utils/keyboardShortcut.js';
 export { get, set, has, insert, remove, renumberKeys } from './utils/keypath.js';
+export { UndoStepGrouper } from './utils/UndoStepGrouper.js';
+export type { UndoStepGrouperOptions, UndoTextChange } from './utils/UndoStepGrouper.js';
 export type {
   Nominal,
   BlockId,

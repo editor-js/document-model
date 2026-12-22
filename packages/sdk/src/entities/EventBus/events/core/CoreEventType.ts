@@ -36,6 +36,11 @@ export enum CoreEventType {
   Redo = 'redo',
 
   /**
+   * Event is fired when the whole document is replaced or emptied
+   */
+  DocumentReplaced = 'document:replaced',
+
+  /**
    * Event is fired when the Editor is fully initialized (document and tools are ready)
    */
   Ready = 'ready'
