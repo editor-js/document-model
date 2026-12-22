@@ -1,6 +1,6 @@
 // Stryker disable all -- we don't count mutation test coverage fot this file as it just proxy calls to EditorDocument
 /* istanbul ignore file -- we don't count test coverage fot this file as it just proxy calls to EditorDocument */
-import { EditorDocument } from './entities/index.js';
+import { EditorDocument, type BlockNode } from './entities/index.js';
 import {
   BlockAddedEvent,
   BlockRemovedEvent,
@@ -45,6 +45,21 @@ export interface EditorJSModel {
 }
 
 /**
+ * Event waiting in the model's queue
+ */
+interface QueuedEvent {
+  /**
+   * Event to dispatch, created when its change was applied
+   */
+  event: ModelEvents | CaretManagerEvents;
+
+  /**
+   * Block a BlockAddedEvent was produced for
+   */
+  addedBlock?: BlockNode;
+}
+
+/**
  * EditorJSModel is a wrapper around EditorDocument that prevent access to  internal structures
  */
 export class EditorJSModel extends EventBus {
@@ -62,6 +77,21 @@ export class EditorJSModel extends EventBus {
    * Current user identifier
    */
   #currentUserId: string | number;
+
+  /**
+   * Events waiting to be dispatched, in the order their changes were applied
+   */
+  #eventQueue: QueuedEvent[] = [];
+
+  /**
+   * True while the queue is being drained
+   */
+  #isDispatching = false;
+
+  /**
+   * Block whose BlockAddedEvent is being dispatched
+   */
+  #blockBeingAdded: BlockNode | undefined;
 
   /**
    * Returns serialized data associated with the document
@@ -89,6 +119,13 @@ export class EditorJSModel extends EventBus {
   }
 
   /**
+   * True while a `Changed` or `CaretManagerUpdated` event is being dispatched, queued ones included
+   */
+  public get isDispatching(): boolean {
+    return this.#isDispatching;
+  }
+
+  /**
    * Constructor for EditorJSModel class.
    * @param currentUserId - current user identifier
    * @param [parameters] - EditorDocument constructor arguments.
@@ -108,9 +145,10 @@ export class EditorJSModel extends EventBus {
       (event: CustomEvent) => {
         const userId = getContext<string | number>();
 
-        this.dispatchEvent(
-          new (event.constructor as Constructor<CaretManagerCaretUpdatedEvent>)(event.detail, userId)
-        );
+        this.#eventQueue.push({
+          event: new (event.constructor as Constructor<CaretManagerCaretUpdatedEvent>)(event.detail, userId),
+        });
+        this.#dispatchQueue();
       }
     );
 
@@ -308,6 +346,10 @@ export class EditorJSModel extends EventBus {
    */
   @WithContext
   public createDataNode(_userId: string | number, ...parameters: Parameters<EditorDocument['createDataNode']>): ReturnType<EditorDocument['createDataNode']> {
+    if (this.#isRemovedBlockBeingAdded(parameters[0])) {
+      return;
+    }
+
     return this.#document.createDataNode(...parameters);
   }
 
@@ -331,6 +373,10 @@ export class EditorJSModel extends EventBus {
    * @param parameters.dataKey - key of the node to get
    */
   public getDataNode<V = unknown>(...parameters: Parameters<EditorDocument['getDataNode']>): ReturnType<EditorDocument['getDataNode']> {
+    if (this.#isRemovedBlockBeingAdded(parameters[0])) {
+      return undefined;
+    }
+
     return this.#document.getDataNode<V>(...parameters);
   }
 
@@ -478,28 +524,106 @@ export class EditorJSModel extends EventBus {
 
         const userId = getContext<string | number>();
 
-        if (userId !== this.#currentUserId) {
-          /**
-           * If update is made by a remote user, we might need to update current user's caret
-           */
-          this.#updateUserCaretByRemoteChange(event);
-        }
-
         const index = event.detail.index.withDocumentId(this.#document.identifier);
 
         /**
          * Here could be any logic to filter EditorDocument events;
          */
 
-        this.dispatchEvent(
-          new (event.constructor as Constructor<ModelEvents>)(
+        const queued: QueuedEvent = {
+          event: new (event.constructor as Constructor<ModelEvents>)(
             index,
             event.detail.data,
             userId
-          )
-        );
+          ),
+        };
+
+        if (event instanceof BlockAddedEvent) {
+          queued.addedBlock = document.getBlock(event.detail.index.blockIndex);
+        }
+
+        this.#eventQueue.push(queued);
+
+        /**
+         * If update is made by a remote user, we might need to update current user's caret.
+         * The caret is updated before listeners are called, but its event stays behind the change that moved it
+         */
+        const updateCaret = userId !== this.#currentUserId
+          ? (): void => this.#updateUserCaretByRemoteChange(event)
+          : undefined;
+
+        this.#dispatchQueue(updateCaret);
       }
     );
+  }
+
+  /**
+   * Dispatches queued events in the order their changes were applied.
+   *
+   * A change made by a listener is applied at once, but its event waits here until the current one has reached every
+   * listener. Otherwise listeners after that one would receive the two events in reverse.
+   * @param beforeDispatch - called before the first event is dispatched, may queue more events
+   */
+  #dispatchQueue(beforeDispatch?: () => void): void {
+    /**
+     * The outermost call is draining the queue and will get to these events
+     */
+    if (this.#isDispatching) {
+      beforeDispatch?.();
+
+      return;
+    }
+
+    this.#isDispatching = true;
+
+    try {
+      beforeDispatch?.();
+    } finally {
+      this.#drainQueue();
+    }
+  }
+
+  /**
+   * Empties the queue, including events queued meanwhile. An error doesn't stop it: the first one is rethrown at the end
+   */
+  #drainQueue(): void {
+    const errors: unknown[] = [];
+
+    /**
+     * Iteration also visits the events that listeners push to the queue
+     */
+    for (const { event, addedBlock } of this.#eventQueue) {
+      this.#blockBeingAdded = addedBlock;
+
+      try {
+        this.dispatchEvent(event);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+
+    this.#eventQueue = [];
+    this.#blockBeingAdded = undefined;
+    this.#isDispatching = false;
+
+    if (errors.length > 0) {
+      throw errors[0];
+    }
+  }
+
+  /**
+   * Checks if a call is addressed to a block that was removed before its BlockAddedEvent reached every listener.
+   *
+   * Its tool is built on that event and registers inputs by the block's id, which resolves to nothing by then, or to
+   * another block added with the same id. So the BlockNode is compared, not the id.
+   * @param blockIndexOrId - block the call is addressed to
+   */
+  #isRemovedBlockBeingAdded(blockIndexOrId: BlockIndexOrId): boolean {
+    const block = this.#blockBeingAdded;
+
+    return block !== undefined
+      && blockIndexOrId === block.id
+      && this.#document.getBlockById(block.id) !== block;
   }
 
   /**

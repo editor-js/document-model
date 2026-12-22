@@ -572,6 +572,14 @@ export class EditorDocument extends EventBus {
       }
 
       const blockIndex = this.#children.indexOf(block);
+
+      /**
+       * The block was removed before its construction microtask, so there is no position to report the event at
+       */
+      if (blockIndex === -1) {
+        return;
+      }
+
       const completeIndex = (event.detail.index as PartialIndex)
         .withBlockIndex(blockIndex)
         .withDocumentId(this.identifier)
