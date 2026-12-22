@@ -20,13 +20,12 @@
     "@editorjs/model": "workspace:^",
     "@editorjs/sdk": "workspace:^",
     "@hawk.so/nodejs": "^3.1.5",
-    "dotenv": "^16.4.7",
+    "dotenv": "^18.0.10",
     "ws": "^8.18.1"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
     "@babel/preset-env": "^7.29.2",
-    "@types/eslint": "^9.6.1",
     "@types/jest": "^29.5.12",
     "@types/ws": "^8.18.1",
     "babel-jest": "^29.7.0",

@@ -16,7 +16,6 @@
   },
   "devDependencies": {
     "@jest/globals": "^29.7.0",
-    "@types/eslint": "^9.6.1",
     "@types/jest": "^29.5.12",
     "eslint": "^9.24.0",
     "eslint-config-codex": "^2.0.3",
