@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-magic-numbers, jsdoc/require-jsdoc */
+/* eslint-disable @typescript-eslint/no-magic-numbers */
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 jest.unstable_mockModule('./getAbsoluteRangeOffset.js', () => ({
