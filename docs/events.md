@@ -6,7 +6,7 @@ The editor exposes two public event transports.
 |---|---|---|
 | `EditorJSModel` `EventType.Changed` | `EditorJSModel` instance | `BlockAddedEvent`, `BlockRemovedEvent`, `TextAddedEvent`, `TextRemovedEvent`, `TextFormattedEvent`, `TextUnformattedEvent`, `ValueModifiedEvent`, `PluginDataModifiedEvent`, `DataNodeAddedEvent`, `DataNodeRemovedEvent`, `PropertyModifiedEvent` |
 | `EditorJSModel` `EventType.CaretManagerUpdated` | `EditorJSModel` instance | `CaretManagerCaretUpdatedEvent`, `CaretManagerCaretAddedEvent`, `CaretManagerCaretRemovedEvent` |
-| Core `EventBus` (per editor instance) | `EventBus` held in the IoC container | `BlockAddedCoreEvent`, `BlockRemovedCoreEvent`, `ToolLoadedCoreEvent`, `SelectionChangedCoreEvent`, `UndoCoreEvent`, `RedoCoreEvent`, `BeforeInputUIEvent` |
+| Core `EventBus` (per editor instance) | `EventBus` held in the IoC container | `BlockAddedCoreEvent`, `BlockRemovedCoreEvent`, `ToolLoadedCoreEvent`, `SelectionChangedCoreEvent`, `UndoCoreEvent`, `RedoCoreEvent`, `DocumentReplacedCoreEvent`, `BeforeInputUIEvent` |
 
 ## Model events (`@editorjs/model`)
 
@@ -32,6 +32,12 @@ All document mutation events extend `BaseDocumentEvent`:
 | `DataNodeRemovedEvent` | `BlockNodeDataSerializedValue` | A data node was removed from a block |
 | `PropertyModifiedEvent` | `{ value, previous }` | A top-level document property was set |
 
+### Order of events
+
+`Changed` and `CaretManagerUpdated` events are dispatched in the order the changes were applied. A change made by a listener is applied at once, but its event is dispatched only after the current event has reached every listener. All queued events are dispatched before the call that made the first change returns.
+
+So a listener may receive an event after later changes have already been applied: `detail` describes the document as it was right after that change, while the model may be ahead of it.
+
 Use model events for synchronization, collaboration, and persistence logic.
 
 ## Core / UI events (`@editorjs/sdk`)
@@ -46,6 +52,7 @@ Dispatched on the IoC-managed `EventBus` (one instance per editor) with prefixed
 | `SelectionChangedCoreEvent` | `core:selection:changed` | `{ index, availableInlineTools, fragments }` | `SelectionManager` |
 | `UndoCoreEvent` | `core:undo` | — | `DocumentAPI.undo()` or `BlocksUI` (Cmd/Ctrl+Z) |
 | `RedoCoreEvent` | `core:redo` | — | `DocumentAPI.redo()` or `BlocksUI` (Cmd/Ctrl+Shift+Z) |
+| `DocumentReplacedCoreEvent` | `core:document:replaced` | — | `BlocksManager`, after `api.blocks.render()` or `api.blocks.clear()` |
 | `BeforeInputUIEvent` | `ui:before-input` | `{ data, inputType, targetRanges, isCrossInputSelection, isComposing }` | `BlocksUI` |
 | `BlockSelectedUIEvent` | `ui:blocks:block-selected` | `{ block: HTMLElement, index }` | `BlocksUI`, on pointer enter and on the caret moving into another block |
 | `BlockSettingsOpenUIEvent` | `ui:block-settings:open` | `{ index }` | anyone opening the menu programmatically |

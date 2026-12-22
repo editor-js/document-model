@@ -56,7 +56,15 @@ There are two undo/redo systems:
 
 ### Single-user undo/redo (`@editorjs/core`)
 
-`UndoRedoManager` in Core listens to document model events directly, groups consecutive changes by a 500ms debounce window, and stores logical steps on stacks.
+`UndoRedoManager` in Core listens to document model events directly, groups them into steps with `UndoStepGrouper` from `@editorjs/sdk`, and stores the steps on stacks.
+
+`UndoStepGrouper` buffers changes until the current browser task ends (a 0 ms timer), then decides how to record them:
+- **Typing** — one-character inserts or removals that continue each other in the same input — joins the open step, which closes after a 500ms pause.
+- **Any other set of changes** made in one task (Enter, paste, block conversion) becomes one step of its own, so typing before it stays separate.
+
+Only changes the model can replay are recorded: a changed document property isn't undoable, but like any local change it clears the redo stack. `api.blocks.render()` and `api.blocks.clear()` dispatch `core:document:replaced`, which clears the history.
+
+`DocumentAPI.undo()`/`redo()` are synchronous, except when called from a model listener: the request then waits in a microtask until the current action has finished, and is dropped if the document is replaced or the editor is destroyed before that.
 
 Undo/redo inverts and re-applies the stored events while suppressing re-record to avoid stack pollution.
 

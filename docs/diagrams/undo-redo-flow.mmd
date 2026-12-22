@@ -34,12 +34,13 @@ sequenceDiagram
 
   %% ── Rapid edits are batched ──────────────────────
   User->>EditorJSModel: insertText "H"
-  EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent (grouped by debounce)
+  EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent
+  CoreUndoRedoManager->>CoreUndoRedoManager: UndoStepGrouper.push(), recorded when the task ends
   EditorJSModel-->>CollaborationManager: TextAddedEvent
   CollaborationManager->>CollaborationManager: create BatchedOperation(op), reset timer
 
   User->>EditorJSModel: insertText "i"
-  EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent (still in same debounce window)
+  EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent (continues typing, joins the open step)
   EditorJSModel-->>CollaborationManager: TextAddedEvent
   CollaborationManager->>CollaborationManager: batch.add(op) if canAdd() passes
 
