@@ -5,11 +5,13 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
-  actions: read
 
 jobs:
   package-check:
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
     uses: ./.github/workflows/package-check.yml
     with:
       package-name: '@editorjs/editorjs'
@@ -29,9 +31,6 @@ jobs:
     if: ${{ github.event_name == 'merge_group' }}
     # A real screen reader needs a real macOS session; the standard runner is free on a public repo.
     runs-on: macos-15
-    # Runs dependency code and posts nothing, so it doesn't need the write permissions above.
-    permissions:
-      contents: read
     # Well above the ~8 minute runtime, so a wedged VoiceOver fails rather than hangs.
     timeout-minutes: 60
     # Only five macOS jobs run at once account-wide, so a superseded entry must not hold one.
