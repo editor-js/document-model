@@ -60,6 +60,11 @@ For two Inserts at exactly the same position, the operation being transformed SH
 - **WHEN** it is transformed against a Delete on `DataIndex(0, 'items.2')`
 - **THEN** it becomes `Neutral`
 
+#### Scenario: Edit after a deleted element
+- **GIVEN** block 0 holds an array `items` of three elements, client X deletes `items.1` and client Y inserts text into `items.2.content`, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients keep Y's text, which is now in `items.1.content`
+
 #### Scenario: Deleting the same element twice
 - **GIVEN** two concurrent Deletes on `DataIndex(0, 'items.2')`
 - **WHEN** the second one is transformed against the first
@@ -76,7 +81,9 @@ For two Inserts at exactly the same position, the operation being transformed SH
 - **THEN** it is returned unchanged
 
 ### Requirement: Same-key and overlapping data write conflicts
-The system SHALL treat a `Modify` operation, and an `Insert` operation on a data key whose last segment is not an integer, as a write that replaces whatever is at its key. Two keys overlap when they are equal or one is a prefix of the other by whole segments, compared after array positions are shifted.
+The system SHALL treat a `Modify` operation, and an `Insert` operation on a data key whose last segment is not an integer, as a write that replaces whatever is at its key. Two keys overlap when they are equal or one is a prefix of the other by whole segments.
+
+When the other operation is an `Insert` or a `Delete` at an array position, the array position rules alone SHALL decide the result. The rules of this requirement apply when the other operation is any other data operation, and SHALL compare the keys as they are, without shifting them.
 
 For two writes on the same block and data key, the operation being transformed SHALL become `Neutral` iff the other operation comes later (`againstIsLater` is true). Otherwise it SHALL be returned unchanged, to be applied after the other one.
 
