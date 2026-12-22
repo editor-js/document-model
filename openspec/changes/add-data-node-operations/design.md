@@ -92,6 +92,8 @@ Replacing on insert is what lets two concurrent creations of the same object key
 
 The transformer has no model, so it reads array positions from the key: **a path segment that is a non-negative integer addresses an array element.** This matches `keypath.insert` / `remove` and `renumberKeys`, which already treat numeric segments as array indices. Object keys made only of digits are not supported for array semantics. A tool must not use them, and the spec says so.
 
+Positions are written only as dot segments: `items.0.content`, not `items[0].content`. The keypath helpers split on dots, so a bracket key never reaches the array: typing at `items[2].content` creates a separate top-level key `items[2]`, even without collaboration. `createDataKey` therefore throws on a key that contains `[` or `]`. Converting such a key to dots would hide the mistake: the tool would register `items[0].content` and get `KeyAdded` for `items.0.content`.
+
 For an operation `against` at `P.i` (prefix `P`, last segment the integer `i`) and an operation `op` whose key (`DataIndex.dataKey` or `TextIndex.dataKey`) is `P.j` or `P.j.rest`, in the same block:
 
 | `against` | `op` relation | Result |
@@ -177,6 +179,7 @@ An element created at an array position is never marked by this rule. Without it
 
 ## Risks / Trade-offs
 
+- **A saved document with a bracket in a data key no longer loads** (D5). Until now such a key was kept as a stray member next to the array it was meant for. No tool in this repository creates one.
 - **Only keys created during the dispatch are marked** (D9). A key created later, for example after a timeout, is sent and recorded by every peer.
 - **Other reactions to a remote change are still sent** (D9). If a tool removes a key or changes a value in reaction to another user's change, every peer sends that and records an undo step. A tool should leave it to the author's client, whose operation follows.
 - **A plugin that adds an input to a new block from its own `BlockAdded` listener has it treated as initialization** (D9): it isn't recorded or sent. Such a plugin runs on every client too, so each client creates the input itself, like a tool would.

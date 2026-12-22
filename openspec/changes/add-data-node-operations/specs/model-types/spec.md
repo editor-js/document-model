@@ -22,9 +22,14 @@ The system SHALL provide `BaseDocumentEvent.withIndex(index, userId)`, which ret
 - **THEN** the result is a `ValueModifiedEvent` with the new index and `userId` and the same `{ value, previous }`
 
 ### Requirement: Array positions in data keys
-The system SHALL treat a dot-notation data-key segment that is a non-negative integer as a position in an array, in the keypath utilities and in operation transformation. Tools SHALL NOT rely on digit-only object member names.
+The system SHALL treat a dot-notation data-key segment that is a non-negative integer as a position in an array, in the keypath utilities and in operation transformation. Tools SHALL NOT rely on digit-only object member names. `createDataKey` SHALL throw an error for a key that contains `[` or `]`, naming the key and the dot notation to use instead.
 
 #### Scenario: Numeric segment addresses an array element
 - **GIVEN** the data key `items.3.content`
 - **WHEN** it is interpreted
 - **THEN** `3` is the position of an element in the array at `items`, and `content` is a member of that element
+
+#### Scenario: A key with brackets is rejected
+- **GIVEN** a tool addresses an array element as `items[0].content`
+- **WHEN** `createDataKey('items[0].content')` is called
+- **THEN** it throws an error that points to `items.0.content`, and no data node is created

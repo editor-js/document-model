@@ -28,7 +28,7 @@ None.
 
 - `collaboration-manager`: data-node and value events become operations; new transformation rules for array positions, subtree deletion and overlapping writes; undo/redo of data operations.
 - `model`: `modifyData` / `insertData` semantics for `DataIndex`; `createDataNode` fills a key holding `undefined`; synchronous, attributed `DataNodeAddedEvent` outside construction; keys created while a block's `BlockAddedEvent`, or another user's change to the block, is dispatched are marked as initialization.
-- `model-types`: `DataNodeAddedEvent` gains the initialization marker, and `BaseDocumentEvent.withIndex` lets bubbling keep it.
+- `model-types`: `DataNodeAddedEvent` gains the initialization marker, `BaseDocumentEvent.withIndex` lets bubbling keep it, and `createDataKey` rejects keys with brackets.
 - `core`: the local `UndoRedoManager` records data-node and value changes and skips initialization events.
 - `ot-server`: `DocumentManager` applies data-node and value operations to its model.
 
@@ -40,6 +40,6 @@ None.
 
 ## Impact
 
-- **Code**: `packages/model-types/src/{BaseDocumentEvent,events/DataNodeAddedEvent}.ts`; `packages/model/src/entities/BlockNode/index.ts`, `EditorDocument/index.ts`, `EditorJSModel.ts`; `packages/collaboration-manager/src/{CollaborationManager,Operation,OperationsTransformer,UndoRedoManager,BatchedOperation}.ts`; `packages/core/src/components/UndoRedoManager.ts`; `packages/ot-server/src/DocumentManager.ts`.
+- **Code**: `packages/model-types/src/{DataKey,BaseDocumentEvent,events/DataNodeAddedEvent}.ts`; `packages/model/src/entities/BlockNode/index.ts`, `EditorDocument/index.ts`, `EditorJSModel.ts`; `packages/collaboration-manager/src/{CollaborationManager,Operation,OperationsTransformer,UndoRedoManager,BatchedOperation}.ts`; `packages/core/src/components/UndoRedoManager.ts`; `packages/ot-server/src/DocumentManager.ts`.
 - **Wire format**: additive. `Insert` / `Delete` / `Modify` on `k: "data"` indexes, which already serialize. Clients and `ot-server` must deploy together, because an older server drops these operations.
 - **Docs**: `docs/collaboration.md` (operation kinds and the transform rules table), `docs/events.md` (`DataNodeAddedEvent` marker and synchronous dispatch).

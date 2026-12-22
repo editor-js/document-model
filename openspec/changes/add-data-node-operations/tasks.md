@@ -14,6 +14,7 @@
 - [ ] 1.8 In `EditorJSModel`, keep the `BlockNode`s whose `BlockAddedEvent` is being dispatched, and mark a `DataNodeAddedEvent` whose block is one of them when it is re-created
 - [ ] 1.9 Write failing `EditorJSModel` specs for "Keys created in reaction to a remote change are initialization": a key the local user creates while another user's event for the same block is dispatched is marked and keeps its `userId`; one created in reaction to a local change, in another block, or at an array position is not (design D9)
 - [ ] 1.10 Keep the `BlockNode`s for which another user's event is being dispatched as well, and mark a local `DataNodeAddedEvent` for one of them unless its key is an array position
+- [ ] 1.11 Write failing specs in `packages/model-types` for `createDataKey`: it throws on `items[0].content` and accepts `items.0.content`; implement the check, and correct the bracket key in the JSDoc example of `BlockToolAdapter#createDataNode` in `packages/sdk` (design D5)
 
 ## 2. Model replay by DataIndex
 
