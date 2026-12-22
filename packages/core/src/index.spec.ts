@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, expect, jest } from '@jest/globals
 import { CoreEventType, PluginType, ToolType } from '@editorjs/sdk';
 import type { CoreConfig, EditorjsPluginParams } from '@editorjs/sdk';
 import Core from './index.js';
+import { DocumentAPI } from './api/DocumentAPI/index.js';
 import { UndoRedoManager } from './components/UndoRedoManager.js';
 import { SelectionManager } from './components/SelectionManager.js';
 import { BlockRenderer } from './components/BlockRenderer.js';
@@ -365,6 +366,7 @@ describe('Core', () => {
     });
 
     it.each([
+      ['DocumentAPI', DocumentAPI],
       ['UndoRedoManager', UndoRedoManager],
       ['SelectionManager', SelectionManager],
       ['BlockRenderer', BlockRenderer],
@@ -382,6 +384,7 @@ describe('Core', () => {
     });
 
     it.each([
+      ['DocumentAPI', DocumentAPI],
       ['UndoRedoManager', UndoRedoManager],
       ['SelectionManager', SelectionManager],
       ['BlockRenderer', BlockRenderer],

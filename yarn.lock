@@ -2427,6 +2427,7 @@ __metadata:
   resolution: "@editorjs/dom-adapters@workspace:packages/dom-adapters"
   dependencies:
     "@editorjs/dom": "npm:^1.2.0"
+    "@editorjs/model": "workspace:^"
     "@editorjs/sdk": "workspace:^"
     "@jest/globals": "npm:^29.7.0"
     "@stryker-mutator/core": "npm:^7.0.2"

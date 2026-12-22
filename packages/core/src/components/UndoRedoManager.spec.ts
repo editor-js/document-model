@@ -1,8 +1,18 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers, jsdoc/require-jsdoc, @typescript-eslint/naming-convention */
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import type { CoreConfigValidated } from '@editorjs/sdk';
-// @ts-expect-error -- type import
-import type { EventType } from '@editorjs/sdk';
+import {
+  BlockAddedEvent,
+  BlockRemovedEvent,
+  createDataKey,
+  createInlineToolName,
+  createPluginDataName,
+  EventAction,
+  EventType,
+  Index,
+  TextFormattedEvent,
+  TextUnformattedEvent
+} from '@editorjs/sdk';
+import type { CoreConfigValidated, EventBus } from '@editorjs/sdk';
 
 const USER_ID = 'user';
 const OTHER_USER_ID = 'other-user';
@@ -22,27 +32,7 @@ jest.unstable_mockModule('@editorjs/model', () => {
   };
 });
 
-jest.unstable_mockModule('@editorjs/sdk', () => ({
-  CoreEventType: {
-    Undo: 'undo',
-    Redo: 'redo',
-  },
-  EventBus: jest.fn(() => ({
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    dispatchEvent: jest.fn(),
-  })),
-  EventType: { Changed: 'model:changed' },
-  EventAction: {
-    Added: 'added',
-    Removed: 'removed',
-    Modified: 'modified',
-  },
-  TextIndex: class TextIndex {},
-}));
-
 const { EditorJSModel } = await import('@editorjs/model');
-const { EventType, EventAction, EventBus, TextIndex } = await import('@editorjs/sdk');
 const { UndoRedoManager } = await import('./UndoRedoManager.js');
 
 // ─── helpers ────────────────────────────────────────────────────────────────
@@ -62,8 +52,8 @@ type MockEventBus = {
 };
 
 /**
- * Creates Index mock
- * @param options - index mock  options
+ * Creates an index of a text range, or of a data node when `isTextIndex` is false
+ * @param options - index parameters
  */
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
 function createIndex(options: {
@@ -72,21 +62,22 @@ function createIndex(options: {
   dataKey?: string;
   textRange?: [number, number] | undefined;
 } = {}) {
-  const isTextIndex = options.isTextIndex ?? true;
+  const { isTextIndex = true, blockIndex = 0, textRange = [0, 0] } = options;
+  const dataKey = createDataKey(options.dataKey ?? 'text');
 
-  const fields = {
-    isTextIndex,
-    blockIndex: options.blockIndex ?? 0,
-    dataKey: options.dataKey ?? 'text',
-    textRange: 'textRange' in options ? options.textRange : ([0, 0] as [number, number]),
-  };
-
-  // Non-text indices must NOT be instances of TextIndex, so #canAddToBatch's
-  // `instanceof TextIndex` guard correctly rejects them.
   return isTextIndex
-    ? Object.assign(new (TextIndex as unknown as new () => object)(), fields)
-    : fields;
+    ? Index.text([{
+        blockIndex,
+        dataKey,
+        textRange,
+      }])
+    : Index.data(blockIndex, dataKey);
 }
+
+/**
+ * Index of a plugin data key, whose modifications can be replayed
+ */
+const pluginDataIndex = Index.pluginData(0, createPluginDataName('anchors'), 'id');
 
 /**
  * Creates model event payload mock
@@ -97,7 +88,7 @@ function createIndex(options: {
 function createPayload(
   action: string,
   options: {
-    index?: ReturnType<typeof createIndex>;
+    index?: Index;
     data?: unknown;
     userId?: string;
   } = {}
@@ -114,6 +105,13 @@ function fireModelEvent(listener: (e: unknown) => void, payload: ReturnType<type
   listener({ detail: payload });
 }
 
+/**
+ * Ends the current browser task, so the next change counts as a separate user action
+ */
+function endTask(): void {
+  jest.advanceTimersByTime(0);
+}
+
 describe('UndoRedoManager', () => {
   let model: MockModel;
   let eventBus: MockEventBus;
@@ -121,12 +119,17 @@ describe('UndoRedoManager', () => {
   let modelChangedListener: (e: unknown) => void;
   let undoEventListener: (options: { defaultPrevented: boolean }) => void;
   let redoEventListener: (options: { defaultPrevented: boolean }) => void;
+  let documentReplacedListener: () => void;
 
   beforeEach(() => {
     jest.useFakeTimers();
 
     model = new (EditorJSModel as unknown as new () => MockModel)();
-    eventBus = new (EventBus as unknown as new () => MockEventBus)();
+    eventBus = {
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      dispatchEvent: jest.fn(),
+    };
 
     // Intercept the model Changed listener so tests can trigger it directly
     model.addEventListener = jest.fn((...args: unknown[]) => {
@@ -145,12 +148,14 @@ describe('UndoRedoManager', () => {
         undoEventListener = callback;
       } else if (type === 'core:redo') {
         redoEventListener = callback;
+      } else if (type === 'core:document:replaced') {
+        documentReplacedListener = callback;
       }
     });
 
     manager = new UndoRedoManager(
       model as unknown as InstanceType<typeof EditorJSModel>,
-      eventBus as unknown as InstanceType<typeof EventBus>,
+      eventBus as unknown as EventBus,
       { userId: USER_ID } as CoreConfigValidated
     );
   });
@@ -194,23 +199,33 @@ describe('UndoRedoManager', () => {
       call => (call[2] as AddEventListenerOptions | undefined)?.signal
     );
 
-    it('should abort the signal of the undo and redo listeners', () => {
+    it('should abort the signal of the EventBus listeners', () => {
       manager.destroy();
 
       const signals = signalsOf(eventBus.addEventListener);
 
-      expect(signals).toHaveLength(2);
+      expect(signals).toHaveLength(3);
       expect(signals.every(signal => signal?.aborted === true)).toBe(true);
     });
 
-    it('should clear the debounce timer', () => {
-      const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
-
+    it('should clear the task timer and the debounce timer', () => {
       fireModelEvent(modelChangedListener, createPayload(EventAction.Added));
+      endTask();
+      expect(jest.getTimerCount()).toBe(1);
 
       manager.destroy();
+      expect(jest.getTimerCount()).toBe(0);
+    });
 
-      expect(clearTimeoutSpy).toHaveBeenCalled();
+    it('should not record buffered events', () => {
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added));
+      manager.destroy();
+
+      expect(jest.getTimerCount()).toBe(0);
+
+      manager.undo();
+
+      expect(model.removeData).not.toHaveBeenCalled();
     });
 
     it('should abort the signal of the model updates listener', () => {
@@ -348,10 +363,7 @@ describe('UndoRedoManager', () => {
     });
 
     it('should apply the inverse of a Modified event with swapped value/previous', () => {
-      const index = createIndex({
-        isTextIndex: false,
-        textRange: undefined,
-      });
+      const index = pluginDataIndex;
 
       fireModelEvent(
         modelChangedListener,
@@ -705,6 +717,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -729,10 +742,7 @@ describe('UndoRedoManager', () => {
 
     it('should NOT batch a Modified event with preceding text events', () => {
       const addedIndex = createIndex({ textRange: [0, 0] });
-      const modifiedIndex = createIndex({
-        isTextIndex: false,
-        textRange: undefined,
-      });
+      const modifiedIndex = pluginDataIndex;
 
       fireModelEvent(
         modelChangedListener,
@@ -744,6 +754,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -780,6 +791,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -819,6 +831,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -856,6 +869,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -893,6 +907,7 @@ describe('UndoRedoManager', () => {
           }
         )
       );
+      endTask();
       fireModelEvent(
         modelChangedListener,
         createPayload(
@@ -1033,6 +1048,177 @@ describe('UndoRedoManager', () => {
 
       // Both events must be undone in one step (same batch)
       expect(model.removeData).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('grouping by task', () => {
+    const block = {
+      id: 'b1',
+      name: 'paragraph',
+      data: {},
+    };
+
+    it('should undo several changes made in one task in a single step, the latest first', () => {
+      const calls: string[] = [];
+
+      model.insertData.mockImplementation(() => {
+        calls.push('insertData');
+      });
+      model.removeData.mockImplementation(() => {
+        calls.push('removeData');
+      });
+
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Removed, { data: 'removed' }));
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, {
+        index: Index.block(1),
+        data: block,
+      }));
+      endTask();
+
+      manager.undo();
+
+      expect(calls).toEqual(['removeData', 'insertData']);
+    });
+
+    it('should ignore remote events while a task is buffered', () => {
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'a' }));
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, {
+        index: Index.block(1),
+        data: block,
+        userId: OTHER_USER_ID,
+      }));
+      endTask();
+
+      manager.undo();
+
+      expect(model.removeData).toHaveBeenCalledTimes(1);
+      expect(model.removeData).toHaveBeenCalledWith(USER_ID, expect.anything(), 'a');
+    });
+  });
+
+  describe('replay', () => {
+    const block = {
+      id: 'b1',
+      name: 'paragraph',
+      data: {},
+    };
+
+    it('should wrap the block of an Added event in a list on undo and redo', () => {
+      const index = Index.block(1);
+
+      modelChangedListener(new BlockAddedEvent(index, block as never, USER_ID));
+      manager.undo();
+
+      expect(model.removeData).toHaveBeenCalledWith(USER_ID, index, [block]);
+
+      manager.redo();
+
+      expect(model.insertData).toHaveBeenCalledWith(USER_ID, index, [block]);
+    });
+
+    it('should wrap the block of a Removed event in a list on undo and redo', () => {
+      const index = Index.block(1);
+
+      modelChangedListener(new BlockRemovedEvent(index, block as never, USER_ID));
+      manager.undo();
+
+      expect(model.insertData).toHaveBeenCalledWith(USER_ID, index, [block]);
+
+      manager.redo();
+
+      expect(model.removeData).toHaveBeenCalledWith(USER_ID, index, [block]);
+    });
+
+    it('should replay formatting as a new and a previous value', () => {
+      const index = createIndex({ textRange: [0, 5] });
+      const data = { tool: createInlineToolName('bold') };
+
+      modelChangedListener(new TextFormattedEvent(index as never, data, USER_ID));
+      manager.undo();
+
+      expect(model.modifyData).toHaveBeenLastCalledWith(USER_ID, index, {
+        value: null,
+        previous: data,
+      });
+
+      manager.redo();
+
+      expect(model.modifyData).toHaveBeenLastCalledWith(USER_ID, index, {
+        value: data,
+        previous: null,
+      });
+    });
+
+    it('should replay removed formatting as a new and a previous value', () => {
+      const index = createIndex({ textRange: [0, 5] });
+      const data = { tool: createInlineToolName('bold') };
+
+      modelChangedListener(new TextUnformattedEvent(index as never, data, USER_ID));
+      manager.undo();
+
+      expect(model.modifyData).toHaveBeenLastCalledWith(USER_ID, index, {
+        value: data,
+        previous: null,
+      });
+    });
+
+    it.each([
+      ['a property', Index.property('readOnly')],
+      ['a data value', createIndex({ isTextIndex: false })],
+    ])('should not record a modification of %s, but still clear the redo stack', (_label, index) => {
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'a' }));
+      endTask();
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, {
+        index: createIndex({ textRange: [9, 9] }),
+        data: 'b',
+      }));
+      endTask();
+      manager.undo();
+      model.removeData.mockClear();
+
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Modified, {
+        index,
+        data: {
+          value: 1,
+          previous: 0,
+        },
+      }));
+      endTask();
+
+      manager.redo();
+      expect(model.insertData).not.toHaveBeenCalled();
+
+      manager.undo();
+      expect(model.modifyData).not.toHaveBeenCalled();
+      expect(model.removeData).toHaveBeenCalledWith(USER_ID, expect.anything(), 'a');
+    });
+  });
+
+  describe('replacing the document', () => {
+    it('should clear both stacks, the open step and the buffer', () => {
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'a' }));
+      endTask();
+      manager.undo();
+      model.removeData.mockClear();
+
+      documentReplacedListener();
+      manager.redo();
+
+      expect(model.insertData).not.toHaveBeenCalled();
+
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'recorded' }));
+      jest.runAllTimers();
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'open' }));
+      endTask();
+      fireModelEvent(modelChangedListener, createPayload(EventAction.Added, { data: 'buffered' }));
+
+      documentReplacedListener();
+
+      expect(jest.getTimerCount()).toBe(0);
+
+      manager.undo();
+
+      expect(model.removeData).not.toHaveBeenCalled();
     });
   });
 });

@@ -35,6 +35,9 @@ function createPlugin(): {
       createCaret: jest.fn(() => ({ index: null })),
       onCaretUpdate: jest.fn(() => jest.fn()),
     },
+    blocks: {
+      getIdByIndex: jest.fn(() => undefined),
+    },
     document: {
       onUpdate: jest.fn(() => jest.fn()),
     },

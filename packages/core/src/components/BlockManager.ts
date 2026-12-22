@@ -5,6 +5,7 @@ import {
   type BlockId,
   type BlockNodeInit,
   type DataKey,
+  DocumentReplacedCoreEvent,
   type EditorDocumentSerialized,
   type FormattedTextSerialized,
   NODE_TYPE_HIDDEN_PROP,
@@ -178,14 +179,25 @@ export class BlocksManager {
    * @param document - serialized document data
    */
   public render(document: EditorDocumentSerialized): void {
-    this.#model.initializeDocument(document);
+    try {
+      this.#model.initializeDocument(document);
+    } finally {
+      /**
+       * Old blocks are removed before new ones are added, so the document is replaced even if adding a block throws
+       */
+      this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    }
   }
 
   /**
    * Remove all blocks from Document
    */
   public clear(): void {
-    this.#model.clearBlocks();
+    try {
+      this.#model.clearBlocks();
+    } finally {
+      this.#eventBus.dispatchEvent(new DocumentReplacedCoreEvent());
+    }
   }
 
   /**
@@ -296,9 +308,10 @@ export class BlocksManager {
     }
 
     /**
-     * Remove all the inputs in the current block after the split
+     * Remove all the inputs in the current block after the split.
+     * The last one goes first: undo re-creates them in reverse, appending each, so they get their order back
      */
-    entriesAfter.forEach(([key]) => {
+    [...entriesAfter].reverse().forEach(([key]) => {
       this.#model.removeDataNode(userId, blockIndex, key);
     });
 

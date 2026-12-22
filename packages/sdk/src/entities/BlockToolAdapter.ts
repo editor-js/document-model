@@ -188,7 +188,7 @@ export abstract class BlockToolAdapter extends EventTarget {
       return;
     }
 
-    const eventBlockId = this.#api.blocks.getIdByIndex(blockIndex);
+    const eventBlockId = this.getEventBlockId(blockIndex);
 
     if (eventBlockId !== this.blockId) {
       return;
@@ -212,6 +212,17 @@ export abstract class BlockToolAdapter extends EventTarget {
     }
 
     this.handleModelUpdate(event);
+  }
+
+  /**
+   * Returns id of the block a model event belongs to.
+   *
+   * Reads the current model. If an event is delivered after later changes were applied, its index may point to another
+   * block there, so adapters that follow the order of events should override this method
+   * @param blockIndex - position of the block when the event was created
+   */
+  protected getEventBlockId(blockIndex: number): BlockId | undefined {
+    return this.#api.blocks.getIdByIndex(blockIndex);
   }
 
   /**

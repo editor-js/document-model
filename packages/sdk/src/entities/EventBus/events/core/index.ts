@@ -6,3 +6,4 @@ export * from './SelectionChangedCoreEvent.js';
 export * from './RedoCoreEvent.js';
 export * from './UndoCoreEvent.js';
 export * from './CoreEventBase.js';
+export * from './DocumentReplacedCoreEvent.js';

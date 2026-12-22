@@ -1,7 +1,9 @@
 import type {
+  BlockId,
   InlineFragment,
   InlineToolName,
-  ModelEvents
+  ModelEvents,
+  TextNodeSerialized
 } from '@editorjs/sdk';
 import {
   createInlineToolName
@@ -11,6 +13,7 @@ import {
   TextUnformattedEvent
 } from '@editorjs/sdk';
 import { CaretAdapter } from '../CaretAdapter/index.js';
+import { BlockPositions } from '../BlockPositions/index.js';
 import type { CoreConfig, EditorAPI, InlineTool, ToolLoadedCoreEvent } from '@editorjs/sdk';
 import { CoreEventType, EventBus } from '@editorjs/sdk';
 import { surround } from '../utils/surround.js';
@@ -42,6 +45,16 @@ export class FormattingAdapter {
   #caretAdapter: CaretAdapter;
 
   /**
+   * Resolves block indexes of model events
+   */
+  #blockPositions: BlockPositions;
+
+  /**
+   * Inputs rendered from the model in the current task. They may already show changes whose events are still queued
+   */
+  readonly #renderedInputs = new Set<HTMLElement>();
+
+  /**
    * Releases the ToolLoaded and model update listeners on destroy
    */
   readonly #controller = new AbortController();
@@ -50,14 +63,17 @@ export class FormattingAdapter {
    * @param api - Editor's API
    * @param caretAdapter - caret adapter instance
    * @param eventBus - Editor's EventBus instance
+   * @param blockPositions - resolves block indexes of model events
    */
   constructor(
     @inject(TOKENS.EditorAPI) api: EditorAPI,
     caretAdapter: CaretAdapter,
-    eventBus: EventBus
+    eventBus: EventBus,
+    blockPositions: BlockPositions
   ) {
     this.#api = api;
     this.#caretAdapter = caretAdapter;
+    this.#blockPositions = blockPositions;
 
     /**
      * @todo maybe expose some limited information about tools via API so we don't need to store tools in the formatting adapter
@@ -113,6 +129,51 @@ export class FormattingAdapter {
   }
 
   /**
+   * Renders the whole input from the model's current text and fragments.
+   *
+   * The model may be ahead of the events delivered so far, so events of the current task must not be applied on top:
+   * until it ends, {@link isRendered} is true for the input, and it should be rendered again instead
+   * @param input - input element to render
+   * @param content - text and fragments of the input
+   */
+  public renderInput(input: HTMLElement, content: Pick<TextNodeSerialized, 'value' | 'fragments'>): void {
+    this.#renderedInputs.add(input);
+
+    /**
+     * The model delivers queued events synchronously, so none are left by the time a microtask runs
+     */
+    queueMicrotask(() => this.#renderedInputs.delete(input));
+
+    input.textContent = content.value;
+
+    content.fragments.forEach(fragment => this.formatElementContent(input, fragment));
+  }
+
+  /**
+   * Checks if the input was rendered from the model in the current task
+   * @param input - input element to check
+   */
+  public isRendered(input: HTMLElement): boolean {
+    return this.#renderedInputs.has(input);
+  }
+
+  /**
+   * Returns the current text and fragments of an input, or undefined if its block or data key is already removed
+   * @param block - id of the block
+   * @param key - data key of the input
+   */
+  public getInputContent(block: BlockId, key: string): TextNodeSerialized | undefined {
+    if (this.#api.blocks.getIndexById(block) === -1) {
+      return undefined;
+    }
+
+    return this.#api.blocks.getData({
+      block,
+      key,
+    });
+  }
+
+  /**
    * Attaches an inline tool instance for formatting / DOM wrapping.
    * Keyboard shortcuts are handled by the Shortcuts core plugin via Selection API.
    * @param toolName - model inline tool name (from `createInlineToolName` in `@editorjs/model`)
@@ -164,12 +225,34 @@ export class FormattingAdapter {
 
       return;
     }
+
+    const blockId = this.#blockPositions.getId(blockIndex);
+    const content = blockId !== undefined ? this.getInputContent(blockId, dataKey.toString()) : undefined;
+
+    /**
+     * The input is already removed from the model, and the event about it is on its way
+     */
+    if (blockId === undefined || content === undefined) {
+      return;
+    }
+
     const inputContent = input.textContent;
+
+    /**
+     * The text was changed after formatting, and those events are still queued. The model's fragments
+     * don't match the text on the page
+     */
+    if (this.isRendered(input) || inputContent !== content.value) {
+      this.renderInput(input, content);
+
+      return;
+    }
+
     const rangeStart = Math.max(0, textRange[0] - 1);
     const rangeEnd = inputContent !== null ? Math.min(inputContent.length, textRange[1] + 1) : 0;
     const { start, end, fragments } = collectFragmentsToRender(
       (queryStart, queryEnd) => this.#api.text.getFragments({
-        block: blockIndex,
+        block: blockId,
         key: dataKey as string,
         start: queryStart,
         end: queryEnd,

@@ -3,33 +3,34 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 import { EditorJSModel } from '@editorjs/model';
 import {
+  BlockIndex,
   CoreConfigValidated,
   CoreEventType,
+  DataIndex,
   EventAction,
   EventBus,
   EventPayloadBase,
   EventType,
   type ModelEvents,
   ModifiedEventData,
+  PluginDataIndex,
   RedoCoreEvent,
+  TextFormattedEvent,
+  TextIndex,
+  TextUnformattedEvent,
   UndoCoreEvent,
-  TextIndex
+  UndoStepGrouper,
+  type UndoTextChange
 } from '@editorjs/sdk';
 import { TOKENS } from '../tokens.js';
-
-/**
- * Timeout in milliseconds to debounce grouping of consecutive operations.
- * All events that occur within this window are merged into a single undo step.
- */
-const DEBOUNCE_TIMEOUT = 500;
 
 /**
  * UndoRedoManager is a core component that provides local undo/redo history
  * for single-user editing.
  *
- * It listens to document model events directly, groups consecutive changes into
- * debounced steps, and re-applies or inverts them through the Editor API when
- * undo/redo is requested.
+ * It listens to document model events directly, groups them into steps with the
+ * shared UndoStepGrouper (one step per user action, or per run of typing), and
+ * re-applies or inverts them through the model when undo/redo is requested.
  *
  * This component is intentionally designed for single-user scenarios only and
  * has no dependency on Operational-Transformation (OT) infrastructure.
@@ -47,31 +48,33 @@ export class UndoRedoManager {
   #config: CoreConfigValidated;
 
   /**
-   * Stack of events or batches that can be undone.
-   * Each entry is an ordered list of events applied in one debounce window.
+   * Stack of steps that can be undone.
+   * Each entry lists the step's events in the order they are reverted, the latest first
    */
   #undoStack: EventPayloadBase<EventAction>[][] = [];
 
   /**
-   * Stack of events or batches that can be redone.
+   * Stack of steps that can be redone.
    */
   #redoStack: EventPayloadBase<EventAction>[][] = [];
 
   /**
-   * Array that temporarily stores current batched group of events
-   * On timeout or not batchable event form the Model, this array is being put to undo stack (see #putBatchToundo method)
+   * Decides which events make up a step
    */
-  #batch: EventPayloadBase<EventAction>[] | null = null;
-
-  /**
-   * Timer handle for the debounce flush.
-   */
-  #debounceTimer?: ReturnType<typeof setTimeout>;
+  readonly #grouper = new UndoStepGrouper<EventPayloadBase<EventAction>>({
+    describe: event => this.#describeTextChange(event),
+    onStep: events => this.#undoStack.push(events.reverse()),
+  });
 
   /**
    * Flag to properly handling events that are triggered by undo/redo operations
    */
   #isApplying = false;
+
+  /**
+   * True after the document was replaced from a model listener, while events of the previous document may still be queued
+   */
+  #isReplacing = false;
 
   /**
    * Releases the manager's model and EventBus listeners on destroy
@@ -112,14 +115,19 @@ export class UndoRedoManager {
 
       this.redo();
     }, { signal });
+
+    /**
+     * Recorded steps refer to the previous document, so replaying them would corrupt the new one
+     */
+    eventBus.addEventListener(`core:${CoreEventType.DocumentReplaced}`, () => this.#handleDocumentReplaced(), { signal });
   }
 
   /**
    * Undoes the last recorded group of events.
-   * Flushes the current debounce group first so it is included in the step.
+   * Records the changes that are still being grouped first, so they are undone too.
    */
   public undo(): void {
-    this.#putBatchToUndo();
+    this.#grouper.flush();
 
     const events = this.#undoStack.pop();
 
@@ -142,7 +150,7 @@ export class UndoRedoManager {
    * Redoes the last undone group of events.
    */
   public redo(): void {
-    this.#putBatchToUndo();
+    this.#grouper.flush();
 
     const events = this.#redoStack.pop();
 
@@ -162,10 +170,10 @@ export class UndoRedoManager {
   }
 
   /**
-   * Releases resources held by the manager: its listeners and the pending debounce timer
+   * Releases resources held by the manager: its listeners and pending timers
    */
   public destroy(): void {
-    clearTimeout(this.#debounceTimer);
+    this.#grouper.destroy();
     this.#controller.abort();
   }
 
@@ -183,7 +191,10 @@ export class UndoRedoManager {
         this.#model[event.action === EventAction.Removed ? 'insertData' : 'removeData'](
           event.userId,
           event.index,
-          event.data as string
+          /**
+           * Block events carry a single block, while the model inserts and removes lists of blocks
+           */
+          (event.index instanceof BlockIndex ? [event.data] : event.data) as string
         );
         break;
       case EventAction.Modified:
@@ -231,100 +242,121 @@ export class UndoRedoManager {
   }
 
   /**
-   * Receives a raw model event, converts it to a RecordedEvent, and adds it
-   * to the current debounce group if it belongs to the current user.
-   * @param e - model event emitted by EditorJSModel
+   * Clears the history when the document is replaced.
+   *
+   * If a model listener replaced it, events of the changes made before that are still queued and would be recorded
+   * after the reset. The model delivers them synchronously, so events are ignored until a microtask runs. Changes made
+   * to the new document in the same task aren't recorded either: they can't be told apart
    */
-  #handleEvent(e: ModelEvents): void {
-    if (this.#isApplying) {
+  #handleDocumentReplaced(): void {
+    this.#reset();
+
+    if (!this.#model.isDispatching) {
       return;
     }
 
-    const { detail } = e;
+    this.#isReplacing = true;
+
+    queueMicrotask(() => {
+      this.#isReplacing = false;
+    });
+  }
+
+  /**
+   * Clears the history
+   */
+  #reset(): void {
+    this.#grouper.reset();
+    this.#undoStack = [];
+    this.#redoStack = [];
+  }
+
+  /**
+   * Records a model event if it belongs to the current user and can be replayed
+   * @param e - model event emitted by EditorJSModel
+   */
+  #handleEvent(e: ModelEvents): void {
+    if (this.#isApplying || this.#isReplacing) {
+      return;
+    }
 
     /**
      * Internal history manager doesn't support remote changes
      */
-    if (detail.userId !== this.#config.userId) {
+    if (e.detail.userId !== this.#config.userId) {
       return;
     }
 
+    /**
+     * The document has changed, so undone steps may not fit it anymore, even if this change can't be undone itself
+     */
     this.#redoStack = [];
 
-    if (this.#canAddToBatch(detail)) {
-      this.#batch!.push(detail);
-    } else {
-      this.#putBatchToUndo();
-      this.#batch = [detail];
-    }
-
-    this.#debounce();
-  }
-
-  /**
-   * Checks if the given event can be added to the current batch
-   * Events are batched only for insert and remove text operations if they:
-   * 1. The same type (text inserted or removed)
-   * 2. Have consecutive indexes
-   * @param payload - event to check
-   */
-  #canAddToBatch(payload: EventPayloadBase<EventAction>): boolean {
-    const lastEvent = this.#batch?.[this.#batch?.length - 1];
-
-    if (lastEvent === undefined) {
-      return false;
-    }
-
-    if (payload.action === EventAction.Modified) {
-      return false;
-    }
-
-    if (lastEvent.action !== payload.action) {
-      return false;
-    }
-
-    const index = payload.index;
-    const prevIndex = lastEvent.index;
-
-    if (!(index instanceof TextIndex) || !(prevIndex instanceof TextIndex)) {
-      return false;
-    }
-
-    if (index.blockIndex !== prevIndex.blockIndex || index.dataKey !== prevIndex.dataKey) {
-      return false;
-    }
-
-    // Check consecutive text ranges
-    const lastRange = prevIndex.textRange!;
-    const newRange = index.textRange!;
-
-    const lastPayload = lastEvent.data as string;
-
-    if (payload.action === EventAction.Added) {
-      return newRange[0] === lastRange[1] + lastPayload.length;
-    } else {
-      return (newRange[1] === lastRange[0]) || (newRange[0] === lastRange[0]);
+    if (this.#isReplayable(e.detail)) {
+      this.#grouper.push(this.#toRecord(e));
     }
   }
 
   /**
-   * Moves the batch to the undo stack and cancels the debounce timer.
+   * Checks if the model can revert and re-apply the event.
+   * Recording any other event would leave a step that does nothing when undone
+   * @param event - event to check
    */
-  #putBatchToUndo(): void {
-    clearTimeout(this.#debounceTimer);
-
-    if (this.#batch !== null) {
-      this.#undoStack.push(this.#batch.reverse());
-      this.#batch = null;
+  #isReplayable({ action, index }: EventPayloadBase<EventAction>): boolean {
+    if (action === EventAction.Modified) {
+      /**
+       * @todo add DataIndex once EditorDocument.modifyData supports it (see the add-data-node-operations change)
+       */
+      return index instanceof TextIndex || index instanceof PluginDataIndex;
     }
+
+    return index instanceof TextIndex || index instanceof DataIndex || index instanceof BlockIndex;
   }
 
   /**
-   * Restarts the debounce timer so that the current group is flushed after
-   * DEBOUNCE_TIMEOUT milliseconds of inactivity.
+   * Converts a model event to the payload to record.
+   * Formatting events carry only the tool, while the model replays modifications as a new and a previous value
+   * @param event - event to record
    */
-  #debounce(): void {
-    clearTimeout(this.#debounceTimer);
-    this.#debounceTimer = setTimeout(() => this.#putBatchToUndo(), DEBOUNCE_TIMEOUT);
+  #toRecord(event: ModelEvents): EventPayloadBase<EventAction> {
+    if (event instanceof TextFormattedEvent) {
+      return {
+        ...event.detail,
+        data: {
+          value: event.detail.data,
+          previous: null,
+        },
+      };
+    }
+
+    if (event instanceof TextUnformattedEvent) {
+      return {
+        ...event.detail,
+        data: {
+          value: null,
+          previous: event.detail.data,
+        },
+      };
+    }
+
+    return event.detail;
+  }
+
+  /**
+   * Describes an event for the grouper's typing rule. Returns null for anything but inserted or removed text
+   * @param event - recorded event
+   */
+  #describeTextChange({ action, index, data }: EventPayloadBase<EventAction>): UndoTextChange | null {
+    if (action === EventAction.Modified || !(index instanceof TextIndex)) {
+      return null;
+    }
+
+    return {
+      type: action === EventAction.Added ? 'insert' : 'removal',
+      blockIndex: index.blockIndex!,
+      dataKey: index.dataKey!,
+      start: index.textRange![0],
+      text: data as string,
+    };
   }
 }

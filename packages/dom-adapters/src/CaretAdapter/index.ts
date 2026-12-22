@@ -17,6 +17,7 @@ import {
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { InputsRegistry } from '../InputsRegistry/index.js';
+import { BlockPositions } from '../BlockPositions/index.js';
 
 /**
  * Caret adapter watches selection change and saves it to the model
@@ -42,6 +43,11 @@ export class CaretAdapter {
   #inputsRegistry: InputsRegistry;
 
   /**
+   * Resolves block indexes of model events
+   */
+  #blockPositions: BlockPositions;
+
+  /**
    * Current user's caret
    */
   #currentUserCaret: Caret;
@@ -60,15 +66,18 @@ export class CaretAdapter {
    * @param config - Editor's config
    * @param api - Editor's API
    * @param registry - shared inputs registry
+   * @param blockPositions - resolves block indexes of model events
    */
   constructor(
     @inject(TOKENS.EditorConfig) config: Required<CoreConfig>,
     @inject(TOKENS.EditorAPI) api: EditorAPI,
-    registry: InputsRegistry
+    registry: InputsRegistry,
+    blockPositions: BlockPositions
   ) {
     this.#config = config;
     this.#api = api;
     this.#inputsRegistry = registry;
+    this.#blockPositions = blockPositions;
     this.#container = config.holder;
     this.#currentUserCaret = this.#api.selection.createCaret(this.#config.userId);
 
@@ -124,7 +133,7 @@ export class CaretAdapter {
    * @returns input element or undefined if not found
    */
   public findInput(blockIndex: number, dataKeyRaw: string): HTMLElement | undefined {
-    const blockId = this.#api.blocks.getIdByIndex(blockIndex);
+    const blockId = this.#blockPositions.getId(blockIndex);
 
     if (blockId === undefined) {
       return undefined;
@@ -367,6 +376,13 @@ export class CaretAdapter {
       (input).selectionStart = textRange[0];
       (input).selectionEnd = textRange[1];
 
+      return;
+    }
+
+    /**
+     * The text was removed after the caret moved, and the input was already rendered without it
+     */
+    if (textRange[1] > (input.textContent?.length ?? 0)) {
       return;
     }
 

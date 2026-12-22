@@ -15,6 +15,8 @@ jest.unstable_mockModule('@editorjs/model', () => {
     format: jest.fn(),
     unformat: jest.fn(),
     serialized: { blocks: [] },
+    length: 10,
+    getDataNode: () => ({ value: 'some text' }),
   }));
 
   return {
@@ -167,6 +169,30 @@ describe('SelectionManager', () => {
       expect(SelectionChangedCoreEvent).toHaveBeenCalledWith(expect.objectContaining({
         fragments,
       }));
+      expect(eventBus.dispatchEvent).toHaveBeenCalled();
+    });
+
+    it.each([
+      ['block', 10, [0, 0]],
+      ['text', 1, [5, 10]],
+    ])('should dispatch selection without fragments when the selected %s no longer exists', (_name, blockIndex, textRange) => {
+      const segment = {
+        blockIndex,
+        dataKey: 'text',
+        textRange,
+      };
+
+      jest.spyOn(Index, 'parse').mockReturnValue(Object.assign(new (TextIndex as unknown as new () => object)(), {
+        getTextSegments: () => [segment],
+      }) as unknown as Index);
+
+      caretEventsListener(new CaretManagerCaretUpdatedEvent({
+        userId: 'user',
+        index: 'serialized',
+      }));
+
+      expect(model.getFragments).not.toHaveBeenCalled();
+      expect(SelectionChangedCoreEvent).toHaveBeenCalledWith(expect.objectContaining({ fragments: [] }));
       expect(eventBus.dispatchEvent).toHaveBeenCalled();
     });
 

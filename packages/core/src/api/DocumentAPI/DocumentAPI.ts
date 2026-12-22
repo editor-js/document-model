@@ -3,6 +3,7 @@ import 'reflect-metadata';
 import { EditorJSModel } from '@editorjs/model';
 import {
   CoreConfigValidated,
+  CoreEventType,
   DocumentAPI as DocumentApiInterface, EventBus,
   type EditorDocumentSerialized,
   EventType,
@@ -36,6 +37,16 @@ export class DocumentAPI implements DocumentApiInterface {
   #eventBus: EventBus;
 
   /**
+   * Changes when the document is replaced or the API is destroyed, so requests deferred before that are dropped
+   */
+  #documentGeneration = 0;
+
+  /**
+   * Releases the API's EventBus listener on destroy
+   */
+  readonly #controller = new AbortController();
+
+  /**
    * DocumentAPI constructor
    * All parameters are injected through the IoC container
    * @param model - Editor's Document Model instance
@@ -50,6 +61,10 @@ export class DocumentAPI implements DocumentApiInterface {
     this.#model = model;
     this.#config = config;
     this.#eventBus = eventBus;
+
+    eventBus.addEventListener(`core:${CoreEventType.DocumentReplaced}`, () => {
+      this.#documentGeneration += 1;
+    }, { signal: this.#controller.signal });
   }
 
   /**
@@ -105,24 +120,60 @@ export class DocumentAPI implements DocumentApiInterface {
   }
 
   /**
-   * Undoes the last change in the document
+   * Undoes the last change in the document.
+   * Called from a model listener, it takes effect after the current action's synchronous code
    */
   public undo(): void {
     /**
      * To enable Plugins to cancel the default undo/redo behavior,
      * we have to dispatch event here instead of a direct call
      */
-    this.#eventBus.dispatchEvent(new UndoCoreEvent());
+    this.#afterModelDispatch(() => this.#eventBus.dispatchEvent(new UndoCoreEvent()));
   }
 
   /**
-   * Redoes the last undone change in the document
+   * Redoes the last undone change in the document.
+   * Called from a model listener, it takes effect after the current action's synchronous code
    */
   public redo(): void {
     /**
      * To enable Plugins to cancel the default undo/redo behavior,
      * we have to dispatch event here instead of a direct call
      */
-    this.#eventBus.dispatchEvent(new RedoCoreEvent());
+    this.#afterModelDispatch(() => this.#eventBus.dispatchEvent(new RedoCoreEvent()));
+  }
+
+  /**
+   * Drops deferred undo and redo requests and releases the API's listener
+   */
+  public destroy(): void {
+    this.#documentGeneration += 1;
+    this.#controller.abort();
+  }
+
+  /**
+   * Runs the callback at once, or in a microtask if the model is dispatching an event.
+   *
+   * During a dispatch the undo managers may not have received the current change yet, and the action may have more
+   * changes to make (Enter removes text, then adds a block), so an undo would revert only a part of it.
+   * @param callback - undo or redo request
+   */
+  #afterModelDispatch(callback: () => void): void {
+    if (!this.#model.isDispatching) {
+      callback();
+
+      return;
+    }
+
+    const generation = this.#documentGeneration;
+
+    queueMicrotask(() => {
+      /**
+       * The request was made for a document that is gone, and would revert a change of the new one
+       */
+      if (generation === this.#documentGeneration) {
+        callback();
+      }
+    });
   }
 }

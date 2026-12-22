@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { EditorJSModel } from '@editorjs/model';
-import type { BlockNodeSerialized, InlineFragment } from '@editorjs/sdk';
+import type { BlockNodeSerialized, DataKey, InlineFragment, TextNodeSerialized, TextRange } from '@editorjs/sdk';
 import {
   BlockIndex,
   CaretManagerCaretUpdatedEvent,
@@ -103,7 +103,7 @@ export class SelectionManager {
           for (const segment of index.getTextSegments()) {
             if (segment.blockIndex !== undefined && segment.dataKey !== undefined && segment.textRange !== undefined) {
               fragments.push(
-                ...this.#model.getFragments(segment.blockIndex, segment.dataKey, ...segment.textRange)
+                ...this.#getFragments(segment.blockIndex, segment.dataKey, segment.textRange)
               );
             }
           }
@@ -125,6 +125,29 @@ export class SelectionManager {
         break;
       }
     }
+  }
+
+  /**
+   * Returns fragments of the selected text, or an empty array if that text no longer exists.
+   *
+   * A caret event is delivered after the changes made before it, so a model listener may have moved the caret and then
+   * removed the text or the block it was in
+   * @param blockIndex - index of the selected block
+   * @param dataKey - data key of the selected input
+   * @param textRange - selected range
+   */
+  #getFragments(blockIndex: number, dataKey: DataKey, textRange: TextRange): InlineFragment[] {
+    if (blockIndex >= this.#model.length) {
+      return [];
+    }
+
+    const node = this.#model.getDataNode(blockIndex, dataKey) as TextNodeSerialized | undefined;
+
+    if (node === undefined || textRange[1] > node.value.length) {
+      return [];
+    }
+
+    return this.#model.getFragments(blockIndex, dataKey, ...textRange);
   }
 
   /**

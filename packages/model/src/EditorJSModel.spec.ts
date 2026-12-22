@@ -41,6 +41,7 @@ describe('EditorJSModel', () => {
       'getBlockSerialized',
       'getBlockTextContent',
       'resolveBlockIndex',
+      'isDispatching',
     ];
     const ownProperties = Object.getOwnPropertyNames(EditorJSModel.prototype);
 
