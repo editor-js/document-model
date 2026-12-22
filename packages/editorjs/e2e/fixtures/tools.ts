@@ -128,6 +128,22 @@ export class TestSlowHeader extends TestHeader {
 }
 
 /**
+ * Header-like tool whose export ignores the text of its input
+ */
+export class TestFixedExport extends TestHeader {
+  public static override name = 'testFixedExport';
+
+  public static override readonly options = {
+    ...TestHeader.options,
+    conversionConfig: {
+      import: 'text',
+      // @ts-expect-error -- export may be a function, but TestHeader narrows it to a key
+      export: () => 'E',
+    },
+  };
+}
+
+/**
  * Tool with two text inputs, `title` then `body`, and no conversion config
  */
 export class TestTwoInputs implements BlockTool {

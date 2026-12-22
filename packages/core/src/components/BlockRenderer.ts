@@ -169,7 +169,7 @@ export class BlockRenderer {
         tool: tool.name,
         data: data.data,
         ui: blockElement,
-        index: blockIndex,
+        index: this.#countAnnouncedBefore(this.#model.getBlockIndexById(blockId)),
       }));
     } catch (error) {
       console.error(`[BlockRenderer] Block Tool ${data.name} failed to render`, error);
@@ -195,7 +195,7 @@ export class BlockRenderer {
     this.#releaseBlock(blockId);
 
     /**
-     * The UI layer removes blocks by index: for a block it never got, it would remove the one after it
+     * The UI layer removes blocks by index: for a block it never got, it would remove another one
      */
     if (!this.#announcedBlocks.delete(blockId)) {
       return;
@@ -203,8 +203,27 @@ export class BlockRenderer {
 
     this.#eventBus.dispatchEvent(new BlockRemovedCoreEvent({
       tool: data.name,
-      index: blockIndex,
+      index: this.#countAnnouncedBefore(blockIndex),
     }));
+  }
+
+  /**
+   * Counts the announced blocks before a position in the document. This is the block's index in the UI layer,
+   * which doesn't have the blocks that are still rendering or failed to render
+   * @param blockIndex - index in the document
+   */
+  #countAnnouncedBefore(blockIndex: number): number {
+    let count = 0;
+
+    for (let i = 0; i < blockIndex; i++) {
+      const id = this.#model.getBlockId(i);
+
+      if (id !== undefined && this.#announcedBlocks.has(id)) {
+        count++;
+      }
+    }
+
+    return count;
   }
 
   /**

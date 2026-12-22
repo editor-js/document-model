@@ -33,7 +33,7 @@ The system SHALL expose an `EditorAPI` aggregating `BlocksAPI` (insert/insertMan
 Implemented in `src/api/index.ts`, `src/api/BlocksAPI.ts`, `src/api/SelectionAPI.ts`, `src/api/DocumentAPI/DocumentAPI.ts`, `src/api/TextAPI.ts`, `src/components/BlockManager.ts`, validated by co-located `.spec.ts`/`.integration.spec.ts` files.
 
 ### Requirement: Block rendering lifecycle
-The system SHALL provide `BlockRenderer`, which listens for model `BlockAddedEvent`/`BlockRemovedEvent`, creates a `BlockToolAdapter` per block, instantiates and renders the corresponding tool, and dispatches `BlockAddedCoreEvent`/`BlockRemovedCoreEvent`. `BlockRenderer` SHALL keep the tool instance of each rendered block, keyed by block id, and SHALL call that instance's optional `destroy()` exactly once, either when the block is removed or when the editor is destroyed. It SHALL dispatch `BlockRemovedCoreEvent` only for a block it has dispatched `BlockAddedCoreEvent` for, because the UI removes blocks by index.
+The system SHALL provide `BlockRenderer`, which listens for model `BlockAddedEvent`/`BlockRemovedEvent`, creates a `BlockToolAdapter` per block, instantiates and renders the corresponding tool, and dispatches `BlockAddedCoreEvent`/`BlockRemovedCoreEvent`. `BlockRenderer` SHALL keep the tool instance of each rendered block, keyed by block id, and SHALL call that instance's optional `destroy()` exactly once, either when the block is removed or when the editor is destroyed. It SHALL dispatch `BlockRemovedCoreEvent` only for a block it has dispatched `BlockAddedCoreEvent` for, because the UI removes blocks by index. The index in both events SHALL count only the blocks dispatched to the UI, not the ones still rendering or failed to render.
 
 #### Scenario: Malformed or unknown block events
 - **GIVEN** a block event with an undefined index, or referencing a tool name that isn't registered
@@ -54,6 +54,11 @@ The system SHALL provide `BlockRenderer`, which listens for model `BlockAddedEve
 - **GIVEN** a block whose tool's `render()` is still pending or has failed
 - **WHEN** the model emits `BlockRemovedEvent` for that block
 - **THEN** its tool instance and adapter are destroyed, and no `BlockRemovedCoreEvent` is dispatched, so the UI keeps the block after it
+
+#### Scenario: Block positions sent to the UI while another block has not rendered
+- **GIVEN** the rendered blocks A, B and C, and a block between A and B whose tool's `render()` is still pending or has failed
+- **WHEN** B is removed, or a block is added after it
+- **THEN** the index in `BlockRemovedCoreEvent` or `BlockAddedCoreEvent` counts only the rendered blocks before it, so the UI changes the right position
 
 #### Scenario: Destroying the renderer releases every remaining block
 - **GIVEN** several rendered blocks

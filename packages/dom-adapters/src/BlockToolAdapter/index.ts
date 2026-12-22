@@ -347,8 +347,8 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
   }
 
   /**
-   * Moves the dragged text to where it was dropped. The text is inserted before the dragged range is removed, so that
-   * a merge carries it along when it was dropped into the block that the merge removes.
+   * Moves the dragged text to where it was dropped. The text is inserted before the dragged range is removed,
+   * unless it was dropped into the block that a merge removes: then it is inserted into the merged block.
    * Does nothing when the drop point is not in a text input or lies inside the dragged range.
    * @param drop - drop point and the dragged text
    * @param segments - dragged range segments, starting in this block
@@ -368,6 +368,15 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     const isAfter = this.#comparePositions([blockIndex, dataKey, offset], [last.blockIndex, last.dataKey, last.textRange[1]]) >= 0;
 
     if (!isBefore && !isAfter) {
+      return;
+    }
+
+    const isInEndBlock = first.blockIndex !== last.blockIndex && blockIndex === last.blockIndex;
+    const isEndBlockKept = isInEndBlock && this.#api.blocks.getTextKeys({ block }).length > 1;
+
+    if (isInEndBlock && !isEndBlockKept) {
+      this.#mergeAndInsert(segments, drop.data, offset - last.textRange[1]);
+
       return;
     }
 
@@ -400,33 +409,47 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
       return;
     }
 
-    const isInEndBlock = blockIndex === last.blockIndex;
-
     /**
      * A merge keeps only what the end block's tool exports. With several inputs, that may not be the one
      * the text was dropped into, so the blocks are kept apart rather than losing the text
      */
-    if (isInEndBlock && this.#api.blocks.getTextKeys({ block }).length > 1) {
+    if (isEndBlockKept) {
       this.#api.blocks.removeRange({ index: Index.text(shifted) });
-      this.#setCaret(caret);
-
-      return;
+    } else {
+      this.#api.blocks.merge({ index: Index.text(shifted) });
     }
 
-    const junction = this.#api.blocks.merge({ index: Index.text(shifted) });
+    this.#setCaret(caret);
+  }
 
-    this.#setCaret(isInEndBlock
-      ? {
-          ...junction,
-          /**
-           * An export function may return a shorter text than the input had
-           */
-          offset: Math.min(junction.offset + caret.offset, this.#api.text.get({
-            block: junction.block,
-            key: junction.key,
-          }).length),
-        }
-      : caret);
+  /**
+   * Removes a range across blocks with a merge, then inserts text into what the merge kept of the end block.
+   * The text is not inserted before the merge, because the end block's tool may not export it
+   * @param segments - segments of the range to remove
+   * @param text - text to insert
+   * @param distance - how far after the end of the range to insert the text
+   */
+  #mergeAndInsert(segments: TextSegment[], text: string, distance: number): void {
+    const { block, key, offset } = this.#api.blocks.merge({ index: Index.text(segments) });
+    /**
+     * An export function may return a shorter text than the input had
+     */
+    const start = Math.min(offset + distance, this.#api.text.get({
+      block,
+      key,
+    }).length);
+
+    this.#api.text.insert({
+      text,
+      block,
+      key,
+      start,
+    });
+    this.#setCaret({
+      block,
+      key,
+      offset: start + text.length,
+    });
   }
 
   /**
@@ -667,11 +690,20 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
      * @todo maybe move to the API
      */
     requestAnimationFrame(() => {
+      if (blockIndex + 1 >= this.#api.blocks.getBlocksCount()) {
+        return;
+      }
+
+      /**
+       * The new block may be of another tool, or have its inputs renumbered, so the key that was split may not be in it
+       */
+      const [firstKey = position.key] = this.#api.blocks.getTextKeys({ block: blockIndex + 1 });
+
       this.#caretAdapter.updateIndex(
         Index.text([
           {
             blockIndex: blockIndex + 1,
-            dataKey: createDataKey(position.key),
+            dataKey: createDataKey(firstKey),
             textRange: [0, 0],
           },
         ])

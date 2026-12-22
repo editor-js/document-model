@@ -519,6 +519,58 @@ test.describe('merging blocks', () => {
     await expect(page.getByRole('textbox')).toHaveText(['AlphaSlow', 'Gamma']);
   });
 
+  test('merging into a block that is still rendering removes the merged block from the page, not the one after it', async ({ page }) => {
+    await mount(page, [paragraph('Alpha'), paragraph('Beta'), paragraph('Gamma')]);
+    await select(page, [1, 0]);
+    await page.evaluate(() => {
+      const { editorApi } = window as unknown as FixtureWindow;
+
+      editorApi.blocks.insert({
+        type: 'testSlowHeader',
+        data: {
+          text: {
+            $t: 't',
+            value: 'Slow',
+            fragments: [],
+          },
+        },
+        index: 1,
+      });
+    });
+
+    await page.keyboard.press('Backspace');
+    await expect(page.getByRole('textbox')).toHaveText(['Alpha', 'Gamma']);
+
+    await page.evaluate(() => (window as unknown as FixtureWindow).finishSlowRender());
+    await expect(page.getByRole('textbox')).toHaveText(['Alpha', 'SlowBeta', 'Gamma']);
+  });
+
+  for (const [name, start, end, expected] of [
+    ['in the first input', [0, 1], [0, 1], ['T', 'Zitle\nBody']],
+    ['in the last input', [1, 1], [1, 1], ['Title', 'B', 'Zody']],
+    ['over a selection across inputs', [0, 1], [1, 1], ['T', 'Z\nody']],
+  ] as [string, [number, number], [number, number], string[]][]) {
+    test(`Enter ${name} of a two-input block moves the caret to the new paragraph`, async ({ page }) => {
+      await mount(page, [{
+        type: 'testTwoInputs',
+        data: {
+          title: 'Title',
+          body: 'Body',
+        },
+      }]);
+      await select(page, start, end);
+      await page.keyboard.press('Enter');
+      await expect.poll(() => readCaret(page)).toEqual([{
+        blockIndex: 1,
+        dataKey: 'text',
+        textRange: [0, 0],
+      }]);
+      await page.keyboard.type('Z');
+
+      await expect.poll(async () => (await readBlocks(page)).flatMap(({ text }) => Object.values(text))).toEqual(expected);
+    });
+  }
+
   test('a programmatic merge leaves the focus in a field outside the editor when the user has no caret', async ({ page }) => {
     await mount(page, [paragraph('Alpha'), paragraph('Beta')]);
     await page.evaluate(() => {
@@ -620,6 +672,19 @@ test.describe('merging blocks', () => {
         }]);
       });
     }
+
+    test('keeps the text when it is dropped into an end block whose export ignores it', async ({ page }) => {
+      await mount(page, [paragraph('111'), {
+        type: 'testFixedExport',
+        data: { text: '222' },
+      }]);
+      await move(page, [1, 3]);
+
+      await expect.poll(() => readBlocks(page)).toEqual([{
+        type: 'paragraph',
+        text: { text: '1EXY' },
+      }]);
+    });
 
     test('leaves the document unchanged when the text is dropped inside the selection', async ({ page }) => {
       await mount(page, ['111', '222', '333'].map(paragraph));

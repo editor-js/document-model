@@ -29,9 +29,9 @@ Every block adapter receives each `BeforeInputUIEvent`. The first one to get it 
 - **Any other input type** (formatting types aside): the adapter whose block holds the start of the target range. It converts the range to an `Index` with `CaretAdapter.getIndexForRange()`.
   - A range across blocks is removed with one `api.blocks.merge({ index })`.
   - A range across several inputs of one block is removed input by input, and the block stays.
-  - The caret goes to where the range started, and the input type's usual action follows there: typed, pasted or dropped text is inserted, and Enter splits the block.
+  - The caret goes to where the range started, and the input type's usual action follows there: typed, pasted or dropped text is inserted, and Enter splits the block and moves the caret to the new block's first text input.
   - A range that only reaches offset 0 of the next block's first input, as a triple-click selects, is treated as ending in the block it started in, so typing over a triple-clicked paragraph doesn't join it with the next block.
-- **Moving a selection by dragging** (`deleteByDrag` with `drop` in its payload): the same adapter does the whole move. It inserts the text at the drop point first, then removes the range, so a merge carries along text dropped into the block it removes.
+- **Moving a selection by dragging** (`deleteByDrag` with `drop` in its payload): the same adapter does the whole move. It inserts the text at the drop point first, then removes the range. Text dropped into the block that a merge removes is inserted after the merge instead, because that block's tool may not export it.
   - `BlocksUI` takes `drop` from the native `drop` event and doesn't pass on the `insertFromDrop` that follows. Once the document has changed, Safari reports a wrong position for that event, and Chrome and Firefox can lose it.
   - A drop inside the dragged range or outside the text inputs changes nothing.
 

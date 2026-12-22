@@ -85,3 +85,6 @@
 - [x] 11.3 Don't set the current user's caret after a text event while they have no text caret and the DOM selection is outside the editor; cover it with unit and e2e tests
 - [x] 11.4 Limit a delete with a collapsed caret that is not at an edge to the caret's input, not its block; cover it with unit and e2e tests
 - [x] 11.5 Move dragged text in one step on `deleteByDrag`, using the position and text of the native `drop` event: insert at the drop point, then remove the range; ignore the `insertFromDrop` that follows. Cover it with unit tests and with e2e tests that fire the browsers' events
+- [x] 11.6 Send the UI block indexes that count only rendered blocks, for added and removed blocks; cover it with unit and e2e tests
+- [x] 11.7 Insert text dropped into an end block with one text input after the merge, so it is kept when the block's export ignores its input; cover it with unit and e2e tests
+- [x] 11.8 Put the caret in the new block's first text input after a split, not in the key that was split; cover it with unit and e2e tests

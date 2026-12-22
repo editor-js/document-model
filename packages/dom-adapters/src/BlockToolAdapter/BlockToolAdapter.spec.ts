@@ -948,17 +948,19 @@ describe('DOMBlockToolAdapter', () => {
       });
     });
 
-    it('should keep the text when it is dropped into the rest of the end block', () => {
+    it('should insert into the merged block when the text is dropped into the rest of the end block', () => {
       harness = setup(paragraphs(), junction);
-      harness.api.text.get.mockReturnValue('12XY');
+      harness.api.text.get.mockReturnValue('12');
       move([harness.inputs.b.text, 3]);
 
+      expect(harness.api.text.insert).toHaveBeenCalledTimes(1);
       expect(harness.api.text.insert).toHaveBeenCalledWith({
         text: 'XY',
-        block: 'b',
+        block: 'a',
         key: 'text',
-        start: 3,
+        start: 2,
       });
+      expect(harness.api.blocks.merge.mock.invocationCallOrder[0]).toBeLessThan(harness.api.text.insert.mock.invocationCallOrder[0]);
       expect(segmentsOf(harness.api.blocks.merge)).toMatchObject([{ textRange: [1, 3] }, { textRange: [0, 2] }]);
       expect(harness.lastCaret()).toEqual({
         blockIndex: 0,
@@ -967,12 +969,16 @@ describe('DOMBlockToolAdapter', () => {
       });
     });
 
-    it('should not put the caret past the merged text', () => {
+    it('should insert at the end of the merged text when the end block exported less than it had', () => {
       harness = setup(paragraphs(), junction);
-      harness.api.text.get.mockReturnValue('12');
+      harness.api.text.get.mockReturnValue('1');
       move([harness.inputs.b.text, 3]);
 
-      expect(harness.lastCaret()).toMatchObject({ textRange: [2, 2] });
+      expect(harness.api.text.insert).toHaveBeenCalledWith(expect.objectContaining({
+        block: 'a',
+        start: 1,
+      }));
+      expect(harness.lastCaret()).toMatchObject({ textRange: [3, 3] });
     });
 
     it.each([0, 1])('should shift the removed range when the text is dropped before it, at offset %i of the start block', (offset) => {
@@ -1714,6 +1720,31 @@ describe('DOMBlockToolAdapter', () => {
       harness = twoParagraphs();
 
       harness.fire('insertParagraph', range([harness.inputs.a.text, 2]));
+      await new Promise(resolve => requestAnimationFrame(resolve));
+
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 1,
+        dataKey: 'text',
+        textRange: [0, 0],
+      });
+    });
+
+    it('should move the caret to the first input of the new block when it has no input with the split key', async () => {
+      harness = setup([
+        {
+          id: 'a',
+          inputs: {
+            title: 'Title',
+            body: 'Body',
+          },
+        },
+        {
+          id: 'b',
+          inputs: { text: 'itle' },
+        },
+      ]);
+
+      harness.fire('insertParagraph', range([harness.inputs.a.title, 1]));
       await new Promise(resolve => requestAnimationFrame(resolve));
 
       expect(harness.lastCaret()).toEqual({

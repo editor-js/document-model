@@ -70,7 +70,7 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 #### Scenario: Moving a selection into the rest of its end block
 - **GIVEN** the same selection, dropped at the end of "222"
 - **WHEN** the event fires
-- **THEN** the merge carries the dropped text into the start block, and no text is lost; when the end block has several text inputs, `removeRange({ index })` is called instead of `merge`, so that text dropped into an input its export does not carry is kept
+- **THEN** the range is removed with `merge({ index })` first, then the dragged text is inserted into the merged block at the matching position, or at the end of its text if that is shorter, so no text is lost even if the end block's export ignores its input; when the end block has several text inputs, `removeRange({ index })` is called instead of `merge`, so that text dropped into an input its export does not carry is kept
 
 #### Scenario: Dropping where the text can't go
 - **GIVEN** a `deleteByDrag` event whose drop is inside the dragged range or outside every text input
@@ -125,7 +125,7 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 #### Scenario: Splitting a block on Enter
 - **GIVEN** the caret is within a bound input
 - **WHEN** an `insertParagraph` `beforeinput` event fires
-- **THEN** any selected text is removed — through `api.blocks.merge({ index })` when the selection spans blocks — `api.blocks.split` is called at the resulting caret position, and after the next animation frame the caret moves to offset `[0,0]` of the newly created next block
+- **THEN** any selected text is removed — through `api.blocks.merge({ index })` when the selection spans blocks — `api.blocks.split` is called at the resulting caret position, and after the next animation frame the caret moves to offset `[0,0]` of the first text input of the next block, whatever that input's key is
 
 #### Scenario: Model-to-DOM text sync
 - **GIVEN** a `TextAddedEvent` or `TextRemovedEvent` affects a bound input's data key
