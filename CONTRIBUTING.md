@@ -154,8 +154,21 @@ Public API or architectural changes should be reflected in `docs/` (see the map 
 - CI runs per affected package (lint, unit tests, build, and mutation tests where configured) — only packages whose files (or dependencies) changed will run.
 - Make sure `yarn build`, `yarn test`, and `yarn lint` pass locally for any package you touched.
 - If you changed dependencies, run `yarn dedupe` and commit the updated `yarn.lock`. CI fails when `yarn dedupe --check` finds duplicates or `yarn constraints` reports a violation.
+- The `dependency review` check fails when your PR adds a dependency version with a known vulnerability of moderate severity or higher. See [Vulnerable dependencies](#vulnerable-dependencies).
 - If your change is behavior-affecting, link the relevant OpenSpec change (or note that one wasn't needed and why).
 - Keep PRs scoped to one package/concern where possible, matching the existing commit convention.
+
+### Vulnerable dependencies
+
+The `dependency review` check compares the PR with its base and fails if an added version has a known advisory of moderate, high or critical severity. Dev dependencies count too. Moving from one vulnerable version to another also fails. Versions that are already on `main` do not. The job summary lists each of these advisories and the first patched version.
+
+To fix a failure, use the first option that works:
+
+1. Update to a patched version. For a transitive dependency, update the package that requires it.
+2. If that package's range excludes the patched version, force it with [`resolutions`](https://yarnpkg.com/configuration/manifest#field-resolutions) in the root `package.json`, then run `yarn install` and check that the package still works.
+3. Leave the dependency out of the PR, or keep the version that is on `main`.
+
+If none of these work, request an exception: add the advisory ID to `allow-ghsas` in [`dependencies.yml`](.github/workflows/dependencies.yml) in the same PR, with a comment that says why the risk is acceptable and when to remove the entry. A maintainer approves it by reviewing the PR. An entry applies to every package the advisory covers and to all later PRs, so remove it once a fix can be used.
 
 ## Getting help
 
