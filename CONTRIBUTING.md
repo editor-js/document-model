@@ -7,8 +7,8 @@ For a general, non-technical overview of ways to get involved, see the [Want to 
 ## Getting started
 
 **Prerequisites**
-- Node.js `v24.15.0` (see [`.nvmrc`](.nvmrc) — use `nvm use` if you manage versions with nvm)
-- Yarn `4.0.1` via [Corepack](https://yarnpkg.com/corepack) (`corepack enable`)
+- Node.js `v26.15.1` (see [`.nvmrc`](.nvmrc) — use `nvm use` if you manage versions with nvm)
+- Yarn `4.0.1` via [Corepack](https://yarnpkg.com/corepack) (`npm install -g corepack && corepack enable` — Node.js no longer bundles Corepack)
 
 **Setup**
 
