@@ -23,7 +23,6 @@ import { EventType } from '@editorjs/model-types';
 import { get } from '@editorjs/model-types';
 import { AlreadyExistingKeyError } from './errors/AlreadyExistingKeyError.js';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- needed to spy on conditional-typed getter with @jest/globals strict types
 const ValueNodeProto = ValueNode.prototype as unknown as {
   serialized: unknown;
   value: unknown;
