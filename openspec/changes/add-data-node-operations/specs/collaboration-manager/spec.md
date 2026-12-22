@@ -38,7 +38,7 @@ The system SHALL treat a data-key segment that is a non-negative integer as an a
 - an Insert at `P.i` shifts `j ≥ i` to `j+1`;
 - a Delete at `P.i` shifts `j > i` to `j−1`, and turns operations at or under `P.i` into `Neutral`, except an Insert at exactly `P.i`, which stays unchanged.
 
-For two Inserts at exactly the same position, the operation being transformed SHALL shift iff the other operation comes earlier in the transform order (`againstIsLater` is false). A Delete of a key whose last segment is not an integer SHALL turn every operation at or under that key into `Neutral`, except an `Insert` or `Modify` at exactly that key.
+For two Inserts at exactly the same position, the operation being transformed SHALL shift iff the other operation comes earlier in the transform order (`againstIsLater` is false). A Delete of a key whose last segment is not an integer SHALL turn every operation at or under that key into `Neutral`, except an `Insert` or `Modify` on a `DataIndex` at exactly that key. Formatting, a `Modify` on a `TextIndex`, SHALL become `Neutral` too.
 
 #### Scenario: Text edit inside a shifted element
 - **GIVEN** a text insert on `TextIndex` with `dataKey: 'items.3.content'` in block 0
@@ -81,7 +81,7 @@ For two Inserts at exactly the same position, the operation being transformed SH
 - **THEN** it is returned unchanged
 
 ### Requirement: Same-key and overlapping data write conflicts
-The system SHALL treat a `Modify` operation, and an `Insert` operation on a data key whose last segment is not an integer, as a write that replaces whatever is at its key. Two keys overlap when they are equal or one is a prefix of the other by whole segments.
+The system SHALL treat a `Modify` operation on a `DataIndex`, and an `Insert` operation on a `DataIndex` whose last segment is not an integer, as a write that replaces whatever is at its key. Any operation on a `TextIndex`, formatting included, SHALL be treated as a text operation, not as a write. Two keys overlap when they are equal or one is a prefix of the other by whole segments.
 
 When the other operation is an `Insert` or a `Delete` at an array position, the array position rules alone SHALL decide the result. The rules of this requirement apply when the other operation is any other data operation, and SHALL compare the keys as they are, without shifting them.
 
@@ -119,6 +119,16 @@ Any other combination of a data or text operation with a data operation in the s
 - **GIVEN** a text insert on `TextIndex` with `dataKey: 'caption'` and a concurrent `Insert` on `DataIndex(0, 'caption')` in block 0
 - **WHEN** each is transformed against the other, earlier or later
 - **THEN** the text insert becomes `Neutral` and the `Insert` is returned unchanged
+
+#### Scenario: Formatting at a replaced key
+- **GIVEN** block 0 holds a `Text` at `caption`, client X inserts a new `Text` over `caption` and client Y makes a range of the old one bold, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end with X's `caption`, without the bold range
+
+#### Scenario: Formatting at a deleted key
+- **GIVEN** block 0 holds a `Text` at `caption`, client X deletes `caption` and client Y makes a range of it bold, at the same revision
+- **WHEN** the server processes the two operations in either order, and each client transforms the other's broadcast operation against its pending operation
+- **THEN** the server and both clients end without `caption`
 
 #### Scenario: Text edit inside a replaced object
 - **GIVEN** a text insert on `TextIndex` with `dataKey: 'meta.caption'` in block 0
