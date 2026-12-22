@@ -28,6 +28,16 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **WHEN** the block's tool creates `text` in its constructor as the local user
 - **THEN** no operation is sent, nothing is added to the undo stack, and the redo stack is kept
 
+#### Scenario: Keys a tool creates in reaction to a remote change produce no operation
+- **GIVEN** the List tool of each client registers `items.0.checked` as `false` when `style` becomes `checklist`
+- **WHEN** client A sets `style` to `checklist` and then `items.0.checked` to `true`, and client B receives these changes
+- **THEN** only A sends operations, B records no undo step and keeps its redo stack, and the server and both clients end with `items.0.checked` equal to `true`
+
+#### Scenario: Keys created in reaction to a remote change after an undone first change
+- **GIVEN** `items.0.checked` holds `undefined` on clients A and B, and client C loaded the document afterwards, so it doesn't have the key
+- **WHEN** A sets `style` to `checklist`, and the List tool of each client registers `items.0.checked` as `false`
+- **THEN** the server and all clients end with `items.0.checked` equal to `false`
+
 #### Scenario: Remote data operations are applied
 - **GIVEN** a remote `Insert`, `Delete` or `Modify` operation on a `DataIndex`
 - **WHEN** `applyOperation` is called with it

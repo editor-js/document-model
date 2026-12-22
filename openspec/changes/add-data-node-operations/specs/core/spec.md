@@ -22,3 +22,8 @@ The system SHALL record local `DataNodeAddedEvent`, `DataNodeRemovedEvent` and `
 - **GIVEN** core's `UndoRedoManager` handles undo, and its redo stack holds a step
 - **WHEN** a block without its `text` key is added by a remote user or by loading a document, and its tool creates `text` in its constructor as the local user
 - **THEN** no undo step is recorded for it, and the redo stack still holds the step
+
+#### Scenario: Keys a tool creates in reaction to a remote change are not recorded
+- **GIVEN** core's `UndoRedoManager` handles undo, and its redo stack holds a step
+- **WHEN** a remote user changes a block's data and the block's tool creates a missing key in reaction, as the local user
+- **THEN** no undo step is recorded for it, and the redo stack still holds the step
