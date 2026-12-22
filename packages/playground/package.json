@@ -22,12 +22,10 @@
     "vue": "^3.3.4"
   },
   "devDependencies": {
-    "@types/eslint": "^8",
     "@vitejs/plugin-vue": "^6.1.2",
     "concurrently": "^8.2.2",
     "eslint": "^8.53.0",
     "eslint-config-codex": "^2.0.3",
-    "eslint-plugin-vue": "^9.18.1",
     "typescript": "^5.5.4",
     "vite": "^8.4.5",
     "vue-tsc": "^2.0.29"
