@@ -157,8 +157,11 @@ jobs:
       # For turnstyle, which looks up other workflow runs.
       actions: read
     steps:
+      # The base commit, so the report action and scripts can't come from the pull request.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
 
       - name: Generate aggregated report and comment
         uses: ./.github/actions/aggregate-report
