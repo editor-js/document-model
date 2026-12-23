@@ -193,6 +193,16 @@ describe('ShortcutsPlugin', () => {
       expect(applyInlineTool).not.toHaveBeenCalled();
     });
 
+    it('should ignore a key that is already claimed', () => {
+      matchKeyboardShortcut.mockReturnValue(true);
+
+      const preventDefault = pressKey({ defaultPrevented: true });
+
+      expect(matchKeyboardShortcut).not.toHaveBeenCalled();
+      expect(preventDefault).not.toHaveBeenCalled();
+      expect(applyInlineTool).not.toHaveBeenCalled();
+    });
+
     it('should apply only the first matching shortcut', () => {
       loadTool('italic', { shortcut: 'CMD+I' });
       matchKeyboardShortcut.mockReturnValue(true);

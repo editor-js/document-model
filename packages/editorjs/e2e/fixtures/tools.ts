@@ -144,6 +144,55 @@ export class TestFixedExport extends TestHeader {
 }
 
 /**
+ * Forwarded keydown as recorded by {@link TestKeydown}
+ */
+export interface ForwardedKeydown {
+  /** Value of the native event's `key` */
+  key: string;
+  /** Data key of the input holding the start of the selection */
+  dataKey: string;
+  /** Selection offsets in that input */
+  range: readonly [number, number];
+}
+
+/**
+ * Header-like tool that listens to `editorjs:keydown` on its wrapper. It records every event in
+ * `window.forwardedKeydowns` and cancels those whose key is in `window.claimedKeys`
+ */
+export class TestKeydown extends TestHeader {
+  public static override name = 'testKeydown';
+
+  /**
+   * Returns the block element
+   */
+  public override render(): HTMLElement {
+    const wrapper = super.render();
+    const page = window as unknown as {
+      /** Keydowns the tool received */
+      forwardedKeydowns?: ForwardedKeydown[];
+      /** Keys the tool handles */
+      claimedKeys?: string[];
+    };
+
+    wrapper.addEventListener('editorjs:keydown', (event) => {
+      const { nativeEvent, key, range } = event.detail;
+
+      page.forwardedKeydowns = [...page.forwardedKeydowns ?? [], {
+        key: nativeEvent.key,
+        dataKey: key as string,
+        range,
+      }];
+
+      if (page.claimedKeys?.includes(nativeEvent.key) === true) {
+        event.preventDefault();
+      }
+    });
+
+    return wrapper;
+  }
+}
+
+/**
  * Tool with two text inputs, `title` then `body`, and no conversion config
  */
 export class TestTwoInputs implements BlockTool {
@@ -219,5 +268,50 @@ export class TestDelimiter implements BlockTool {
     element.textContent = '***';
 
     return element;
+  }
+}
+
+/**
+ * Block without text inputs that renders a plain button. It is not under `contenteditable="false"`,
+ * so the button inherits `isContentEditable` from the blocks holder
+ */
+export class TestButton implements BlockTool {
+  public static type = ToolType.Block as const;
+
+  public static name = 'testButton';
+
+  public static readonly options = {
+    toolbox: {
+      title: 'Test button',
+      icon: '<svg></svg>',
+    },
+  };
+
+  /**
+   * @param options - tool constructor options
+   */
+  constructor({ api }: BlockToolConstructorOptions) {
+    exposeApi(api);
+  }
+
+  /**
+   * Returns the block element. The button counts its activations in `data-clicks`
+   */
+  public render(): HTMLElement {
+    const wrapper = document.createElement('div');
+    const button = document.createElement('button');
+    let clicks = 0;
+
+    button.type = 'button';
+    button.textContent = 'Fixture action';
+    button.dataset.clicks = '0';
+    button.addEventListener('click', () => {
+      clicks++;
+      button.dataset.clicks = String(clicks);
+    });
+
+    wrapper.append(button);
+
+    return wrapper;
   }
 }

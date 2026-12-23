@@ -17,6 +17,44 @@ _Block inserted → `BlockAddedEvent` → `BlockRenderer` creates adapter → to
 
 The `contenteditable` blocks holder is owned by `BlocksUI` (`@editorjs/ui`). It intercepts the browser `beforeinput` event, prevents its default, and re-dispatches it as `BeforeInputUIEvent` on the global `EventBus`. `DOMBlockToolAdapter` listens for this event and performs the actual model mutation (`insertText`, `removeText`, etc.).
 
+## Tool-facing keyboard events
+
+The browser targets `keydown` at the blocks holder, so listeners on a tool's own elements never get it. `DOMAdapters` forwards it to the tool of the block holding the selection, as an `editorjs:keydown` DOM event on the input where the selection starts. It bubbles, so a tool can listen on an input or once on its wrapper:
+
+```ts
+wrapper.addEventListener('editorjs:keydown', (event) => {
+  const { nativeEvent, key, range } = event.detail;
+
+  if (nativeEvent.key === 'Tab' && this.#indent(key, nativeEvent.shiftKey)) {
+    event.preventDefault();
+  }
+});
+```
+
+The event is typed once `@editorjs/dom-adapters` is imported. Its `detail` holds:
+
+| Property | Value |
+| --- | --- |
+| `nativeEvent` | The browser's `KeyboardEvent`. Read modifiers and `repeat` from it. |
+| `key` | Data key of the input where the selection starts. `event.target` is that input's element. |
+| `range` | Selection offsets in that input; `[n, n]` for a caret. |
+| `inputs` | `{ key, range }` of every input of the block the selection touches, in document order. |
+
+**Cancelling the event claims the key.** The native `keydown` is cancelled too, so on desktop no `beforeinput` follows and the editor's default (a split, a merge, a deletion) doesn't run. The browser's default, such as Tab moving focus, doesn't run either. Tools get the key before plugins, and plugins [skip claimed keys](plugins.md#keyboard-input).
+
+**Cancel only what you handle.** A tool that cancels every key blocks typing in its block, and one that always cancels Tab traps keyboard users in the editor.
+
+A key is not forwarded when:
+
+- **the selection spans blocks**, or an end of it is outside the block's inputs;
+- **focus is on another element inside a block**, such as a button or a native input. The selection may still be in a different block, whose tool must not get the key. The check is `nativeEvent.target === nativeEvent.currentTarget`; `isContentEditable` can't be used, because elements inherit it from the holder. The focused element gets the key as usual;
+- **it is already claimed**, for example by an open popover;
+- **it is a modifier pressed on its own**, or part of an IME composition.
+
+Render buttons and other controls under `contenteditable="false"`. Otherwise Firefox doesn't activate a button on Enter, and splits the block holding the selection instead.
+
+**Limitation:** Android virtual keyboards and IMEs don't report Enter and Backspace reliably through `keydown`, so there the editor's default may run instead of the tool's handling. Forwarding `beforeinput` will cover this.
+
 ## Merging blocks
 
 Every block adapter receives each `BeforeInputUIEvent`. The first one to get it decides, before anything changes, which single adapter acts:

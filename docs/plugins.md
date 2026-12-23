@@ -55,6 +55,26 @@ Canonical startup order:
 
 `BlocksUI` delegates every native `keydown` on the blocks holder as a `KeydownUIEvent` before doing anything with the key itself. A plugin that handles a key calls `preventDefault()` on the native event; `BlocksUI` sees that and skips its own handling, so plugin shortcuts take precedence over the built-in undo/redo bindings.
 
+`defaultPrevented` on the native event is the only sign that a key is claimed. The event bus doesn't enforce it: every listener still gets the event. So a plugin has to do both:
+
+- **Leave claimed keys alone.** Return early when `nativeEvent.defaultPrevented` is `true`.
+- **Claim the keys it handles** with `nativeEvent.preventDefault()`.
+
+```ts
+eventBus.addEventListener(`ui:${KeydownUIEventName}`, (event) => {
+  const { nativeEvent } = (event as KeydownUIEvent).detail;
+
+  if (nativeEvent.defaultPrevented || nativeEvent.key !== 'F2') {
+    return;
+  }
+
+  nativeEvent.preventDefault();
+  openMenu();
+});
+```
+
+The block's tool sees a key before any plugin does, through [`editorjs:keydown`](input-handling.md#tool-facing-keyboard-events). A tool that handles a key therefore wins over a plugin shortcut for the same key.
+
 ## Plugin public APIs
 
 A plugin exposes callable surface by declaring `publicApi`; `Core` registers it under the plugin's `name` and serves it from `api.plugins`:

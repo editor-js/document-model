@@ -30,6 +30,8 @@ import { InputType } from './types/InputType.js';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { InputsRegistry } from '../InputsRegistry/index.js';
+import { EditorKeydownEvent } from '../events/index.js';
+import type { InputSelection } from '../events/index.js';
 
 /**
  * A segment of a text index
@@ -216,6 +218,26 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
    */
   public getInput(key: string): HTMLElement | undefined {
     return this.#attachedInputs.get(key);
+  }
+
+  /**
+   * Forwards a native keydown to the block tool as an `editorjs:keydown` event on the input holding
+   * the start of the selection. If the tool cancels it, the native event is cancelled too
+   * @param nativeEvent - native keydown
+   * @param inputs - inputs of this block the selection touches, in document order
+   */
+  public forwardKeydown(nativeEvent: KeyboardEvent, inputs: InputSelection[]): void {
+    const [{ key, range }] = inputs;
+    const isAllowed = this.getInput(key as string)?.dispatchEvent(new EditorKeydownEvent({
+      nativeEvent,
+      key,
+      range,
+      inputs,
+    }));
+
+    if (isAllowed === false) {
+      nativeEvent.preventDefault();
+    }
   }
 
   /**

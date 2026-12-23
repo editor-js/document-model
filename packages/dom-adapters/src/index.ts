@@ -3,9 +3,10 @@ import type {
   BlockToolAdapter,
   EditorJSAdapterPlugin,
   EditorjsAdapterPluginConstructor,
-  EditorjsPluginParams
+  EditorjsPluginParams,
+  KeydownUIEvent
 } from '@editorjs/sdk';
-import { EventBus } from '@editorjs/sdk';
+import { EventBus, KeydownUIEventName } from '@editorjs/sdk';
 import { PluginType } from '@editorjs/sdk';
 import { DOMBlockToolAdapter } from './BlockToolAdapter/index.js';
 import { InputsRegistry } from './InputsRegistry/index.js';
@@ -19,6 +20,18 @@ import { CaretAdapter } from './CaretAdapter/index.js';
 export * from './CaretAdapter/index.js';
 export * from './FormattingAdapter/index.js';
 export * from './BlockToolAdapter/index.js';
+export * from './events/index.js';
+
+/**
+ * `KeyboardEvent.key` values of modifiers. Tools read them from the flags of the key they modify
+ */
+const MODIFIER_KEYS: ReadonlySet<string> = new Set(['Shift', 'Control', 'Alt', 'Meta']);
+
+/**
+ * `KeyboardEvent.keyCode` of keys handled by an IME. WebKit reports it for the Enter that commits
+ * a composition, when `isComposing` is already `false`
+ */
+const IME_KEY_CODE = 229;
 
 /**
  * Plugin for the DOM adapters
@@ -43,6 +56,11 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
   #adapters: Map<BlockId, DOMBlockToolAdapter> = new Map();
 
   /**
+   * Releases the keydown listener on destroy
+   */
+  readonly #controller = new AbortController();
+
+  /**
    * @param params - Plugin parameters
    * @param params.config - Editor's config
    * @param params.api - Editor's API
@@ -62,6 +80,16 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
      */
     this.#iocContainer.get(FormattingAdapter);
     this.#iocContainer.get(CaretAdapter);
+
+    /**
+     * Subscribed here rather than in each block adapter: Core creates this plugin before the others,
+     * so the block's tool gets a key before any plugin does
+     */
+    eventBus.addEventListener(
+      `ui:${KeydownUIEventName}`,
+      event => this.#forwardKeydown((event as KeydownUIEvent).detail.nativeEvent),
+      { signal: this.#controller.signal }
+    );
   }
 
   /**
@@ -92,12 +120,48 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
    * the holder subscribed to the page-wide selection watcher
    */
   public destroy(): void {
+    this.#controller.abort();
+
     for (const blockId of [...this.#adapters.keys()]) {
       this.#safely(`the adapter of block ${blockId}`, () => this.destroyBlockToolAdapter(blockId));
     }
 
     this.#safely('CaretAdapter', () => this.#iocContainer.get(CaretAdapter).destroy());
     this.#safely('FormattingAdapter', () => this.#iocContainer.get(FormattingAdapter).destroy());
+  }
+
+  /**
+   * Forwards a native keydown to the tool of the block holding the selection
+   * @param nativeEvent - keydown delegated by the UI
+   */
+  #forwardKeydown(nativeEvent: KeyboardEvent): void {
+    /**
+     * Focus is on an element inside a block, such as a button, and the selection may be left in another block.
+     * The UI delegates the event synchronously, so its current target is still the blocks holder.
+     * `isContentEditable` can't be used: elements inherit it from the holder
+     */
+    if (nativeEvent.target !== nativeEvent.currentTarget) {
+      return;
+    }
+
+    /**
+     * Claimed before it reached the holder, e.g. by an open popover
+     */
+    if (nativeEvent.defaultPrevented) {
+      return;
+    }
+
+    if (MODIFIER_KEYS.has(nativeEvent.key) || nativeEvent.isComposing || nativeEvent.keyCode === IME_KEY_CODE) {
+      return;
+    }
+
+    const selection = this.#iocContainer.get(CaretAdapter).getSelectionInBlock();
+
+    if (selection === null) {
+      return;
+    }
+
+    this.#adapters.get(selection.blockId)?.forwardKeydown(nativeEvent, selection.inputs);
   }
 
   /**
