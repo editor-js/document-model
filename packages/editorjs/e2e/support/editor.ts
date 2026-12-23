@@ -16,6 +16,15 @@ import { DEFAULT_PLACEHOLDER } from '../fixtures/constants.js';
 export const PLACEHOLDER = DEFAULT_PLACEHOLDER;
 
 /**
+ * Why the tests that move through the inline toolbar with arrow keys are expected to fail in Firefox.
+ *
+ * The popover highlights the item, then `Flipper` in `@editorjs/ui-kit` calls the non-standard
+ * `scrollIntoViewIfNeeded()`. Firefox doesn't have it, so the call throws before the popover
+ * reports the highlighted item, and `InlineToolbarUI` never sets `aria-activedescendant`
+ */
+export const FIREFOX_ARROW_KEYS_BUG = 'ui-kit calls scrollIntoViewIfNeeded(), which Firefox lacks, before reporting the highlighted item';
+
+/**
  * Mounts the fixture and waits until the editor reports itself ready.
  *
  * The fixture builds one paragraph per `text` search param (see e2e/fixtures/main.ts), so

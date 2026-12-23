@@ -28,6 +28,10 @@ export default defineConfig({
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
     },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
   ],
   webServer: {
     // The fixture imports this package's `src`, but that resolves `@editorjs/ui` and the tools

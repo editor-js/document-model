@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { mountDocument, selectParagraphText } from '../support/editor.js';
+import { FIREFOX_ARROW_KEYS_BUG, mountDocument, selectParagraphText } from '../support/editor.js';
 
 test.beforeEach(async ({ page }) => {
   await mountDocument(page);
@@ -74,7 +74,9 @@ test('has no automatically detectable accessibility violations with the inline t
   expect(await auditEditor(page)).toEqual([]);
 });
 
-test('has no automatically detectable accessibility violations while the inline toolbar is navigated', async ({ page }) => {
+test('has no automatically detectable accessibility violations while the inline toolbar is navigated', async ({ page, browserName }) => {
+  test.fail(browserName === 'firefox', FIREFOX_ARROW_KEYS_BUG);
+
   await selectParagraphText(page);
   await expect(page.getByRole('toolbar', { name: 'Text formatting' })).toBeVisible();
 

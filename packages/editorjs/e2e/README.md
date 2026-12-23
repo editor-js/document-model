@@ -1,13 +1,13 @@
 # e2e tests
 
-Playwright tests that drive a real Chromium instance against the fixture app in
-`e2e/fixtures/`, which mounts the actual `EditorJS` bundle (imported from `src/`,
-no build step required).
+Playwright tests that drive real Chromium, WebKit and Firefox instances against
+the fixture app in `e2e/fixtures/`, which mounts the actual `EditorJS` bundle
+(imported from `src/`, no build step required).
 
 Run with `yarn test:e2e` (or `yarn test:e2e:ui`). Vite serves the fixture; see
 `e2e/vite.config.ts` and `playwright.config.ts` for wiring. This runs
-`aria.spec.ts`, `editor.spec.ts`, and `axe.spec.ts` against chromium and
-webkit. It does **not** run `voiceover.spec.ts` — see below.
+every spec in `e2e/tests` against chromium, webkit and firefox, except
+`voiceover.spec.ts` — see below.
 
 ## The suite tests `dist`, so it builds first
 

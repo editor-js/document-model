@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { PLACEHOLDER, mountDocument, selectParagraphText, tabToInlineTool } from '../support/editor.js';
+import { FIREFOX_ARROW_KEYS_BUG, PLACEHOLDER, mountDocument, selectParagraphText, tabToInlineTool } from '../support/editor.js';
 
 test.beforeEach(async ({ page }) => {
   await mountDocument(page);
@@ -302,7 +302,9 @@ test.describe('inline toolbar', () => {
     await expect(page.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('mirrors the highlighted tool onto aria-activedescendant of the focused editable', async ({ page }) => {
+  test('mirrors the highlighted tool onto aria-activedescendant of the focused editable', async ({ page, browserName }) => {
+    test.fail(browserName === 'firefox', FIREFOX_ARROW_KEYS_BUG);
+
     await selectParagraphText(page);
 
     const boldButton = page.getByRole('button', { name: 'Bold' });
@@ -331,7 +333,9 @@ test.describe('inline toolbar', () => {
     await expect(focusedEditable).toHaveAttribute('aria-activedescendant', boldId as string);
   });
 
-  test('claims the popover via aria-owns so the activedescendant resolves', async ({ page }) => {
+  test('claims the popover via aria-owns so the activedescendant resolves', async ({ page, browserName }) => {
+    test.fail(browserName === 'firefox', FIREFOX_ARROW_KEYS_BUG);
+
     await selectParagraphText(page);
 
     const boldButton = page.getByRole('button', { name: 'Bold' });
@@ -387,6 +391,7 @@ test.describe('inline toolbar', () => {
     // for a screen reader than a confident wrong one — but it means the symptom here is a null
     // id, which on its own reads like the reference is broken rather than the toolbar misrouted.
     test.fail(browserName === 'chromium', 'inline toolbar is not scoped per editor on chromium');
+    test.fail(browserName === 'firefox', FIREFOX_ARROW_KEYS_BUG);
 
     await mountDocument(page, '?editors=2');
 
@@ -423,7 +428,9 @@ test.describe('inline toolbar', () => {
     expect(claims[0]).not.toBe(claims[1]);
   });
 
-  test('releases the popover it claimed once the toolbar is dismissed', async ({ page }) => {
+  test('releases the popover it claimed once the toolbar is dismissed', async ({ page, browserName }) => {
+    test.fail(browserName === 'firefox', FIREFOX_ARROW_KEYS_BUG);
+
     await selectParagraphText(page);
 
     await expect(page.getByRole('button', { name: 'Bold' })).toBeVisible();
