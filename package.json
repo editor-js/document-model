@@ -18,5 +18,9 @@
   "devDependencies": {
     "@fission-ai/openspec": "1.6.0",
     "husky": "^9.1.7"
+  },
+  "resolutions": {
+    "@stryker-mutator/core/minimatch@npm:~10.2.4": "^11.0.10",
+    "typed-rest-client/qs@npm:6.15.1": "^6.17.2"
   }
 }
