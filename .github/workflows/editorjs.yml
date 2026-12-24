@@ -27,7 +27,7 @@ jobs:
   # A skipped job reports success, so this never blocks a pull request.
   voiceover:
     name: VoiceOver
-    if: ${{ github.event_name == 'merge_group' }}
+    if: ${{ github.event_name == 'merge_group' || github.event_name == 'pull_request' }}
     # A real screen reader needs a real macOS session; the standard runner is free on a public repo.
     runs-on: macos-15
     # Well above the ~8 minute runtime, so a wedged VoiceOver fails rather than hangs.
