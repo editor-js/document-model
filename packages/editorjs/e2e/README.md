@@ -219,6 +219,12 @@ question. The regression test that came out of it lives in `aria.spec.ts`
 ("leaves modified arrow keys to their real owner") rather than here, because the
 defect is a swallowed key and asserting it needs no screen reader.
 
+### "VoiceOver already running" is the previous test's failure
+
+If VoiceOver doesn't quit after a test, Guidepup still counts it as running and the next
+test fails at startup with "VoiceOver already running". The fixture hides the original
+error, so look at the test that ran just before, not at the one that failed.
+
 ### Two traps when writing VoiceOver assertions
 
 - **VoiceOver answers from a stale tree until it re-navigates.** A change driven

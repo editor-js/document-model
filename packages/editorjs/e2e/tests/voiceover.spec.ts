@@ -170,6 +170,16 @@ async function syncCursorToFocus(voiceOver: VoiceOverPlaywright): Promise<void> 
 /** Upper bound when looking for a specific item, so a missing one fails fast instead of hanging. */
 const FIND_MAX_STEPS = 40;
 
+/** Guidepup's default is 5 seconds, which can be too short for VoiceOver on a loaded CI runner. */
+const MOVE_OPTIONS = { timeout: 10_000 };
+
+/**
+ * Upper bound for one jump to the web content. Guidepup reopens VoiceOver's item chooser until it
+ * hears "item chooser", with no limit of its own, so without this a silent VoiceOver uses up the
+ * whole test timeout.
+ */
+const WEB_CONTENT_TIMEOUT = 45_000;
+
 /**
  * Moves VoiceOver's own cursor - not Playwright's DOM focus - until the current item's text
  * matches `pattern`, mirroring how a VoiceOver user explores the page (VO+Right repeatedly)
@@ -203,9 +213,9 @@ async function walkTo(
     }
 
     if (direction === 'next') {
-      await voiceOver.next();
+      await voiceOver.next(MOVE_OPTIONS);
     } else {
-      await voiceOver.previous();
+      await voiceOver.previous(MOVE_OPTIONS);
     }
   }
 
@@ -243,10 +253,14 @@ async function findItem(
  */
 async function resetCursor(voiceOver: VoiceOverPlaywright): Promise<void> {
   // Keeps the spoken-phrase/item-text logs: a case that reads them has to clear them itself.
-  await voiceOver.navigateToWebContent();
+  await test.step(
+    'move VoiceOver to the web content through its item chooser',
+    async () => voiceOver.navigateToWebContent(),
+    { timeout: WEB_CONTENT_TIMEOUT }
+  );
 
-  await voiceOver.next();
-  await voiceOver.previous();
+  await voiceOver.next(MOVE_OPTIONS);
+  await voiceOver.previous(MOVE_OPTIONS);
 }
 
 /**
@@ -298,9 +312,9 @@ async function walk(
 
   for (let step = 0; step < steps; step++) {
     if (direction === 'next') {
-      await voiceOver.next();
+      await voiceOver.next(MOVE_OPTIONS);
     } else {
-      await voiceOver.previous();
+      await voiceOver.previous(MOVE_OPTIONS);
     }
 
     items.push((await voiceOver.itemText()).toLowerCase());
@@ -332,9 +346,9 @@ async function sweep(
     items.push((await voiceOver.itemText()).toLowerCase());
 
     if (direction === 'next') {
-      await voiceOver.next();
+      await voiceOver.next(MOVE_OPTIONS);
     } else {
-      await voiceOver.previous();
+      await voiceOver.previous(MOVE_OPTIONS);
     }
   }
 
@@ -360,9 +374,9 @@ async function describeWalk(
 
   for (let step = 0; step < steps; step++) {
     if (direction === 'next') {
-      await voiceOver.next();
+      await voiceOver.next(MOVE_OPTIONS);
     } else {
-      await voiceOver.previous();
+      await voiceOver.previous(MOVE_OPTIONS);
     }
 
     descriptions.push(await describeCurrentItem(voiceOver));
