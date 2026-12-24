@@ -37,7 +37,7 @@ The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on
 - **THEN** it is not marked as an initialization event
 
 ### Requirement: Keys created in reaction to a remote change are initialization
-`EditorJSModel` SHALL mark a `DataNodeAddedEvent` for a block as an initialization event when the local user causes it while the model dispatches another user's event for the same block. The block SHALL be matched by its `BlockNode`, and the marked event SHALL keep its `userId`. An element created at an array position SHALL NOT be marked by this rule.
+`EditorJSModel` SHALL mark a `DataNodeAddedEvent` for a block as an initialization event when the local user causes it while the model dispatches another user's event for the same block. The block SHALL be matched by its `BlockNode`, and the marked event SHALL keep its `userId`. An element created at an array position SHALL NOT be marked by this rule. A `BlockRemovedEvent` SHALL NOT count as an event for any block here, because its index no longer points to the removed block.
 
 #### Scenario: A tool reacts to a remote change
 - **GIVEN** a listener of the local user creates `items.0.checked` in block *X* when `style` of *X* becomes `checklist`
@@ -54,10 +54,15 @@ The system SHALL dispatch the `DataNodeAddedEvent` of a `createDataNode` call on
 - **WHEN** another user's change to `style` is dispatched
 - **THEN** the `DataNodeAddedEvent` for `items.1` is not marked
 
+#### Scenario: A listener reacts to a remote block removal
+- **GIVEN** a listener of the local user creates a data node in block *Y* when the block before it is removed
+- **WHEN** another user removes that block, so *Y* takes its index
+- **THEN** the `DataNodeAddedEvent` is not marked
+
 ### Requirement: Replaying data changes by index
 The system SHALL apply data changes addressed by a `DataIndex` through `EditorDocument.insertData`, `removeData` and `modifyData`:
-- `modifyData` SHALL set the value at the key via `updateValue`, or, when the key holds an object, an array or a `Text`, replace that node with a value node, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent`;
-- `insertData` SHALL splice the subtree in when the key's parent is an array, create it when the key is absent, and replace the existing node otherwise, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent`;
+- `modifyData` SHALL set the value at the key via `updateValue`, or, when the key holds an object, an array or a `Text`, replace that node with a single value node, also when the new value is a plain object or an array, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent` with the value node's serialized form;
+- `insertData` SHALL splice the subtree in when the key's parent is an array, create it when the key is absent or holds `undefined`, and replace the existing node otherwise, dispatching `DataNodeRemovedEvent` then `DataNodeAddedEvent`;
 - `removeData` SHALL remove the node at the key.
 
 The direct `createDataNode` method SHALL keep throwing `AlreadyExistingKeyError` for a key that holds anything but `undefined`, and `updateValue` SHALL keep throwing for a key that doesn't hold a value.
@@ -72,8 +77,18 @@ The direct `createDataNode` method SHALL keep throwing `AlreadyExistingKeyError`
 - **WHEN** `modifyData(DataIndex(0, 'meta'), { value: 'b', previous: undefined })` is called
 - **THEN** `meta` holds the value `'b'`, no error is thrown, and `DataNodeRemovedEvent` then `DataNodeAddedEvent` are dispatched
 
+#### Scenario: Replacing a node with an object value
+- **GIVEN** block 0 holds a `Text` at `meta`
+- **WHEN** `modifyData(DataIndex(0, 'meta'), { value: { url: 'a' }, previous: undefined })` is called
+- **THEN** `meta` is one value node holding `{ url: 'a' }`, there is no data node at `meta.url`, and the `DataNodeAddedEvent` carries the object marked as a value
+
+#### Scenario: Inserting over a key that holds undefined
+- **GIVEN** block 0 has a value node holding `undefined` at `meta`
+- **WHEN** `insertData(DataIndex(0, 'meta'), newSubtree)` is called
+- **THEN** `meta` holds `newSubtree`, and only a `DataNodeAddedEvent` is dispatched
+
 #### Scenario: Inserting over an existing object key replaces it
-- **GIVEN** block 0 has a value node at `meta`
+- **GIVEN** block 0 has a value node holding `'a'` at `meta`
 - **WHEN** `insertData(DataIndex(0, 'meta'), newSubtree)` is called
 - **THEN** `meta` holds `newSubtree`, no error is thrown, and `DataNodeRemovedEvent` then `DataNodeAddedEvent` are dispatched
 
