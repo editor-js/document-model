@@ -33,7 +33,6 @@
     "eslint-config-codex": "^2.0.3",
     "jest": "^30.5.2",
     "ts-jest": "^29.2.5",
-    "ts-node": "^10.9.2",
     "typescript": "^6.0.3"
   }
 }
