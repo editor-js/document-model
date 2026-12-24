@@ -2676,8 +2676,8 @@ __metadata:
     "@editorjs/sdk": "workspace:^"
     "@editorjs/shortcuts-plugin": "workspace:^"
     "@editorjs/ui": "workspace:^"
-    "@guidepup/guidepup": "npm:^0.29.2"
-    "@guidepup/playwright": "npm:^0.18.0"
+    "@guidepup/guidepup": "npm:^0.41.1"
+    "@guidepup/playwright": "npm:^0.22.0"
     "@jest/globals": "npm:^30.5.2"
     "@playwright/test": "npm:^1.62.0"
     "@types/jest": "npm:^30.0.0"
@@ -3070,20 +3070,24 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@guidepup/guidepup@npm:^0.29.2":
-  version: 0.29.2
-  resolution: "@guidepup/guidepup@npm:0.29.2"
-  checksum: 10/6517918c17ec253a59f4088133487453b59bf339b71a730f65c5465f9e05f41afd3d1034ba91a2e73df3617263551c931dc6ba8890b8b032af22ecc357c6c2d3
+"@guidepup/guidepup@npm:^0.41.1":
+  version: 0.41.1
+  resolution: "@guidepup/guidepup@npm:0.41.1"
+  dependencies:
+    dbus-native: "npm:^0.15.1"
+    debug: "npm:^4.4.3"
+    plist: "npm:^4.0.0"
+  checksum: 10/156f49041fcece0636b50e4970695f313890e5d29ca471ff3a930a5bae91beeca143d61c0f1a9b28177d58f12dc52809e637f4dd44058f3d21a4c237a7701e31
   languageName: node
   linkType: hard
 
-"@guidepup/playwright@npm:^0.18.0":
-  version: 0.18.0
-  resolution: "@guidepup/playwright@npm:0.18.0"
+"@guidepup/playwright@npm:^0.22.0":
+  version: 0.22.0
+  resolution: "@guidepup/playwright@npm:0.22.0"
   peerDependencies:
-    "@guidepup/guidepup": ">=0.27.0"
-    "@playwright/test": ^1.57.0
-  checksum: 10/09355c1e04cc9b525c8c897f496424f2fbe1e21b242de9561adc176e2e191ca0ffe323dee144584f39c7e7f812e4f84f2e0d827d784455816465110a3b904037
+    "@guidepup/guidepup": ">=0.40.0"
+    "@playwright/test": ">=1.62.1"
+  checksum: 10/80f9ec4b476942ca3715fd4ff3178e515667de423a992a1ca9d076e31e342beabec102e4763114414d046f4c30fdb584d695d2c50d5a69b08241285f305cf546
   languageName: node
   linkType: hard
 
@@ -5069,6 +5073,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@xmldom/xmldom@npm:^0.9.10":
+  version: 0.9.12
+  resolution: "@xmldom/xmldom@npm:0.9.12"
+  checksum: 10/4a38ed437688b0e33919f7597c6669f8b0507e80ee15497ee163d6e4bbf7a69fd24a4fe4c2d3ee9fe1e861d42b4030d72895a64a92cb8d4ebc3091f560c29111
+  languageName: node
+  linkType: hard
+
 "abbrev@npm:^5.0.0":
   version: 5.0.0
   resolution: "abbrev@npm:5.0.0"
@@ -6021,7 +6032,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"debug@npm:4, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.4, debug@npm:^4.4.0, debug@npm:^4.4.1":
+"dbus-native@npm:^0.15.1":
+  version: 0.15.2
+  resolution: "dbus-native@npm:0.15.2"
+  dependencies:
+    xml2js: "npm:^0.6.2"
+  bin:
+    dbus-native: bin/dbus-native.js
+  checksum: 10/1400f2e247fe0756338c345acab30209ab27f6e64d62c63a041c04d380fd665364434a0813ce46402653ceecc95c076c6804532d32e229dec594e1e1fd170cfb
+  languageName: node
+  linkType: hard
+
+"debug@npm:4, debug@npm:^4.1.0, debug@npm:^4.1.1, debug@npm:^4.3.1, debug@npm:^4.3.2, debug@npm:^4.3.4, debug@npm:^4.4.0, debug@npm:^4.4.1, debug@npm:^4.4.3":
   version: 4.4.3
   resolution: "debug@npm:4.4.3"
   dependencies:
@@ -9542,6 +9564,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"plist@npm:^4.0.0":
+  version: 4.0.0
+  resolution: "plist@npm:4.0.0"
+  dependencies:
+    "@xmldom/xmldom": "npm:^0.9.10"
+    xmlbuilder: "npm:^15.1.1"
+  checksum: 10/be6a68abe7f1964402109556fc490930e80bb79808e9f9eb4b3a406d4948d737120563aaf4a5ab5ab4b151f0f5998dba5101d77a92f36278baba5e289feeaa80
+  languageName: node
+  linkType: hard
+
 "possible-typed-array-names@npm:^1.0.0, possible-typed-array-names@npm:^1.1.0":
   version: 1.1.0
   resolution: "possible-typed-array-names@npm:1.1.0"
@@ -10372,6 +10404,13 @@ __metadata:
   version: 2.1.2
   resolution: "safer-buffer@npm:2.1.2"
   checksum: 10/7eaf7a0cf37cc27b42fb3ef6a9b1df6e93a1c6d98c6c6702b02fe262d5fcbd89db63320793b99b21cb5348097d0a53de81bd5f4e8b86e20cc9412e3f1cfb4e83
+  languageName: node
+  linkType: hard
+
+"sax@npm:>=0.6.0":
+  version: 2.0.0
+  resolution: "sax@npm:2.0.0"
+  checksum: 10/2431393f16cb9d50658283bc116f631f85a93c7ee0e66280e3a11c5c346a5111f499751f5748d0dd2d5bacc10b3be523c40ebecdb4b71e79cb0f8b3254ee88c5
   languageName: node
   linkType: hard
 
@@ -11894,6 +11933,30 @@ __metadata:
   version: 5.0.0
   resolution: "xml-name-validator@npm:5.0.0"
   checksum: 10/43f30f3f6786e406dd665acf08cd742d5f8a46486bd72517edb04b27d1bcd1599664c2a4a99fc3f1e56a3194bff588b12f178b7972bc45c8047bdc4c3ac8d4a1
+  languageName: node
+  linkType: hard
+
+"xml2js@npm:^0.6.2":
+  version: 0.6.2
+  resolution: "xml2js@npm:0.6.2"
+  dependencies:
+    sax: "npm:>=0.6.0"
+    xmlbuilder: "npm:~11.0.0"
+  checksum: 10/df29de8eeedb762c367d87945c39bcf54db19a2c522607491c266ed6184b5a749e37ff29cfaed0ac149da9ba332ac3dcf8e5ff2bd0a206be3343eca95faa941d
+  languageName: node
+  linkType: hard
+
+"xmlbuilder@npm:^15.1.1":
+  version: 15.1.1
+  resolution: "xmlbuilder@npm:15.1.1"
+  checksum: 10/e6f4bab2504afdd5f80491bda948894d2146756532521dbe7db33ae0931cd3000e3b4da19b3f5b3f51bedbd9ee06582144d28136d68bd1df96579ecf4d4404a2
+  languageName: node
+  linkType: hard
+
+"xmlbuilder@npm:~11.0.0":
+  version: 11.0.1
+  resolution: "xmlbuilder@npm:11.0.1"
+  checksum: 10/c8c3d208783718db5b285101a736cd8e6b69a5c265199a0739abaa93d1a1b7de5489fd16df4e776e18b2c98cb91f421a7349e99fd8c1ebeb44ecfed72a25091a
   languageName: node
   linkType: hard
 

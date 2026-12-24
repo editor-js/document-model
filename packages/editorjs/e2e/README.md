@@ -98,6 +98,10 @@ npx @guidepup/setup setup    # configure the machine for screen reader automatio
 npx @guidepup/setup install  # install the screen reader assets Guidepup drives
 ```
 
+Run `npx @guidepup/setup install` again after every `@guidepup/guidepup` upgrade. The
+assets are versioned with the package, and VoiceOver doesn't start without the matching
+ones. CI installs them on every run.
+
 ### Settling an open question: measure first, then assert
 
 `Case 8` — whether VoiceOver follows `aria-activedescendant` on the blocks

@@ -242,7 +242,7 @@ async function findItem(
  * @param voiceOver - Guidepup VoiceOver controller
  */
 async function resetCursor(voiceOver: VoiceOverPlaywright): Promise<void> {
-  // Also clears the spoken-phrase/item-text logs.
+  // Keeps the spoken-phrase/item-text logs: a case that reads them has to clear them itself.
   await voiceOver.navigateToWebContent();
 
   await voiceOver.next();
