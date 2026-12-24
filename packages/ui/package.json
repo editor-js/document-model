@@ -47,7 +47,6 @@
     "postcss-nested": "^9.0.1",
     "postcss-preset-env": "^11.6.3",
     "ts-jest": "^29.2.5",
-    "ts-node": "^10.9.2",
     "typescript": "^6.0.3",
     "vite": "^8.4.5",
     "vite-plugin-css-injected-by-js": "^5.0.3",
