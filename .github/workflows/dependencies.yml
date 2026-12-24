@@ -1,0 +1,58 @@
+name: Dependencies check
+
+# Both commands only read the lockfile and the package manifests, so there is no
+# `yarn install` here. There is no path filter on purpose: a required check that is
+# skipped by one stays pending and blocks the merge.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependencies:
+    name: dependencies
+    runs-on: ubuntu-latest
+    steps:
+      # The header submodule is a workspace, so its dependencies count too.
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Check for duplicated dependencies
+        run: |
+          if ! yarn dedupe --check; then
+            echo "::error file=yarn.lock::Dependency check failed. If the log lists packages that can be deduped, run 'yarn dedupe' and commit yarn.lock."
+            exit 1
+          fi
+
+      # Runs even when the previous step fails, so one run reports both problems.
+      - name: Check workspace constraints
+        if: ${{ !cancelled() }}
+        run: yarn constraints
+
+  dependency-review:
+    name: dependency review
+    # Skipped in the merge queue, which a required check counts as passing.
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          fail-on-scopes: runtime, development, unknown
+          allow-ghsas: ''
+          show-patched-versions: true
+          license-check: false
+          show-openssf-scorecard: false

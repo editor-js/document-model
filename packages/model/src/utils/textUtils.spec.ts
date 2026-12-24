@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-magic-numbers, @typescript-eslint/no-explicit-any */
+/* eslint-disable @typescript-eslint/no-magic-numbers */
 import { sliceFragments, mergeTextNodes } from './textUtils.js';
 import type { InlineFragment, FormattedTextSerialized, TextNodeSerialized } from '@editorjs/model-types';
 import type { InlineToolName } from '@editorjs/model-types';

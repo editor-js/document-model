@@ -36,6 +36,8 @@ export default defineConfig({
     // `packages/ui` can pass against the previous build of it.
     command: `yarn build:dependencies && yarn vite --config e2e/vite.config.ts --port ${PORT} --strictPort`,
     url: `http://localhost:${PORT}`,
+    // The dependency build takes about a minute on CI, which is Playwright's default limit.
+    timeout: 180_000,
     reuseExistingServer: !isCI,
     stdout: 'pipe',
   },

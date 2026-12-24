@@ -1,7 +1,6 @@
 {
   "name": "@editorjs/inline-link",
   "version": "0.0.0",
-  "packageManager": "yarn@4.0.1",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "type": "module",
@@ -14,8 +13,7 @@
     "clear": "rm -rf dist && rm -f tsconfig.build.tsbuildinfo && rm -f tsconfig.tsbuildinfo"
   },
   "devDependencies": {
-    "@types/eslint": "^9.6.1",
-    "@types/node": "^22.10.2",
+    "@types/node": "^26.6.12",
     "eslint": "^9.24.0",
     "eslint-config-codex": "^2.0.3",
     "eslint-plugin-import": "^2.31.0",

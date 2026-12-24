@@ -2,7 +2,7 @@
   "name": "@editorjs/document",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "yarn@4.0.1",
+  "packageManager": "yarn@4.19.0",
   "workspaces": [
     "packages/*",
     "packages/tools/*",
@@ -18,5 +18,14 @@
   "devDependencies": {
     "@fission-ai/openspec": "1.6.0",
     "husky": "^9.1.7"
+  },
+  "resolutions": {
+    "@jest/reporters/glob@npm:^13.0.6": "^14.0.6",
+    "@stryker-mutator/core/minimatch@npm:~10.2.4": "^11.0.10",
+    "jest-config/glob@npm:^13.0.6": "^14.0.6",
+    "jest-runtime/glob@npm:^13.0.6": "^14.0.6",
+    "test-exclude/glob@npm:^10.4.1": "^14.0.6",
+    "test-exclude/minimatch@npm:^10.2.2": "^11.0.10",
+    "typed-rest-client/qs@npm:6.15.1": "^6.17.2"
   }
 }

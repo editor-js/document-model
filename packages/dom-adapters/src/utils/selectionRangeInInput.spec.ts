@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-magic-numbers, jsdoc/require-jsdoc */
+/* eslint-disable @typescript-eslint/no-magic-numbers */
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
 
 jest.unstable_mockModule('./getAbsoluteRangeOffset.js', () => ({
@@ -108,7 +108,7 @@ describe('getClippedTextRangeForInput', () => {
 
     expect(getClippedTextRangeForInput(range, input)).toEqual([2, 5]);
     expect(mockedGetAbsoluteRangeOffset).toHaveBeenCalledTimes(1);
-    expect(mockedGetAbsoluteRangeOffset).toHaveBeenCalledWith(input, startNode, 2);
+    expect<unknown>(mockedGetAbsoluteRangeOffset).toHaveBeenCalledWith(input, startNode, 2);
   });
 
   it('returns [0, end] when only the end anchor is inside the input', () => {
@@ -134,7 +134,7 @@ describe('getClippedTextRangeForInput', () => {
 
     expect(getClippedTextRangeForInput(range, input)).toEqual([0, 3]);
     expect(mockedGetAbsoluteRangeOffset).toHaveBeenCalledTimes(1);
-    expect(mockedGetAbsoluteRangeOffset).toHaveBeenCalledWith(input, endNode, 3);
+    expect<unknown>(mockedGetAbsoluteRangeOffset).toHaveBeenCalledWith(input, endNode, 3);
   });
 
   it('returns [start, end] when both anchors are inside the input', () => {
