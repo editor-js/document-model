@@ -13,7 +13,7 @@ function inlineToolBase(): Omit<InlineTool, 'destroy'> {
       range: [0, 0],
     }) as never,
     createWrapper: () => ({}) as HTMLElement,
-    getToolbarConfig: () => ({}) as never,
+    getToolbarConfig: () => ({}),
   };
 }
 

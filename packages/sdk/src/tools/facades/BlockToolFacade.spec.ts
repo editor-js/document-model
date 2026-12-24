@@ -14,7 +14,7 @@ interface LevelsConfig {
   levels?: number[];
 }
 
-function createFacade(staticOptions: unknown, useToolOptions: ToolOptions = {} as ToolOptions): BlockToolFacade {
+function createFacade(staticOptions: unknown, useToolOptions: ToolOptions = {}): BlockToolFacade {
   class MockBlockTool {
     public static type = ToolType.Block;
   }
@@ -61,7 +61,7 @@ describe('BlockToolFacade', () => {
     it('should hide the tool when the use()-time toolbox is false', () => {
       const facade = createFacade(
         { [BlockToolOptionKey.Toolbox]: { title: 'Text' } },
-        { [UserToolOptions.Toolbox]: false } as ToolOptions
+        { [UserToolOptions.Toolbox]: false }
       );
 
       expect(facade.toolbox).toBeUndefined();
@@ -83,7 +83,7 @@ describe('BlockToolFacade', () => {
         },
         {
           [UserToolOptions.Toolbox]: [{ title: 'Heading 1' }],
-        } as ToolOptions
+        }
       );
 
       expect(facade.toolbox).toEqual([{
@@ -102,7 +102,7 @@ describe('BlockToolFacade', () => {
         },
         {
           [UserToolOptions.Toolbox]: { title: 'Paragraph' },
-        } as ToolOptions
+        }
       );
 
       expect(facade.toolbox).toEqual([{
@@ -121,7 +121,7 @@ describe('BlockToolFacade', () => {
             data: { level },
           })),
         }),
-        { [UserToolOptions.Config]: { levels: [2, 4] } } as ToolOptions
+        { [UserToolOptions.Config]: { levels: [2, 4] } }
       );
 
       expect(facade.toolbox).toEqual([
@@ -147,7 +147,7 @@ describe('BlockToolFacade', () => {
         {
           [UserToolOptions.Config]: { levels: [1, 2] },
           [UserToolOptions.Toolbox]: [{ title: 'Title' }],
-        } as ToolOptions
+        }
       );
 
       expect(facade.toolbox).toEqual([{
@@ -164,7 +164,7 @@ describe('BlockToolFacade', () => {
         {
           [UserToolOptions.Config]: { levels: [1, 2] },
           [UserToolOptions.Toolbox]: false,
-        } as ToolOptions
+        }
       );
 
       expect(facade.toolbox).toBeUndefined();
@@ -183,7 +183,7 @@ describe('BlockToolFacade', () => {
         (config: LevelsConfig): Record<string, unknown> => ({
           [BlockToolOptionKey.IsReadOnlySupported]: (config.levels ?? []).length > 0,
         }),
-        { [UserToolOptions.Config]: { levels: [1] } } as ToolOptions
+        { [UserToolOptions.Config]: { levels: [1] } }
       );
 
       expect(facade.isReadOnlySupported).toBe(true);

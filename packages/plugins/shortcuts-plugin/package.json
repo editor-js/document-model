@@ -12,7 +12,7 @@
     "lint:fix": "yarn lint --fix",
     "test": "node --experimental-vm-modules $(yarn bin jest)",
     "test:coverage": "yarn test --coverage=true",
-    "test:mutations": "NODE_OPTIONS=\"$NODE_OPTIONS --experimental-vm-modules\" stryker run",
+    "test:mutations": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --experimental-vm-modules\" stryker run",
     "clear": "rm -rf dist && rm -f tsconfig.build.tsbuildinfo && rm -f tsconfig.tsbuildinfo"
   },
   "devDependencies": {
@@ -31,7 +31,7 @@
     "jest": "^30.5.2",
     "ts-jest": "^29.2.5",
     "ts-node": "^10.9.2",
-    "typescript": "^5.5.4"
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@editorjs/sdk": "workspace:^"

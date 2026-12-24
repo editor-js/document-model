@@ -3,7 +3,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { InlineToolConstructor } from '../../entities/index.js';
 import { ToolType } from '../../entities/index.js';
-import type { ToolOptions } from './BaseToolFacade.js';
 import { InlineToolFacade } from './InlineToolFacade.js';
 import type { EditorAPI } from '../../api';
 
@@ -37,7 +36,7 @@ function createFacade(destroy?: () => void): Probe {
     constructable: MockInlineTool as unknown as InlineToolConstructor,
     isDefault: false,
     name: 'probe',
-    useToolOptions: {} as ToolOptions,
+    useToolOptions: {},
   });
 
   return {

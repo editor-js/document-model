@@ -33,7 +33,7 @@ describe('SelectionAPI', () => {
   describe('.applyInlineTool()', () => {
     it('should convert toolName and delegate to SelectionManager', () => {
       const api = new SelectionAPI(
-        selectionManager as unknown as InstanceType<typeof SelectionManager>,
+        selectionManager,
         new EditorJSModel('userId', { identifier: 'docId' }),
         {} as unknown as CoreConfigValidated
       );
@@ -57,7 +57,7 @@ describe('SelectionAPI', () => {
      * @param target - stand-in for the model
      */
     const createAPI = (target: EventTarget): InstanceType<typeof SelectionAPI> => new SelectionAPI(
-      selectionManager as unknown as InstanceType<typeof SelectionManager>,
+      selectionManager,
       target as unknown as InstanceType<typeof EditorJSModel>,
       {} as unknown as CoreConfigValidated
     );

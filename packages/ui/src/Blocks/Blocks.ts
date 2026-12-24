@@ -178,7 +178,7 @@ export class BlocksUI implements EditorjsPlugin<'blocksUI'> {
     blocksHolder.addEventListener('beforeinput', (e) => {
       e.preventDefault();
 
-      const isInputNative = isNativeInput(e.target as HTMLElement);
+      const isInputNative = isNativeInput(e.target);
 
       let data: string;
 

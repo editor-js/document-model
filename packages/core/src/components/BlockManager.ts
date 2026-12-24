@@ -356,7 +356,7 @@ export class BlocksManager {
     entriesAfter.unshift([dataKey as string, {
       value: textAfter,
       fragments: fragmentsAfter,
-      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text as BlockChildType.Text,
+      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
     }]);
 
     if (entriesAfter.length > 0) {

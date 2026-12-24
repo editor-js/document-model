@@ -53,7 +53,7 @@ describe('EditorJSModel', () => {
     let model: EditorJSModel;
 
     beforeEach(() => {
-      model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
+      model = new EditorJSModel(userId, { identifier: documentId });
       model.initializeDocument({
         blocks: [
           {
@@ -101,7 +101,7 @@ describe('EditorJSModel', () => {
     let model: EditorJSModel;
 
     beforeEach(() => {
-      model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
+      model = new EditorJSModel(userId, { identifier: documentId });
       model.initializeDocument({
         blocks: [
           {
@@ -139,7 +139,7 @@ describe('EditorJSModel', () => {
     let model: EditorJSModel;
 
     beforeEach(() => {
-      model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
+      model = new EditorJSModel(userId, { identifier: documentId });
       model.initializeDocument({
         blocks: [
           {
@@ -187,7 +187,7 @@ describe('EditorJSModel', () => {
     let model: EditorJSModel;
 
     beforeEach(() => {
-      model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
+      model = new EditorJSModel(userId, { identifier: documentId });
       model.initializeDocument({
         blocks: [
           {
@@ -230,7 +230,7 @@ describe('EditorJSModel', () => {
     let model: EditorJSModel;
 
     beforeEach(() => {
-      model = new EditorJSModel(userId, { identifier: documentId as DocumentId });
+      model = new EditorJSModel(userId, { identifier: documentId });
       model.initializeDocument({
         blocks: [
           {

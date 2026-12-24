@@ -262,7 +262,7 @@ export default class ToolsManager {
    * @param config - user's tools config
    */
   #prepareConfig(config: EditorConfig['tools']): Record<string, ToolSettings> {
-    const preparedConfig: Record<string, ToolSettings> = {} as Record<string, ToolSettings>;
+    const preparedConfig: Record<string, ToolSettings> = {};
 
     /**
      * Save Tools settings to a map

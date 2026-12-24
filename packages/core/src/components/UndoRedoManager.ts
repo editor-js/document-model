@@ -219,7 +219,7 @@ export class UndoRedoManager {
         newPayload = {
           previous: (event.data as ModifiedEventData).value,
           value: (event.data as ModifiedEventData).previous,
-        } as ModifiedEventData;
+        } satisfies ModifiedEventData;
         break;
     }
 

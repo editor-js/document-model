@@ -17,7 +17,7 @@
     "eslint": "^9.24.0",
     "eslint-config-codex": "^2.0.3",
     "eslint-plugin-import": "^2.31.0",
-    "typescript": "^5.5.4"
+    "typescript": "^5.9.3"
   },
   "dependencies": {
     "@codexteam/icons": "^0.3.3",

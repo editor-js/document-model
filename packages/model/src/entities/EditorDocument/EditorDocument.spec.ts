@@ -325,9 +325,9 @@ describe('EditorDocument', () => {
 
       jest.spyOn(BlockNode.prototype, 'id', 'get').mockReturnValue(duplicateId);
 
-      document.addBlock({ name: 'header' as BlockToolName });
+      document.addBlock({ name: 'header' });
 
-      expect(() => document.addBlock({ name: 'paragraph' as BlockToolName }))
+      expect(() => document.addBlock({ name: 'paragraph' }))
         .toThrow(BlockAlreadyExistsError);
     });
 
@@ -514,7 +514,7 @@ describe('EditorDocument', () => {
 
       jest.spyOn(BlockNode.prototype, 'id', 'get').mockReturnValue(expectedId);
 
-      document.addBlock({ name: 'header' as BlockToolName });
+      document.addBlock({ name: 'header' });
 
       const found = document.getBlockById(expectedId);
 
@@ -538,7 +538,7 @@ describe('EditorDocument', () => {
 
       jest.spyOn(BlockNode.prototype, 'id', 'get').mockReturnValue(expectedId);
 
-      document.addBlock({ name: 'header' as BlockToolName });
+      document.addBlock({ name: 'header' });
 
       expect(document.getBlockIndexById(expectedId)).toBe(0);
     });

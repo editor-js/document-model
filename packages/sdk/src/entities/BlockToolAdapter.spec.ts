@@ -60,7 +60,7 @@ function createAdapter(): Harness {
     },
   } as unknown as EditorAPI;
 
-  const adapter = new ProbeAdapter({} as Required<CoreConfig>, api, eventBus as EventBus);
+  const adapter = new ProbeAdapter({} as Required<CoreConfig>, api, eventBus);
 
   adapter.setBlockId(blockId);
 

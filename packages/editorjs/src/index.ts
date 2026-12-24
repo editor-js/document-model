@@ -65,7 +65,7 @@ export default class EditorJS {
   constructor(config: EditorJSConfig) {
     const { tools, ...coreConfig } = config;
 
-    this.#core = new Core(coreConfig as CoreConfig);
+    this.#core = new Core(coreConfig);
 
     /**
      * Infrastructure: rendering adapter and collaboration.

@@ -61,7 +61,7 @@ export abstract class BlockToolAdapter extends EventTarget {
     this.eventBus = eventBus;
 
     const unsubscribe = this.#api.document.onUpdate(
-      ((event: ModelEvents) => this.#handleModelUpdate(event)) as EventListener
+      (event: ModelEvents) => this.#handleModelUpdate(event)
     );
 
     this.signal.addEventListener('abort', unsubscribe);

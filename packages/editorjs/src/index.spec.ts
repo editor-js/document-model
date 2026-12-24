@@ -65,7 +65,7 @@ describe('EditorJS bundle', () => {
     it('should not leave an AbortError from isReady unhandled', async () => {
       initialize.mockRejectedValue(new DOMException('Editor was destroyed during initialization', 'AbortError'));
 
-      void new EditorJS({} as any);
+      void new EditorJS({});
 
       await expect(flush()).resolves.toBeUndefined();
     });
@@ -73,7 +73,7 @@ describe('EditorJS bundle', () => {
     it('should still reject isReady with the AbortError', async () => {
       initialize.mockRejectedValue(new DOMException('Editor was destroyed during initialization', 'AbortError'));
 
-      const editor = new EditorJS({} as any);
+      const editor = new EditorJS({});
 
       await expect(editor.isReady).rejects.toMatchObject({ name: 'AbortError' });
     });
@@ -82,7 +82,7 @@ describe('EditorJS bundle', () => {
   it('should delegate destroy to Core', () => {
     initialize.mockResolvedValue(undefined);
 
-    const editor = new EditorJS({} as any);
+    const editor = new EditorJS({});
 
     editor.destroy();
 
@@ -92,7 +92,7 @@ describe('EditorJS bundle', () => {
   it('exposes isReady that resolves when Core initialization completes', async () => {
     initialize.mockResolvedValue(undefined);
 
-    const editor = new EditorJS({} as any);
+    const editor = new EditorJS({});
 
     await expect(editor.isReady).resolves.toBeUndefined();
     expect(initialize).toHaveBeenCalledTimes(1);
@@ -103,7 +103,7 @@ describe('EditorJS bundle', () => {
 
     initialize.mockRejectedValue(new Error('init failed'));
 
-    const editor = new EditorJS({} as any);
+    const editor = new EditorJS({});
 
     await expect(editor.isReady).rejects.toThrow('init failed');
     expect(error).toHaveBeenCalledWith('[EditorJS] Initialization failed', expect.any(Error));
@@ -114,7 +114,7 @@ describe('EditorJS bundle', () => {
   it('registers a rendering adapter on the underlying Core', () => {
     initialize.mockResolvedValue(undefined);
 
-    void new EditorJS({} as any);
+    void new EditorJS({});
 
     const registered = use.mock.calls.map(([ctor]) => (ctor as { name: string }).name);
 
@@ -124,7 +124,7 @@ describe('EditorJS bundle', () => {
   it('registers the default plugins on the underlying Core', () => {
     initialize.mockResolvedValue(undefined);
 
-    void new EditorJS({} as any);
+    void new EditorJS({});
 
     const registered = use.mock.calls.map(([ctor]) => (ctor as { name: string }).name);
 
@@ -136,7 +136,7 @@ describe('EditorJS bundle', () => {
   it('registers the default UI packages on the underlying Core', () => {
     initialize.mockResolvedValue(undefined);
 
-    void new EditorJS({} as any);
+    void new EditorJS({});
 
     const registered = use.mock.calls.map(([ctor]) => (ctor as { name: string }).name);
 

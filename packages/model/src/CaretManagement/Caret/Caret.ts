@@ -59,6 +59,6 @@ export class Caret extends EventBus {
     return {
       userId: this.userId,
       index: this.index !== null ? this.index.serialize() : null,
-    } as CaretSerialized;
+    };
   }
 }

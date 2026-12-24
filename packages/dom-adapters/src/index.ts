@@ -49,7 +49,7 @@ export class DOMAdapters implements EditorJSAdapterPlugin {
    * @param params.eventBus - EventBus instance
    */
   constructor({ config, api, eventBus }: EditorjsPluginParams) {
-    this.#iocContainer.bind<Required<CoreConfig>>(TOKENS.EditorConfig).toConstantValue(config as Required<CoreConfig>);
+    this.#iocContainer.bind<Required<CoreConfig>>(TOKENS.EditorConfig).toConstantValue(config);
     this.#iocContainer.bind(EventBus).toConstantValue(eventBus);
     this.#iocContainer.bind(TOKENS.EditorAPI).toConstantValue(api);
     this.#iocContainer

@@ -141,7 +141,7 @@ export abstract class BaseToolFacade<Type extends ToolType = ToolType, ToolClass
     this.useToolOptions = useToolOptions;
     this.isDefault = isDefault;
     this.defaultPlaceholder = defaultPlaceholder;
-    this.resolvedStaticOptions = this.resolveStaticOptions(constructable, useToolOptions) as ToolTypeToOptions[Type];
+    this.resolvedStaticOptions = this.resolveStaticOptions(constructable, useToolOptions);
   }
 
   /**
