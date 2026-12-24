@@ -16,7 +16,7 @@ runs:
       run: git submodule deinit --all -f
 
     - name: Checkout base ref
-      uses: actions/checkout@v6
+      uses: actions/checkout@v7
       with:
         ref: ${{ github.event.pull_request.base.ref }}
         fetch-depth: 0
@@ -47,7 +47,7 @@ runs:
 
     - name: Setup Node
       if: steps.check.outputs.exists == 'true'
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
 
