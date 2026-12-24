@@ -1,5 +1,8 @@
 schema: spec-driven
 
+# Keep the agent skills in this repo, so `openspec update` doesn't offer to move them to the home folder.
+skillsScope: project
+
 context: |
   Tech stack: TypeScript, Yarn 4 (Berry) workspaces monorepo (packages/*, packages/tools/*).
   Domain: Editor.js document model - a collaborative rich-text editor engine (block/inline
@@ -26,4 +29,4 @@ rules:
   specs:
     # CI folds deltas by running the `openspec archive` CLI mechanically (no agent), so deltas must fold correctly on their own.
     - "The fold matches requirements by exact `### Requirement:` header text against the CURRENT openspec/specs/<capability>/spec.md. For MODIFIED/REMOVED/RENAMED, copy the existing header verbatim — a mismatched header silently APPENDS a duplicate requirement instead of updating the intended one."
-    - "`openspec archive` does NOT author a new capability's `## Purpose` — it writes a `TBD - created by archiving` placeholder. When a change introduces a brand-new capability, put the intended Purpose text in the proposal so a human/reviewer fills it into the folded openspec/specs/<capability>/spec.md in the same PR (the mechanical fold cannot)."
+    - "When a change introduces a brand-new capability, start its delta spec with a `## Purpose` section above `## ADDED Requirements`. `openspec archive` copies that text into the new openspec/specs/<capability>/spec.md; without it, the spec gets a `TBD - created by archiving` placeholder."
