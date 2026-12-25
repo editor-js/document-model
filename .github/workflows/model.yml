@@ -3,8 +3,15 @@ on:
   pull_request:
   merge_group:
 
+permissions:
+  contents: read
+
 jobs:
   package-check:
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
     uses: ./.github/workflows/package-check.yml
     with:
       package-name: '@editorjs/model'

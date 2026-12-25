@@ -25,6 +25,11 @@ on:
         description: 'Stryker dashboard API key for mutation tests'
         required: false
 
+# Read-only by default, since most jobs run dependency code. Only the report job needs more, and
+# callers must grant everything it asks for.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -145,9 +150,18 @@ jobs:
     needs: [tests, mutation-tests]
     if: ${{ always() && github.event_name == 'pull_request' && (needs.tests.result != 'skipped' || needs.mutation-tests.result != 'skipped') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To create or update the PR comment.
+      pull-requests: write
+      # For turnstyle, which looks up other workflow runs.
+      actions: read
     steps:
+      # The default branch, so the report action and scripts are always merged code.
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
 
       - name: Generate aggregated report and comment
         uses: ./.github/actions/aggregate-report
