@@ -1,5 +1,5 @@
 import type { TextRange } from '@editorjs/sdk';
-import { Index, type TextIndex, type BlockNodeSerialized } from '@editorjs/sdk';
+import { Index, TextIndex, type BlockNodeSerialized } from '@editorjs/sdk';
 import { OperationsTransformer } from './OperationsTransformer.js';
 
 /**
@@ -179,7 +179,17 @@ export class Operation<T extends OperationType = OperationType> {
       index = opOrJSON.index.clone();
     }
 
-    return new Operation(opOrJSON.type, index, opOrJSON.data, opOrJSON.userId, opOrJSON.rev);
+    /**
+     * Data is copied, so changing the new operation doesn't change the original one
+     */
+    return new Operation(opOrJSON.type, index, { ...opOrJSON.data }, opOrJSON.userId, opOrJSON.rev);
+  }
+
+  /**
+   * True if the operation doesn't change the document
+   */
+  public get isNeutral(): boolean {
+    return this.type === OperationType.Neutral;
   }
 
   /**
@@ -213,7 +223,12 @@ export class Operation<T extends OperationType = OperationType> {
       case OperationType.Insert: {
         const data = this.data as InsertOrDeleteOperationData;
 
-        return new Operation(OperationType.Delete, index, data, this.userId) as Operation<InvertedOperationType<T>>;
+        /**
+         * Range of a text Insert is its position, while Delete has to cover the whole inserted text
+         */
+        const deleteIndex = index instanceof TextIndex ? index.withTextRange(this.getEffectiveRange()) : index;
+
+        return new Operation(OperationType.Delete, deleteIndex, data, this.userId) as Operation<InvertedOperationType<T>>;
       }
       case OperationType.Delete: {
         const data = this.data as InsertOrDeleteOperationData;
@@ -239,11 +254,22 @@ export class Operation<T extends OperationType = OperationType> {
 
   /**
    * Transforms the operation against another operation
-   * If operation is not transformable returns null
+   *
+   * Both operations have to apply to the same document. The result applies to the document after againstOp.
+   * Returns a BatchedOperation if the operation is split into several ones
    * @param againstOp - operation to transform against
+   * @param againstIsLater - order of the operations: false if againstOp comes before this operation (e.g. server history), true if it comes after
    */
-  public transform<K extends OperationType>(againstOp: Operation<K> | Operation<OperationType.Neutral>): Operation<T | OperationType.Neutral> {
-    return this.#transformer.transform(this, againstOp);
+  public transform<K extends OperationType>(againstOp: Operation<K> | Operation<OperationType.Neutral>, againstIsLater = false): Operation<T | OperationType.Neutral> {
+    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- used when the method is called, both classes are defined by then
+    if (againstOp instanceof BatchedOperation) {
+      return againstOp.operations.reduce<Operation>(
+        (result, op) => result.transform(op, againstIsLater),
+        this
+      ) as Operation<T | OperationType.Neutral>;
+    }
+
+    return this.#transformer.transform(this, againstOp, againstIsLater);
   }
 
   /**
@@ -257,5 +283,194 @@ export class Operation<T extends OperationType = OperationType> {
       userId: this.userId,
       rev: this.rev!,
     };
+  }
+}
+
+/**
+ * Class to batch Text operations (maybe others in the future) for Undo/Redo purposes
+ * Transforming a formatting operation can also give a batch, if the operation is split into two.
+ *
+ * It is in the same file as Operation because the two depend on each other: a batch extends Operation, and Operation.transform() can return
+ * a batch. In separate files, importing Operation first would evaluate `extends Operation` before Operation is defined
+ */
+export class BatchedOperation<T extends OperationType = OperationType> extends Operation<T> {
+  /**
+   * Array of operations to batch
+   */
+  public operations: (Operation<T> | Operation<OperationType.Neutral>)[] = [];
+
+  /**
+   * Batch constructor function
+   * @param firstOperation - first operation to add
+   */
+  constructor(firstOperation: Operation<T> | Operation<OperationType.Neutral>) {
+    super(firstOperation.type, firstOperation.index, firstOperation.data, firstOperation.userId, firstOperation.rev);
+
+    if (firstOperation !== undefined) {
+      this.add(firstOperation);
+    }
+  }
+
+  /**
+   * Create a new operation batch from an array of operations
+   * @param opBatch - operation batch to clone
+   */
+  public static from<T extends OperationType>(opBatch: BatchedOperation<T>): BatchedOperation<T>;
+
+  /**
+   * Create a new operation batch from a serialized operation
+   * @param json - serialized operation
+   */
+  public static from<T extends OperationType>(json: SerializedOperation<T>): BatchedOperation<T>;
+
+  /**
+   * Create a new operation batch from an operation batch or a serialized operation
+   * @param opBatchOrJSON - operation batch or serialized operation
+   */
+  public static from<T extends OperationType>(opBatchOrJSON: BatchedOperation<T> | SerializedOperation<T>): BatchedOperation<T> {
+    if (opBatchOrJSON instanceof BatchedOperation) {
+      /**
+       * Every batch should have at least one operation
+       */
+      const batch = new BatchedOperation(Operation.from(opBatchOrJSON.operations[0]));
+
+      opBatchOrJSON.operations.slice(1)
+        .forEach((op) => {
+          /**
+           * Deep clone operation to the new batch
+           */
+          batch.add(Operation.from(op));
+        });
+
+      return batch;
+    } else {
+      const batch = new BatchedOperation<T>(Operation.from(opBatchOrJSON));
+
+      return batch;
+    }
+  }
+
+  /**
+   * Adds an operation to the batch
+   * Make sure, that operation could be added to the batch
+   * @param op - operation to add
+   */
+  public add(op: Operation<T> | Operation<OperationType.Neutral>): void {
+    this.operations.push(op);
+  }
+
+  /**
+   * Method that inverses all of the operations in the batch
+   * @returns new batch with inversed operations
+   */
+  public inverse(): BatchedOperation<InvertedOperationType<T>> {
+    const lastOp = this.operations[this.operations.length - 1];
+
+    /**
+     * Every batch should have at least one operation
+     */
+    const newBatchedOperation = new BatchedOperation<InvertedOperationType<T>>(lastOp.inverse());
+
+    this.operations.toReversed().slice(1)
+      .map(op => newBatchedOperation.add(op.inverse()));
+
+    return newBatchedOperation;
+  }
+
+  /**
+   * True if none of the operations in the batch changes the document
+   */
+  public override get isNeutral(): boolean {
+    return this.operations.every(op => op.isNeutral);
+  }
+
+  /**
+   * Method that transforms all of the operations in the batch against another operation
+   *
+   * Every operation of the batch applies to the document after the previous ones, so the other operation is carried through the batch:
+   * each operation is transformed against it as it looks in the document this operation applies to
+   * @param againstOp - operation to transform against
+   * @param againstIsLater - order of the operations: false if againstOp comes before the batch, true if it comes after
+   * @returns new batch with transformed operations
+   */
+  public transform<K extends OperationType>(againstOp: Operation<K> | Operation<OperationType.Neutral>, againstIsLater = false): BatchedOperation<T | OperationType.Neutral> {
+    const transformed: Operation[] = [];
+    let carriedOp: Operation = againstOp as Operation;
+
+    this.operations.forEach((op) => {
+      const result = op.transform(carriedOp, againstIsLater) as Operation;
+
+      /**
+       * An operation can be split, batches are kept flat
+       */
+      transformed.push(...(result instanceof BatchedOperation ? result.operations : [result]) as Operation[]);
+
+      carriedOp = carriedOp.transform(op, !againstIsLater);
+    });
+
+    const newBatchedOperation = new BatchedOperation(transformed[0]);
+
+    transformed.slice(1).forEach(op => newBatchedOperation.add(op));
+
+    return newBatchedOperation as BatchedOperation<T | OperationType.Neutral>;
+  }
+
+  /**
+   * Checks if operation can be added to the batch
+   *
+   * Only text operations with the same type (Insert/Delete) on the same block and data key could be added
+   * @param op - operation to check
+   */
+  public canAdd(op: Operation): boolean {
+    /**
+     * Can't add to batch insertion or deletion of several characters
+     */
+    if (typeof op.data.payload === 'string' && op.data.payload?.length > 1) {
+      return false;
+    }
+
+    const lastOp = this.operations[this.operations.length - 1];
+
+    if (lastOp === undefined) {
+      return true;
+    }
+
+    /**
+     * @todo - implement other index types
+     */
+    if (!(op.index instanceof TextIndex) || !(lastOp.index instanceof TextIndex)) {
+      return false;
+    }
+
+    const opTextIndex = op.index;
+    const lastOpTextIndex = lastOp.index;
+
+    if (op.type === OperationType.Modify || lastOp.type === OperationType.Modify) {
+      return false;
+    }
+
+    if (op.type !== lastOp.type) {
+      return false;
+    }
+
+    if (opTextIndex.blockIndex !== lastOpTextIndex.blockIndex || opTextIndex.dataKey !== lastOpTextIndex.dataKey) {
+      return false;
+    }
+
+    if (op.type === OperationType.Insert) {
+      /**
+       * For Insert operations, each character is appended sequentially:
+       * [0,0], [1,1], [2,2] ...
+       */
+      return opTextIndex.textRange![0] === lastOpTextIndex.textRange![1] + 1;
+    }
+
+    /**
+     * For Delete operations two consecutive patterns are allowed:
+     * - Backspace: each deletion decrements the position: [3,3], [2,2], [1,1] ...
+     * - Forward delete: the position stays the same after each deletion: [0,0], [0,0] ...
+     */
+    return opTextIndex.textRange![0] === lastOpTextIndex.textRange![0] - 1
+      || opTextIndex.textRange![0] === lastOpTextIndex.textRange![0];
   }
 }

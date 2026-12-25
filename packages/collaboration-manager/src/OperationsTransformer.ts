@@ -1,7 +1,7 @@
 import { BlockIndex, DataIndex, PluginDataIndex, TextIndex } from '@editorjs/sdk';
-import type { InsertOrDeleteOperationData } from './Operation.js';
-import { Operation, OperationType } from './Operation.js';
-import { getRangesIntersectionType, RangeIntersectionType } from './utils/getRangesIntersectionType.js';
+import type { TextRange } from '@editorjs/sdk';
+import type { InsertOrDeleteOperationData, ModifyOperationData } from './Operation.js';
+import { BatchedOperation, Operation, OperationType } from './Operation.js';
 
 /**
  * Class that transforms operation against another operation
@@ -11,9 +11,10 @@ export class OperationsTransformer {
    * Method that transforms operation against another operation
    * @param operation - operation to be transformed
    * @param againstOp - operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new operation
    */
-  public transform<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  public transform<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater = false): Operation<T> | Operation<OperationType.Neutral> {
     /**
      * Do not transform operations if they are on different documents
      */
@@ -28,7 +29,14 @@ export class OperationsTransformer {
       throw new Error('Unsupported operation type');
     }
 
-    return this.#applyTransformation<T>(operation, againstOp);
+    /**
+     * Neutral operations change nothing, whatever they point to
+     */
+    if (operation.isNeutral || againstOp.isNeutral) {
+      return Operation.from(operation);
+    }
+
+    return this.#applyTransformation<T>(operation, againstOp, againstIsLater);
   }
 
   /**
@@ -47,23 +55,24 @@ export class OperationsTransformer {
    * - check if againstOp affects current operation and update operation's text index
    * @param operation - operation to be transformed
    * @param againstOp - operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new operation
    */
-  #applyTransformation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  #applyTransformation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const againstIndex = againstOp.index;
 
     switch (true) {
       case (againstIndex instanceof BlockIndex):
-        return this.#transformAgainstBlockOperation(operation, againstOp);
+        return this.#transformAgainstBlockOperation(operation, againstOp, againstIsLater);
 
       case (againstIndex instanceof TextIndex):
-        return this.#transformAgainstTextOperation(operation, againstOp);
+        return this.#transformAgainstTextOperation(operation, againstOp, againstIsLater);
 
       case (againstIndex instanceof DataIndex):
-        return this.#transformAgainstDataOperation(operation, againstOp);
+        return this.#transformAgainstDataOperation(operation, againstOp, againstIsLater);
 
       case (againstIndex instanceof PluginDataIndex):
-        return this.#transformAgainstPluginDataOperation(operation, againstOp);
+        return this.#transformAgainstPluginDataOperation(operation, againstOp, againstIsLater);
 
       default:
         throw new Error('Unsupported index type');
@@ -76,20 +85,22 @@ export class OperationsTransformer {
    * Cases:
    * 1. Against operation is an Insert operation
    * - Increase block index of the current operation
+   * - Two Inserts at the same index: the later one shifts, so the current operation keeps its index if againstOp is later
    *
    * 2. Against operation is a Delete operation
    * - Against operation deleted a block before the current operation
    * - Decrease block index of the current operation
    * - Against operation deleted exactly the block of the current operation
-   * - Return Neutral operation
+   * - Return Neutral operation, except for an Insert: the inserted block doesn't belong to the deleted one, so return copy of the current operation
    *
-   * 3. Against operation is a Modify or Neutral operation
-   * - Modify and Neutral operations do not affect any operations so return copy of the current operation
+   * 3. Against operation is a Modify operation
+   * - Modify operations do not affect any operations so return copy of the current operation
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new operation
    */
-  #transformAgainstBlockOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  #transformAgainstBlockOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const opIndex = operation.index as { blockIndex?: number };
     const againstBlockIndex = (againstOp.index as BlockIndex).blockIndex;
 
@@ -107,12 +118,20 @@ export class OperationsTransformer {
       return Operation.from(operation);
     }
 
+    const isInsertAtSameIndex = operation.index instanceof BlockIndex
+      && operation.type === OperationType.Insert
+      && againstBlockIndex === opIndex.blockIndex;
+
     switch (againstOp.type) {
       /**
        * Cover case 1
        */
       case OperationType.Insert: {
         const newOp = Operation.from(operation);
+
+        if (isInsertAtSameIndex && againstIsLater) {
+          return newOp;
+        }
 
         newOp.index = operation.index.withBlockIndex(opIndex.blockIndex + 1);
 
@@ -123,8 +142,12 @@ export class OperationsTransformer {
        * Cover case 2
        */
       case OperationType.Delete: {
+        if (isInsertAtSameIndex) {
+          return Operation.from(operation);
+        }
+
         if (againstBlockIndex === opIndex.blockIndex) {
-          return new Operation(OperationType.Neutral, operation.index.clone(), { payload: [] }, operation.userId, operation.rev);
+          return this.#createNeutral(operation);
         }
 
         const newOp = Operation.from(operation);
@@ -146,52 +169,39 @@ export class OperationsTransformer {
    * Method that transforms operation against text operation
    *
    * Cases:
-   * 1. Current operation is a block operation or data operation
-   * - Text opearation can't affect block operation or data operation so return copy of the current one
+   * 1. Current operation is not a text operation, or it is on a different input
+   * - Text operation can't affect it so return copy of the current one
    *
-   * 2. Current operation is a text operation
-   * - Against operation is Insert
-   * - Transform current operation against textInsert
-   * - Against operation is Delete
-   * - Check that againstOp affects current operation and transform against text operation
-   * - Against operation is Modify or Neutral
-   * - Modify and Neutral operations do not affect any of the text operations so return copy of the current operation
+   * 2. Current operation is a text operation on the same input
+   * - Against operation is Insert, Delete or Modify — transform against it by the rules of its type
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new operation
    */
-  #transformAgainstTextOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  #transformAgainstTextOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const index = operation.index;
     const againstIndex = againstOp.index as TextIndex;
 
     /**
      * Cover case 1
      */
-    if (index instanceof BlockIndex || index instanceof DataIndex) {
-      return Operation.from(operation);
-    }
-
-    const textIndex = index as TextIndex;
-    const sameInput = textIndex.dataKey === againstIndex.dataKey;
-    const sameBlock = textIndex.blockIndex === againstIndex.blockIndex;
-
-    /**
-     * Check that againstOp affects current operation
-     */
-    if (
-      !sameInput || !sameBlock || againstOp.getEffectiveRange()[0] >= operation.getEffectiveRange()[1]) {
+    if (!(index instanceof TextIndex) || index.dataKey !== againstIndex.dataKey || index.blockIndex !== againstIndex.blockIndex) {
       return Operation.from(operation);
     }
 
     /**
-     * @todo cover modify against modify operation
+     * Cover case 2
      */
     switch (againstOp.type) {
       case OperationType.Insert:
-        return this.#transformAgainstTextInsert(operation, againstOp);
+        return this.#transformAgainstTextInsert(operation, againstOp, againstIsLater);
 
       case OperationType.Delete:
         return this.#transformAgainstTextDelete(operation, againstOp);
+
+      case OperationType.Modify:
+        return this.#transformAgainstTextModify(operation, againstOp, againstIsLater);
 
       default:
         return Operation.from(operation);
@@ -209,12 +219,13 @@ export class OperationsTransformer {
    * 2. Operation describes a different block, plugin or key
    * - Return copy of the current operation, the two values are independent
    * 3. Operation describes the same value
-   * - Only the later write should survive, so compare revisions as data values do
+   * - Only the later write should survive, so return Neutral operation if againstOp is later
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new transformed operation
    */
-  #transformAgainstPluginDataOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  #transformAgainstPluginDataOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const index = operation.index;
 
     // Cover case 1
@@ -233,23 +244,9 @@ export class OperationsTransformer {
       return Operation.from(operation);
     }
 
-    /**
-     * An againstOp with no revision has not reached the OT server yet, so there is no telling
-     * when it will be applied there. Treating it as a future operation is what keeps a client
-     * that holds an unsent write from applying the remote value over it: its own operation is
-     * never echoed back to it, so nothing would restore the value the server ends up holding
-     */
-    const againstRevision = againstOp.rev === undefined ? Infinity : againstOp.rev;
-
-    /**
-     * Only an undo or redo stack entry reaches this with no revision, and it is transformed against an operation the
-     * model has already applied -- so it describes a value that is gone, and undoing it would delete the newer one
-     */
-    const revision = operation.rev === undefined ? -Infinity : operation.rev;
-
     // Cover case 3
-    if (againstRevision > revision) {
-      return new Operation(OperationType.Neutral, index, { payload: [] }, operation.userId, operation.rev);
+    if (againstIsLater) {
+      return this.#createNeutral(operation);
     }
 
     return Operation.from(operation);
@@ -264,24 +261,14 @@ export class OperationsTransformer {
    * 2. Operation that change different data keys or different block index
    * - Return copy of the current operation
    * 3. Operation that change the same data key and block index
-   * - Check revision — only latest operation should be applied
-   * - If againstOp has higher revision then current operation revision — treat againstOp as future operation (did not send to OT server yet)
-   * Return Neutral operation — operation should not be applied because againstOp would update OT server model after
-   * - If againstOp has revision lower then current operation revision
-   * Return copy of the current operation, it should be applied after againstOp
+   * - Only the later write should survive, so return Neutral operation if againstOp is later, and copy of the current operation otherwise
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new transformedoperation
    */
-  #transformAgainstDataOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
+  #transformAgainstDataOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const index = operation.index;
-
-    const revision = operation.rev!;
-    /**
-     * If againstOp has no revision (undefined) — it is still not send to the OTServer, and we don't know, when it would be sent
-     * Treat it as future operation
-     */
-    const againstRevision = againstOp.rev === undefined ? Infinity : againstOp.rev;
 
     // Cover case 1
     if (!(index instanceof DataIndex)) {
@@ -296,8 +283,8 @@ export class OperationsTransformer {
     }
 
     // Cover case 3.1
-    if (againstRevision > revision) {
-      return new Operation(OperationType.Neutral, index, { payload: [] }, operation.userId, operation.rev);
+    if (againstIsLater) {
+      return this.#createNeutral(operation);
     }
 
     // Cover case 3.2
@@ -305,80 +292,77 @@ export class OperationsTransformer {
   }
 
   /**
-   * Method that transforms operation against text insert operation happened on the left side of the current operation
+   * Method that transforms operation against text insert operation
    *
    * Cases:
    * 1. Operation is an Insert operation
-   * - if op range and against op effective range don't intersect (Left or None) — move text range of the operation to the right by amount of inserted characters
-   * - if op range and against op effective range intersect — insert payload of against operation to the related index of the current operation
+   * - Only start positions are compared: the text of the operation isn't in the document yet, so its range means nothing for the againstOp
+   * - againstOp inserts before the operation — move the operation to the right by amount of inserted characters
+   * - againstOp inserts after the operation — return copy of the operation
+   * - Both insert at the same position — text of the later one goes second
    *
    * For non-insert operations:
-   * 2. Against operation is fully on the left of the current operation
-   * - Move text range of the current operation to the right by amount of inserted characters
+   * 2. Text is inserted at the end of the operation range or after it
+   * - Return copy of the operation
    *
-   * 3. Against operation is inside of the current operation text range
-   * - Move right bound of the current operation to the right by amount of inserted characters to include the inserted text
+   * 3. Text is inserted at the start of the operation range or before it
+   * - Move text range of the operation to the right by amount of inserted characters
+   *
+   * 4. Text is inserted inside of the operation range
+   * - Move right bound of the operation to the right by amount of inserted characters to include the inserted text
+   * - Payload of a Delete operation is the text it removes, so add the inserted text to it
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
    * @returns new operation
    */
-  #transformAgainstTextInsert<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
-    let newPayload = operation.data.payload as string;
-
-    const insertedLength = (againstOp.data as InsertOrDeleteOperationData).payload.length;
+  #transformAgainstTextInsert<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
+    const newOp = Operation.from(operation);
 
     const index = operation.index as TextIndex;
-    const againstIndex = againstOp.index as TextIndex;
+    const [start, end] = index.textRange!;
+
+    const insertedText = (againstOp.data as InsertOrDeleteOperationData<string>).payload as string;
+    const [position] = (againstOp.index as TextIndex).textRange!;
+
+    const shiftedIndex = index.withTextRange([start + insertedText.length, end + insertedText.length]);
 
     /**
      * Cover case 1
      */
     if (operation.type === OperationType.Insert) {
-      const textRange = operation.getEffectiveRange();
-
-      const effectiveIntersectionType = getRangesIntersectionType(textRange, againstIndex.textRange!);
-
-      const newOp = Operation.from(operation);
-
-      switch (effectiveIntersectionType) {
-        case RangeIntersectionType.None:
-        case RangeIntersectionType.Left:
-          newOp.index = index.withTextRange([index.textRange![0] + insertedLength, index.textRange![1] + insertedLength]);
-          break;
-        case RangeIntersectionType.Includes:
-          /**
-           * Insert against op payload inside of the current operation payload to related index
-           */
-          newPayload = typeof newPayload === 'string'
-            ? newPayload.slice(0, againstIndex.textRange![0] - textRange[0]) + (againstOp.data.payload as string) + newPayload.slice(againstIndex.textRange![1] - textRange[0])
-            : newPayload;
-          break;
+      if (position < start || (position === start && !againstIsLater)) {
+        newOp.index = shiftedIndex;
       }
-
-      newOp.data.payload = newPayload;
 
       return newOp;
     }
 
     /**
-     * For non-insert operations:
-     * In this case, againstOp is insert, there would be only two possible intersections:
-     * - None - inserted text is on the left side of the current operation
-     * - Includes - inserted text is inside of the current operation text range
+     * Cover case 2
      */
-    const intersectionType = getRangesIntersectionType(index.textRange!, againstIndex.textRange!);
+    if (position >= end) {
+      return newOp;
+    }
 
-    const newOp = Operation.from(operation);
+    /**
+     * Cover case 3
+     */
+    if (position <= start) {
+      newOp.index = shiftedIndex;
 
-    switch (intersectionType) {
-      case (RangeIntersectionType.None):
-      case (RangeIntersectionType.Left):
-        newOp.index = index.withTextRange([index.textRange![0] + insertedLength, index.textRange![1] + insertedLength]);
-        break;
+      return newOp;
+    }
 
-      case (RangeIntersectionType.Includes):
-        newOp.index = index.withTextRange([index.textRange![0], index.textRange![1] + insertedLength]);
-        break;
+    /**
+     * Cover case 4
+     */
+    newOp.index = index.withTextRange([start, end + insertedText.length]);
+
+    if (operation.type === OperationType.Delete) {
+      const deletedText = operation.data.payload as string;
+
+      newOp.data.payload = deletedText.slice(0, position - start) + insertedText + deletedText.slice(position - start);
     }
 
     return newOp;
@@ -388,86 +372,179 @@ export class OperationsTransformer {
    * Method that transforms operation against text delete operation
    *
    * Cases:
-   * 1. Delete range is fully on the left of the current operation
-   * - Move text range of the current operation to the left by amount of deleted characters
-   * - Payload of the operations stays the same
+   * 1. Operation is an Insert operation
+   * - Only its start position is compared with the deleted range: the text of the operation isn't in the document yet, so it is never trimmed
+   * - At the start of the deleted range or before it — return copy of the operation
+   * - At the end of the deleted range or after it — move the operation to the left by amount of deleted characters
+   * - Inside of the deleted range — return Neutral operation, the deleted range includes the inserted text
    *
-   * 2. Delete range covers part of the current operation
-   * - Deleted left side of the current operation
-   * - Move left bound of the current operation to the start of the against Delete operation
-   * - Move right bound of the current operation to the left by (amount of deleted characters - amount of characters in the current operation that were deleted)
-   * - Deleted intersection is removed from the payload of the current operation
-   * - Deleted right side of the current operation
-   * - Move right bound of the current operation to the left by amount of deleted intersection
-   * - Deleted intersection is removed from the payload of the current operation
+   * For non-insert operations:
+   * 2. Deleted range is fully on the right of the operation
+   * - Return copy of the operation
    *
-   * 3. Delete range is inside of the current operation text range
-   * - Move right bound of the current operation to the left by amount of deleted characters
-   * - Deleted intersection is removed from the payload of the current operation
+   * 3. Deleted range is fully on the left of the operation
+   * - Move text range of the operation to the left by amount of deleted characters
    *
-   * 4. Delete range fully covers the current operation text rannge
+   * 4. Deleted range fully covers the operation text range
    * - Return Neutral operation
+   *
+   * 5. Deleted range covers part of the operation text range
+   * - Remove the deleted part from the range
+   * - Payload of a Delete operation is the text it removes, so remove the deleted part from it
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
    * @returns new operation
    */
   #transformAgainstTextDelete<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>): Operation<T> | Operation<OperationType.Neutral> {
-    let newPayload = operation.data.payload as string;
-    const deletedAmount = (againstOp.data as InsertOrDeleteOperationData).payload.length;
-
-    const textRange = operation.getEffectiveRange();
-    const againstTextRange = againstOp.getEffectiveRange();
-
-    const index = operation.index as TextIndex;
-    const againstIndex = againstOp.index as TextIndex;
-
-    const intersectionType = getRangesIntersectionType(textRange, againstTextRange);
-
     const newOp = Operation.from(operation);
 
-    switch (intersectionType) {
-      /**
-       * Cover case 1
-       */
-      case (RangeIntersectionType.None):
-        newOp.index = index.withTextRange([index.textRange![0] - deletedAmount, index.textRange![1] - deletedAmount]);
-        break;
+    const index = operation.index as TextIndex;
+    const [start, end] = index.textRange!;
 
-      /**
-       * Cover case 2.1
-       */
-      case (RangeIntersectionType.Left):
-        newOp.index = index.withTextRange([againstIndex.textRange![0], index.textRange![1] - deletedAmount]);
-        newPayload = typeof newPayload === 'string' ? newPayload.slice(againstTextRange[1] - textRange[0]) : newPayload;
-        break;
+    const deletedAmount = (againstOp.data as InsertOrDeleteOperationData).payload.length;
+    const [deletedStart, deletedEnd] = (againstOp.index as TextIndex).textRange!;
 
-      /**
-       * Cover case 2.2
-       */
-      case (RangeIntersectionType.Right):
-        newOp.index = index.withTextRange([index.textRange![0], againstIndex.textRange![0]]);
-        newPayload = typeof newPayload === 'string' ? newPayload.slice(0, againstTextRange[0] - textRange[0]) : newPayload;
-        break;
+    const shiftedIndex = index.withTextRange([start - deletedAmount, end - deletedAmount]);
 
-      /**
-       * Cover case 3
-       */
-      case (RangeIntersectionType.Includes):
-        newOp.index = index.withTextRange([index.textRange![0], index.textRange![1] - deletedAmount]);
-        newPayload = typeof newPayload === 'string'
-          ? newPayload.slice(0, againstTextRange[0] - textRange[0]) + newPayload.slice(againstTextRange[1] - textRange[0])
-          : newPayload;
-        break;
+    /**
+     * Cover case 1
+     */
+    if (operation.type === OperationType.Insert) {
+      if (start <= deletedStart) {
+        return newOp;
+      }
 
-      /**
-       * Cover case 4
-       */
-      case (RangeIntersectionType.IncludedBy):
-        return new Operation(OperationType.Neutral, index.clone(), { payload: [] }, operation.userId, operation.rev);
+      if (start < deletedEnd) {
+        return this.#createNeutral(operation);
+      }
+
+      newOp.index = shiftedIndex;
+
+      return newOp;
     }
 
-    newOp.data.payload = newPayload;
+    /**
+     * Cover case 2
+     */
+    if (deletedStart >= end) {
+      return newOp;
+    }
+
+    /**
+     * Cover case 3
+     */
+    if (deletedEnd <= start) {
+      newOp.index = shiftedIndex;
+
+      return newOp;
+    }
+
+    /**
+     * Cover case 4
+     */
+    if (deletedStart <= start && deletedEnd >= end) {
+      return this.#createNeutral(operation);
+    }
+
+    /**
+     * Cover case 5
+     */
+    const removedFrom = Math.max(start, deletedStart);
+    const removedTo = Math.min(end, deletedEnd);
+    const newStart = Math.min(start, deletedStart);
+
+    newOp.index = index.withTextRange([newStart, newStart + (end - start) - (removedTo - removedFrom)]);
+
+    if (operation.type === OperationType.Delete) {
+      const deletedText = operation.data.payload as string;
+
+      newOp.data.payload = deletedText.slice(0, removedFrom - start) + deletedText.slice(removedTo - start);
+    }
 
     return newOp;
+  }
+
+  /**
+   * Method that transforms operation against text modify (formatting) operation
+   *
+   * A character has only one format of each inline tool, so formatting operations of the same tool conflict where their ranges overlap,
+   * and the later one wins there
+   *
+   * Cases:
+   * 1. Operation is not a Modify operation, is of a different tool, does not overlap with againstOp, or comes after it
+   * - Return copy of the current operation
+   *
+   * 2. Operation comes before againstOp
+   * - Remove the overlapping part from the range of the operation
+   * - Return Neutral operation if nothing is left
+   * - Return a batch of two operations if againstOp is strictly inside of the range
+   * @param operation - Operation to be transformed
+   * @param againstOp - Operation against which the current operation should be transformed
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
+   * @returns new operation
+   */
+  #transformAgainstTextModify<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
+    const index = operation.index as TextIndex;
+    const [start, end] = index.textRange!;
+    const [againstStart, againstEnd] = (againstOp.index as TextIndex).textRange!;
+
+    /**
+     * Cover case 1
+     */
+    if (
+      !againstIsLater
+      || operation.type !== OperationType.Modify
+      || this.#getInlineTool(operation) !== this.#getInlineTool(againstOp)
+      || againstStart >= end
+      || againstEnd <= start
+    ) {
+      return Operation.from(operation);
+    }
+
+    /**
+     * Cover case 2
+     */
+    const ranges: TextRange[] = [[start, againstStart], [againstEnd, end]];
+    const [firstPart, secondPart] = ranges
+      .filter(([partStart, partEnd]) => partStart < partEnd)
+      .map((range) => {
+        const part = Operation.from(operation);
+
+        part.index = index.withTextRange(range);
+
+        return part;
+      });
+
+    if (firstPart === undefined) {
+      return this.#createNeutral(operation);
+    }
+
+    if (secondPart === undefined) {
+      return firstPart;
+    }
+
+    const batch = new BatchedOperation<T>(firstPart);
+
+    batch.add(secondPart);
+
+    return batch;
+  }
+
+  /**
+   * Returns name of the inline tool a formatting operation applies or removes
+   * @param operation - text Modify operation
+   */
+  #getInlineTool(operation: Operation): string | undefined {
+    const { payload, prevPayload } = operation.data as ModifyOperationData<{ tool: string }>;
+
+    return (payload ?? prevPayload)?.tool;
+  }
+
+  /**
+   * Returns Neutral operation to replace the passed one
+   * @param operation - operation which has nothing to change anymore
+   */
+  #createNeutral(operation: Operation): Operation<OperationType.Neutral> {
+    return new Operation(OperationType.Neutral, operation.index.clone(), { payload: [] }, operation.userId, operation.rev);
   }
 }

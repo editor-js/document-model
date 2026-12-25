@@ -1,4 +1,4 @@
-import { OperationType, type Operation } from './Operation.js';
+import type { Operation } from './Operation.js';
 
 /**
  * Manages undo and redo operations
@@ -59,7 +59,7 @@ export class UndoRedoManager {
 
   /**
    * Transforms undo and redo stacks
-   * @param operation - operation to transform against
+   * @param operation - remote operation which has been applied to the current document
    */
   public transformStacks(operation: Operation): void {
     this.#undoStack = this.transformStack(operation, this.#undoStack);
@@ -68,14 +68,40 @@ export class UndoRedoManager {
 
   /**
    * Transforms passed operations stack against the operation
-   * Filters out neutral operations
+   *
+   * Only the newest entry leads to the document the operation applies to, older ones lead to documents before it. So the stack is processed from
+   * the newest entry to the oldest, and the operation is carried back past each entry through its inverse.
+   *
+   * The operation counts as later than every entry, so undo and redo never overwrite what a collaborator has changed since.
+   * Entries which have nothing to undo anymore are dropped
    * @param operation - operation to transform against
    * @param stack - stack to transform
    * @returns - new transformed list of operations
    */
   private transformStack(operation: Operation, stack: Operation[]): Operation[] {
-    const transformed = stack.map((op: Operation) => op.transform(operation));
+    const transformed: Operation[] = [];
+    let carriedOperation = operation;
 
-    return transformed.filter((op: Operation) => op.type !== OperationType.Neutral);
+    for (const entry of stack.toReversed()) {
+      /**
+       * The operation is entirely inside of what newer entries have added, so it doesn't exist for this one
+       */
+      if (carriedOperation.isNeutral) {
+        transformed.push(entry);
+
+        continue;
+      }
+
+      const inverted = entry.inverse();
+      const rebased = inverted.transform(carriedOperation, true);
+
+      if (!rebased.isNeutral) {
+        transformed.push(rebased.inverse());
+      }
+
+      carriedOperation = carriedOperation.transform(inverted);
+    }
+
+    return transformed.reverse();
   }
 }
