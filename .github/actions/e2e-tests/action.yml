@@ -10,7 +10,7 @@ runs:
   using: "composite"
   steps:
     - name: Setup Node.js
-      uses: actions/setup-node@v6
+      uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
 
@@ -28,7 +28,7 @@ runs:
     # Cached separately from the yarn cache. No restore-keys on purpose: restoring another
     # version's browsers would only have them cached again next to the ones actually used.
     - name: Restore Playwright browsers
-      uses: actions/cache@v5
+      uses: actions/cache@v6
       id: playwright-cache
       with:
         path: ~/.cache/ms-playwright
