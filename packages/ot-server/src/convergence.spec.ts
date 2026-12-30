@@ -380,6 +380,19 @@ function link({ model, userId }: Client, href: string, start: number, end: numbe
   model.format(userId, 0, dataKey, linkTool, start, end, { href } as unknown as InlineToolData);
 }
 
+/**
+ * Moves a block the way BlockManager does: removes it and adds it again
+ * @param client - client to change
+ * @param from - index of the block
+ * @param to - index to move the block to
+ */
+function move({ model, userId }: Client, from: number, to: number): void {
+  const block = model.serialized.blocks[from];
+
+  model.removeBlock(userId, from);
+  model.addBlock(userId, block, to);
+}
+
 describe('Convergence of clients and the server', () => {
   const OriginalWebSocket = globalThis.WebSocket;
   const originalConsoleError = console.error;
@@ -581,6 +594,174 @@ describe('Convergence of clients and the server', () => {
       expect(room.texts()).toEqual(byOrder(['first', 'A', 'B'], ['first', 'B', 'A']));
     });
 
+    describe('when several users insert the same block', () => {
+      /**
+       * Creates a room with blocks 1, 2 and 3 and three clients
+       */
+      const createRoom = async (): Promise<[Room, Client, Client, Client]> => {
+        const room = new Room([paragraph('one', '1'), paragraph('two', '2'), paragraph('three', '3')]);
+
+        rooms.push(room);
+
+        return [room, await room.join('a'), await room.join('b'), await room.join('c')];
+      };
+
+      /**
+       * Creates a room where every passed client has deleted the block 2 before receiving the operations of others
+       * @param users - ids of the clients, one letter each
+       */
+      const createRoomWithDeletedBlock = async (users = 'ab'): Promise<[Room, Client, Client, Client]> => {
+        const [room, ...clients] = await createRoom();
+
+        clients.filter(({ userId }) => users.includes(userId)).forEach(({ model, userId }) => model.removeBlock(userId, 1));
+        await room.settle();
+
+        return [room, ...clients];
+      };
+
+      /**
+       * Makes the server process one operation of A and one of B in the tested order, and then the rest
+       * @param room - where to exchange messages
+       * @param a - client whose operation goes first when the order is `A first`
+       * @param b - client whose operation goes first otherwise
+       */
+      const settleInOrder = async (room: Room, a: Client, b: Client): Promise<void> => {
+        await flush();
+        await room.receive(...order === 'A first' ? [a, b] : [b, a]);
+        await room.settle();
+      };
+
+      it.each(['ab', 'abc'])('should restore a block once when users %s undo its deletion', async (users) => {
+        const [room, a, b, c] = await createRoomWithDeletedBlock(users);
+
+        [a, b, c].filter(({ userId }) => users.includes(userId)).forEach(({ manager }) => manager.undo());
+        await settleInOrder(room, a, b);
+
+        expect(room.texts()).toEqual(['one', 'two', 'three']);
+
+        /**
+         * The document can still be edited and the block deleted
+         */
+        insert(c, '!', 3);
+        a.model.removeBlock('a', 1);
+        await room.settle();
+
+        expect(room.texts()).toEqual(['one!', 'three']);
+      });
+
+      it('should restore a block once when one user undoes and another one redoes', async () => {
+        const [room, a, b] = await createRoom();
+
+        a.model.addBlock('a', paragraph('new', 'n'), 1);
+        await room.settle();
+        a.manager.undo();
+        b.model.removeBlock('b', 1);
+        await room.settle();
+
+        a.manager.redo();
+        b.manager.undo();
+        await settleInOrder(room, a, b);
+
+        expect(room.texts()).toEqual(['one', 'new', 'two', 'three']);
+      });
+
+      it('should drop the undo of a block which has already been restored', async () => {
+        const [room, a, b] = await createRoom();
+
+        insert(b, 'B', 0);
+        await room.settle();
+        a.model.removeBlock('a', 1);
+        b.model.removeBlock('b', 1);
+        await room.settle();
+
+        a.manager.undo();
+        await room.settle();
+        b.manager.undo();
+        await room.settle();
+
+        expect(room.texts()).toEqual(['one', 'two', 'three']);
+      });
+
+      it('should keep the content which was restored first', async () => {
+        const [room, a, b] = await createRoom();
+
+        a.model.removeBlock('a', 1);
+        b.model.insertText('b', 1, dataKey, 'B', 0);
+        b.model.removeBlock('b', 1);
+        await room.settle();
+
+        a.manager.undo();
+        b.manager.undo();
+        await settleInOrder(room, a, b);
+
+        expect(room.texts()).toEqual(['one', byOrder('two', 'Btwo'), 'three']);
+      });
+
+      it('should keep what users type in the restored block', async () => {
+        const [room, a, b, c] = await createRoomWithDeletedBlock();
+
+        a.manager.undo();
+        await flush();
+        await room.receive(a);
+        await room.deliver(c);
+        c.model.insertText('c', 1, dataKey, 'C', 0);
+        b.manager.undo();
+        b.model.insertText('b', 1, dataKey, 'B', 3);
+        await flush();
+        await room.receive(...order === 'A first' ? [c, b] : [b, c]);
+        await room.settle();
+
+        expect(room.texts()).toEqual(['one', 'CtwoB', 'three']);
+      });
+
+      it.each<[string, (client: Client) => void, string[]]>([
+        ['inserts a block at the same index', ({ model }) => model.addBlock('c', paragraph('new', 'n'), 1), ['one', 'two', 'new', 'three']],
+        ['deletes the block before', ({ model }) => model.removeBlock('c', 0), ['two', 'three']],
+        ['deletes the block after', ({ model }) => model.removeBlock('c', 1), ['one', 'two']],
+      ])('should restore a block once while another user %s', async (_name, edit, expected) => {
+        const [room, a, b, c] = await createRoomWithDeletedBlock();
+
+        a.manager.undo();
+        b.manager.undo();
+        edit(c);
+        await settleInOrder(room, a, b);
+
+        expect(room.texts()).toEqual(expected);
+      });
+
+      it('should keep one block when a user undoes and redoes before the reply', async () => {
+        const [room, a, b] = await createRoomWithDeletedBlock();
+
+        a.manager.undo();
+        b.manager.undo();
+        b.manager.redo();
+        b.manager.undo();
+        await settleInOrder(room, a, b);
+
+        expect(room.texts()).toEqual(['one', 'two', 'three']);
+      });
+
+      it('should move a block to one place when two users move it', async () => {
+        const [room, a, b] = await createRoom();
+
+        move(a, 0, 2);
+        move(b, 0, 1);
+        await flush();
+
+        /**
+         * Each move is two operations, sent one after another. Both operations of the first user are processed before those of the other one
+         */
+        const [first, second] = order === 'A first' ? [a, b] : [b, a];
+
+        await room.receive(first);
+        await room.deliver(first);
+        await room.receive(first, second);
+        await room.settle();
+
+        expect(room.texts()).toEqual(byOrder(['two', 'three', 'one'], ['two', 'one', 'three']));
+      });
+    });
+
     it('should keep the later of two writes to the same plugin data key', async () => {
       const room = await concurrently(
         'hello',
@@ -616,7 +797,7 @@ describe('Convergence of clients and the server', () => {
      * @param seed - session number
      * @param kinds - kinds of edits to make
      */
-    const run = async (seed: number, kinds: ('text' | 'link' | 'blocks' | 'plugin' | 'history')[]): Promise<Room> => {
+    const run = async (seed: number, kinds: ('text' | 'link' | 'blocks' | 'move' | 'plugin' | 'history')[]): Promise<Room> => {
       const random = createRandom(seed);
       const room = new Room([paragraph('hello', '1'), paragraph('world', '2')]);
 
@@ -664,6 +845,11 @@ describe('Convergence of clients and the server', () => {
               model.addBlock(userId, paragraph('new', `${userId}${step}`), random(model.length + 1));
             } else {
               model.removeBlock(userId, block);
+            }
+            break;
+          case 'move':
+            if (model.length > 1) {
+              move(client, block, random(model.length - 1));
             }
             break;
           case 'plugin':
@@ -717,6 +903,14 @@ describe('Convergence of clients and the server', () => {
 
     it('should converge on text and plugin data with undo and redo', async () => {
       expect(await diverged(['text', 'text', 'link', 'plugin', 'history'], false)).toEqual([]);
+    }, TIMEOUT);
+
+    it('should converge on moved blocks', async () => {
+      expect(await diverged(['text', 'blocks', 'move'], false)).toEqual([]);
+    }, TIMEOUT);
+
+    it('should converge on blocks with undo and redo', async () => {
+      expect(await diverged(['text', 'blocks', 'move', 'history', 'history'], false)).toEqual([]);
     }, TIMEOUT);
 
     it('should converge on formatting with undo and redo', async () => {

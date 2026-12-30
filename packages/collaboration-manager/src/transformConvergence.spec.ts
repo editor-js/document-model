@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import type { BlockNodeSerialized, DocumentId, EditorDocumentSerialized, TextNodeSerialized } from '@editorjs/sdk';
+import type { BlockIndex, BlockNodeSerialized, DocumentId, EditorDocumentSerialized, TextNodeSerialized } from '@editorjs/sdk';
 import { createDataKey, createPluginDataName, Index, TextIndex } from '@editorjs/sdk';
 import { EditorJSModel } from '@editorjs/model';
 import { BatchedOperation } from './BatchedOperation.js';
@@ -327,5 +327,75 @@ describe('Convergence of every pair of operations', () => {
     }
 
     expect(failures.slice(0, 10)).toEqual([]);
+  });
+
+  describe('Two users insert the same block', () => {
+    /**
+     * Generates operations which insert the block with the id `restored`, at every index and with every content
+     * @param author - operations author
+     */
+    const everyRestore = (author: string): Operation[] => blocks.concat(blocks[0]).flatMap((_, blockIndex) => ['same', author]
+      .map(value => new Operation(OperationType.Insert, Index.block(blockIndex, documentId), { payload: [paragraph('restored', value)] }, author)));
+
+    it('should give the same document in both orders', () => {
+      const failures: string[] = [];
+
+      for (const a of everyRestore('a')) {
+        for (const b of [...everyRestore('b'), ...everyOperation(blocks, 'b', ['B'])]) {
+          for (const [first, second] of [[a, b], [b, a]]) {
+            const actual = snapshot(applyAll(blocks, [second, first.transform(second, true)]), true);
+            const expected = snapshot(applyAll(blocks, [first, second.transform(first)]), true);
+
+            if (actual !== expected) {
+              failures.push(`${describeOperations(first, second)}: ${actual} !== ${expected}`);
+            }
+          }
+        }
+      }
+
+      expect(failures).toEqual([]);
+    });
+
+    it('should not undo a deletion after a collaborator has restored the block', () => {
+      const initial = [blocks[0], paragraph('restored', 'same'), blocks[1]];
+      const failures: string[] = [];
+
+      for (const older of everyOperation(initial, 'a', ['A'], false)) {
+        const changed = applyAll(initial, [older]).blocks;
+        const blockIndex = changed.findIndex(({ id }) => id === 'restored');
+
+        if (blockIndex === -1) {
+          continue;
+        }
+
+        const deletion = new Operation(OperationType.Delete, Index.block(blockIndex, documentId), { payload: [changed[blockIndex]] }, 'a');
+        const current = applyAll(changed, [deletion]).blocks;
+        const undoOlder = older.inverse();
+        const withFormats = !insertsText(undoOlder);
+
+        for (const remote of everyRestore('b').filter(({ index }) => (index as BlockIndex).blockIndex <= current.length)) {
+          const manager = new UndoRedoManager();
+
+          manager.put(older);
+          manager.put(deletion);
+          manager.transformStacks(remote);
+
+          const undone = manager.undo();
+          const actual = snapshot(applyAll(current, undone === undefined ? [remote] : [remote, undone]), withFormats);
+
+          /**
+           * The same as if the user had not deleted the block, and the collaborator had replaced it
+           */
+          const replacement = remote.transform(deletion.inverse(), true);
+          const expected = snapshot(applyAll(changed, [undoOlder, replacement.transform(undoOlder)]), withFormats);
+
+          if (actual !== expected || manager.undo() !== undefined) {
+            failures.push(`${describeOperations(older, remote)}: ${actual} !== ${expected}`);
+          }
+        }
+      }
+
+      expect(failures).toEqual([]);
+    });
   });
 });

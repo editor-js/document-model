@@ -23,6 +23,8 @@ The order decides conflicts: text or blocks inserted at the same position go in 
 - **Step 1**: transform the pending op against the incoming op, so it stays valid on top of the new server state.
 - **Step 2**: transform the incoming op against the pending op as it was before step 1, and continue with the next one.
 
+Two operations can insert the same block: several users restore it with undo or redo, or move it (a move is a `Delete` and an `Insert` of the same block). The first one the server processes wins. The later one becomes `Neutral`, and its author's client replaces its block with the winner's, unless both are the same. If the replaced block was edited before the server replied, that edit is lost. An undo entry which would insert a block a collaborator has already inserted is dropped.
+
 The result is applied locally. A pending op which has nothing left to change becomes `Neutral`, and is dropped instead of being sent.
 
 One case can still differ between clients: text typed at the edge of a range another user formats, or next to text another user deletes, takes the formats of its neighbour at the moment it is applied. The text converges, but its formats may not.
@@ -56,6 +58,8 @@ _Handshake, local send/ack path, remote OT transform path, then local apply._
 3. The transformed op is applied to the server's `EditorJSModel` copy and the revision counter is incremented. A `Neutral` op changes nothing, but still takes a revision.
 4. The transformed op, with the revision it was applied at as `rev`, is broadcast to all clients in the document room.
 
+An operation which can't be applied, for example an edit of a missing block, is rejected: it takes no revision, nothing of it stays in the document, and only its sender's connection is closed with code `4400`. The same goes for a message the server can't parse or handle.
+
 Operations are processed sequentially per document — `DocumentManager` queues them so a new op always awaits the previous one.
 
 ## Undo / Redo
@@ -74,7 +78,7 @@ This manager respects `UndoCoreEvent` and `RedoCoreEvent` — if either event's 
 
 `UndoRedoManager` in Collaboration stores `Operation` instances and inverts them for the OT pipeline.
 
-A remote operation rebases both stacks. Only the newest entry leads to the current document, so each stack is processed from the newest entry to the oldest: the inverse of the entry is transformed against the remote operation, and the remote operation is carried back past the entry for the next one. The remote operation counts as later than every entry, so undo never overwrites what a collaborator has changed since, and entries with nothing left to undo are dropped.
+A remote operation rebases both stacks. Only the newest entry leads to the current document, so each stack is processed from the newest entry to the oldest: the inverse of the entry is transformed against the remote operation, and the remote operation is carried back past the entry for the next one. The remote operation counts as later than every entry (except for an insert of the same block, see above), so undo never overwrites what a collaborator has changed since, and entries with nothing left to undo are dropped.
 
 `BatchedOperation` groups rapid single-character inserts or deletes on the same data key into one logical edit for better history granularity. Insert operations are batched when each character is appended sequentially (`[0,0]`, `[1,1]`, `[2,2]`...). Delete operations are batched in two patterns: **backspace** where position decrements after each deletion (`[3,3]`, `[2,2]`, `[1,1]`...), or **forward delete** where position stays the same (`[0,0]`, `[0,0]`...).
 

@@ -86,7 +86,7 @@ Implemented in `src/OperationsTransformer.ts`, validated by `src/OperationsTrans
 - **THEN** it is returned unchanged, because the two do not describe the same value
 
 ### Requirement: Undo/redo stack rebasing against remote edits
-The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. A remote operation SHALL count as later than every entry. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order their inverses apply. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
+The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase (`transformStacks()`) them against incoming remote operations, dropping stack entries that become Neutral as a result. A remote operation SHALL count as later than every entry, except when the entry's inverse and the remote operation insert the same block (see "The same block is inserted once"): then the remote operation counts as earlier, so the entry is dropped. Each entry SHALL be rebased in the document it was recorded in: each stack is processed from the newest entry to the oldest. The entry's inverse is transformed against the remote operation with `againstIsLater: true`, and the inverse of the result becomes the new entry. The remote operation is then carried back past the entry, by transforming it against the entry's original inverse with the default order, before the next older entry is rebased against it. Once the carried operation becomes Neutral, older entries SHALL be left unchanged. The operations inside a batch entry SHALL be rebased the same way, in the order their inverses apply. The inverse of a text Insert SHALL be a Delete whose range covers the whole inserted text.
 
 #### Scenario: Undo scope depends on overlap with remote edits
 - **GIVEN** a local edit "world" was typed and debounced (committed to the undo stack)
@@ -122,6 +122,11 @@ The system SHALL maintain local undo/redo stacks (`UndoRedoManager`) and rebase 
 - **GIVEN** the text `abcd`, where the local user removed `c`, `b` and `a` with Backspace as one batch, leaving `d`
 - **WHEN** a remote insert of `Y` at position 0 arrives, giving `Yd`, and `undo()` is called
 - **THEN** the text is `abcYd`: the restored characters stay together
+
+#### Scenario: A collaborator has already restored the block
+- **GIVEN** the local user changed block 0 and then deleted block 1, as two undo steps, another user deleted block 1 at the same time, and that user has restored it with undo
+- **WHEN** `undo()` is called
+- **THEN** the block isn't inserted again: its entry has been dropped, and the change of block 0 is undone
 
 Implemented in `src/UndoRedoManager.ts`, validated by `src/UndoRedoManager.spec.ts`.
 
@@ -191,6 +196,33 @@ The system SHALL let the caller of `Operation.transform(against, againstIsLater)
 - **GIVEN** clients A and B each insert a block at index 1 at the same revision, and the server processes A's operation first
 - **WHEN** both operations are processed and delivered
 - **THEN** the server and both clients hold A's block at index 1 and B's block at index 2
+
+### Requirement: The same block is inserted once
+The system SHALL treat two block Inserts as conflicting when their blocks have the same id. This happens when several users restore one block with undo or redo, or move one block, because a move is a Delete and an Insert of the same block. The Insert ordered first SHALL win, whatever the indexes:
+- When `against` comes earlier, the transformed Insert SHALL become `Neutral`.
+- When `against` comes later, the transformed Insert SHALL replace the block `against` has inserted: it becomes a `BatchedOperation` of a Delete of that block and the original Insert, or `Neutral` if both have the same index and data.
+
+Blocks without an id SHALL NOT conflict.
+
+#### Scenario: Two users restore the same block at the same time
+- **GIVEN** clients A and B have both deleted block `2` of a document with blocks `1`, `2` and `3`
+- **WHEN** both call `undo()` before receiving the operation of the other, in either server order
+- **THEN** the server and all clients hold one block `2` between `1` and `3`, and later operations are processed
+
+#### Scenario: Two users restore different content of the block
+- **GIVEN** client A deleted a block, and client B typed in it and deleted it before receiving A's operation
+- **WHEN** both call `undo()` concurrently
+- **THEN** the server and both clients hold the content restored by the operation the server processed first
+
+#### Scenario: Two users move the same block
+- **GIVEN** clients A and B concurrently move block `1` to different positions
+- **WHEN** the server has processed all operations
+- **THEN** the server and both clients hold one block `1`, at the position of the Insert the server processed first
+
+#### Scenario: The restored block is edited
+- **GIVEN** A has restored a block, and C has typed in it
+- **WHEN** B, who has not received A's operation, restores the same block
+- **THEN** the block is not replaced and keeps C's text on the server and all clients
 
 ### Requirement: A block insert survives a delete at the same index
 The system SHALL return a block Insert unchanged when it is transformed against a Delete of the block at the same index, whatever the transform order. Other operations on the deleted block SHALL become `Neutral`, as before.

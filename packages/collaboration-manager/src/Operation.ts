@@ -1,5 +1,5 @@
 import type { TextRange } from '@editorjs/sdk';
-import { Index, TextIndex, type BlockNodeSerialized } from '@editorjs/sdk';
+import { BlockIndex, Index, TextIndex, type BlockNodeSerialized } from '@editorjs/sdk';
 import { OperationsTransformer } from './OperationsTransformer.js';
 
 /**
@@ -190,6 +190,23 @@ export class Operation<T extends OperationType = OperationType> {
    */
   public get isNeutral(): boolean {
     return this.type === OperationType.Neutral;
+  }
+
+  /**
+   * Checks if both operations insert the same block. It happens when several users restore one block with undo or redo, or move it:
+   * a move is a Delete and an Insert of the same block
+   * @param other - operation to compare with
+   */
+  public insertsSameBlock(other: Operation): boolean {
+    const [id, otherId] = [this as Operation, other].map(({ type, index, data }) => {
+      if (type !== OperationType.Insert || !(index instanceof BlockIndex)) {
+        return undefined;
+      }
+
+      return (data.payload as BlockNodeSerialized[])[0]?.id;
+    });
+
+    return id !== undefined && id === otherId;
   }
 
   /**

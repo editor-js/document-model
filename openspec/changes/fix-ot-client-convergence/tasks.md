@@ -15,6 +15,8 @@
 - [x] 1.13 Add failing specs that a batch whose first operation becomes `Neutral` keeps its other operations in `OTClient` and in the undo stack
 - [x] 1.14 Add failing specs for a block Insert against a block Delete at the same index (unchanged) and the other way round (shifts), with both cases in `convergence.spec.ts` in both server orders
 - [x] 1.15 Add a spec that checks every pair, not chosen examples: generate all text, block and plugin data operations on a small document, and for each pair `A`, `B` compare "`A`, then `B` transformed against `A`" with "`B`, then `A` transformed against `B` with `againstIsLater: true`" on an `EditorJSModel`. Compare formats too, except for the known limitation. Do the same for undo: rebasing a stack and undoing all of it gives the same document as undoing first and applying the carried remote operation
+- [x] 1.16 Add failing specs for two Inserts of the same block: every pair of a restoring Insert (each index, two contents) with every other operation in `transformConvergence.spec.ts`, in both orders and through the undo stack; client/server cases in `convergence.spec.ts` for undo, redo, moves, three users, edits of the block and changes around it, in both server orders; add moves, and blocks with undo and redo, to the random sessions
+- [x] 1.17 Add failing `DocumentManager` and `OTServer` specs: an operation that can't be applied is rejected without a revision, a history entry or a partial change, only its sender is disconnected, and the next operation is processed; an invalid message or first document closes only its connection
 
 ## 2. Implementation
 
@@ -32,7 +34,10 @@
 - [x] 2.12 In `OperationsTransformer`, add the formatting rule for text Modify against text Modify, reading the tool from `payload` or `prevPayload`; let `Operation.transform` return a `BatchedOperation`, and flatten it when an operation inside a batch is split
 - [x] 2.13 In `OTClient` and `UndoRedoManager`, drop a batch only when all of its operations are `Neutral`
 - [x] 2.14 In `#transformAgainstBlockOperation`, keep a block Insert at its index against a later Insert or any Delete at the same index
+- [x] 2.15 In `#transformAgainstBlockOperation`, let the first of two Inserts of the same block win; in `UndoRedoManager`, drop an entry that would insert a block a collaborator has inserted
+- [x] 2.16 In `DocumentManager`, apply an operation before storing it, and rebuild the document when it fails; in `OTServer`, close only the connection whose message can't be handled, and register a document after loading it
 
 ## 3. Verify
 
 - [x] 3.1 `yarn build`, `yarn lint:ci`, `yarn test` for `collaboration-manager` and `ot-server`; make the specs of section 1 pass; update `docs/collaboration.md` where it describes the client steps; `openspec validate fix-ot-client-convergence --type change` passes
+- [x] 3.2 Repeat 3.1 after 2.15 and 2.16, and describe both in `docs/collaboration.md`

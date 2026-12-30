@@ -73,7 +73,10 @@ export class UndoRedoManager {
    * the newest entry to the oldest, and the operation is carried back past each entry through its inverse.
    *
    * The operation counts as later than every entry, so undo and redo never overwrite what a collaborator has changed since.
-   * Entries which have nothing to undo anymore are dropped
+   * Entries which have nothing to undo anymore are dropped.
+   *
+   * The only exception is a block which both the entry and the operation insert. The earlier Insert wins there, and the collaborator's one is
+   * already in the document, so it counts as the earlier one
    * @param operation - operation to transform against
    * @param stack - stack to transform
    * @returns - new transformed list of operations
@@ -93,13 +96,14 @@ export class UndoRedoManager {
       }
 
       const inverted = entry.inverse();
-      const rebased = inverted.transform(carriedOperation, true);
+      const isAlreadyInserted = inverted.insertsSameBlock(carriedOperation);
+      const rebased = inverted.transform(carriedOperation, !isAlreadyInserted);
 
       if (!rebased.isNeutral) {
         transformed.push(rebased.inverse());
       }
 
-      carriedOperation = carriedOperation.transform(inverted);
+      carriedOperation = carriedOperation.transform(inverted, isAlreadyInserted);
     }
 
     return transformed.reverse();

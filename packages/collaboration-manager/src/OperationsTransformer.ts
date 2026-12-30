@@ -86,6 +86,7 @@ export class OperationsTransformer {
    * 1. Against operation is an Insert operation
    * - Increase block index of the current operation
    * - Two Inserts at the same index: the later one shifts, so the current operation keeps its index if againstOp is later
+   * - Two Inserts of the same block: only the earlier one should survive, see #transformAgainstSameBlockInsert
    *
    * 2. Against operation is a Delete operation
    * - Against operation deleted a block before the current operation
@@ -109,6 +110,13 @@ export class OperationsTransformer {
      */
     if (opIndex.blockIndex === undefined) {
       return Operation.from(operation);
+    }
+
+    /**
+     * Indexes don't matter here, the block can be inserted only once
+     */
+    if (operation.insertsSameBlock(againstOp)) {
+      return this.#transformAgainstSameBlockInsert(operation, againstOp, againstIsLater);
     }
 
     /**
@@ -163,6 +171,52 @@ export class OperationsTransformer {
       default:
         return Operation.from(operation);
     }
+  }
+
+  /**
+   * Method that transforms block insert operation against an insert of the same block
+   *
+   * The earlier one wins, because the later one is the only one the server can still cancel
+   *
+   * Cases:
+   * 1. Against operation is earlier
+   * - The block is already in the document, so return Neutral operation
+   *
+   * 2. Against operation is later, but both insert the same data at the same index
+   * - There is nothing to change, so return Neutral operation
+   *
+   * 3. Against operation is later, and the index or the data differ
+   * - Return a batch, which removes the block inserted by againstOp and inserts the block of the operation
+   * @param operation - Operation to be transformed
+   * @param againstOp - Insert operation of the same block
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
+   * @returns new operation
+   */
+  #transformAgainstSameBlockInsert<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
+    const isSameResult = (operation.index as BlockIndex).blockIndex === (againstOp.index as BlockIndex).blockIndex
+      && JSON.stringify(operation.data.payload) === JSON.stringify(againstOp.data.payload);
+
+    /**
+     * Cover cases 1 and 2
+     */
+    if (!againstIsLater || isSameResult) {
+      return this.#createNeutral(operation);
+    }
+
+    /**
+     * Cover case 3
+     */
+    const batch = new BatchedOperation(new Operation<OperationType>(
+      OperationType.Delete,
+      againstOp.index.clone(),
+      { ...againstOp.data },
+      operation.userId,
+      operation.rev
+    ));
+
+    batch.add(Operation.from(operation));
+
+    return batch as Operation as Operation<T>;
   }
 
   /**
