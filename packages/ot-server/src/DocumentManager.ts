@@ -22,6 +22,16 @@ export class DocumentManager {
   #model: EditorJSModel;
 
   /**
+   * Document the history starts from
+   */
+  #initialDocument: EditorDocumentSerialized;
+
+  /**
+   * Identifier of the document
+   */
+  readonly #identifier: string;
+
+  /**
    * Promise resolving with currently processed operation
    */
   #operationInProcessing: Promise<Operation | null> | null = null;
@@ -31,7 +41,9 @@ export class DocumentManager {
    * @param identifier - identifier of the document to manage
    */
   constructor(identifier: string) {
+    this.#identifier = identifier;
     this.#model = new EditorJSModel('server', { identifier });
+    this.#initialDocument = this.#model.serialized;
   }
 
   /**
@@ -46,6 +58,7 @@ export class DocumentManager {
    * - awaits previous operation to finish processing
    * - processes the new one
    * @param operation - operation from the client to process
+   * @returns processed operation, or null if it can't be applied to the document
    */
   public async process(operation: Operation): Promise<Operation | null> {
     await this.#operationInProcessing;
@@ -66,13 +79,26 @@ export class DocumentManager {
    */
   public initializeDocument(...data: Parameters<EditorJSModel['initializeDocument']>): void {
     this.#model.initializeDocument(...data);
+    this.#initialDocument = this.#model.serialized;
+  }
+
+  /**
+   * Builds the document again from the operations processed so far.
+   * An operation can fail when a part of it has already been applied, and clients never receive that part
+   */
+  #restoreModel(): void {
+    this.#model = new EditorJSModel('server', { identifier: this.#identifier });
+    this.#model.initializeDocument(this.#initialDocument);
+    this.#operations.forEach(operation => this.#applyOperationToModel(operation));
   }
 
   /**
    * Process next operation
    * - Transform relative to operations in stack if needed
-   * - Puts operation to the operations array
    * - Updates models state
+   * - Puts operation to the operations array
+   *
+   * An operation which can't be applied is rejected without taking a revision, so others can still change the document
    * @param operation - operation to process
    */
   #processNextOperation(operation: Operation): Promise<Operation | null> {
@@ -83,18 +109,26 @@ export class DocumentManager {
         return resolve(null);
       }
 
-      const conflictingOps = this.#operations.filter(op => op.rev! >= operation.rev!);
-      const transformedOp = conflictingOps.reduce((result, op) => result.transform(op), operation);
+      try {
+        const conflictingOps = this.#operations.filter(op => op.rev! >= operation.rev!);
+        const transformedOp = conflictingOps.reduce((result, op) => result.transform(op), operation);
 
-      transformedOp.rev = this.#currentRev;
+        this.#applyOperationToModel(transformedOp);
 
-      this.#currentRev += 1;
+        transformedOp.rev = this.#currentRev;
 
-      this.#operations.push(transformedOp);
+        this.#currentRev += 1;
 
-      this.#applyOperationToModel(transformedOp);
+        this.#operations.push(transformedOp);
 
-      resolve(transformedOp);
+        resolve(transformedOp);
+      } catch (error) {
+        console.error('Operation rejected because it can\'t be applied %o', error);
+
+        this.#restoreModel();
+
+        resolve(null);
+      }
     });
 
     return this.#operationInProcessing;

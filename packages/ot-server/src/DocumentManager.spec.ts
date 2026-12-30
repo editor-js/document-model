@@ -379,4 +379,95 @@ describe('DocumentManager', () => {
       expect(textOf(manager)).toBe('hello');
     });
   });
+
+  describe('Operations which can\'t be applied', () => {
+    let manager: DocumentManager;
+    let consoleError: jest.SpyInstance;
+
+    const textInsert = (blockIndex: number, key: string, position: number, userId: string, rev: number): Operation => createOperation(
+      OperationType.Insert,
+      `{"k":"text","b":${blockIndex},"data":"${key}","r":[${position},${position}],"id":"document"}`,
+      { payload: '!' },
+      userId,
+      rev
+    );
+
+    beforeEach(() => {
+      consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+      manager = new DocumentManager('document');
+      manager.initializeDocument({
+        blocks: [{
+          id: 'first',
+          name: 'paragraph',
+          data: {
+            text: {
+              $t: 't',
+              value: 'hello',
+              fragments: [],
+            },
+          },
+        }],
+      });
+    });
+
+    afterEach(() => {
+      consoleError.mockRestore();
+    });
+
+    it('should reject the operation and process the next one', async () => {
+      const results = await Promise.all([
+        manager.process(textInsert(9, 'text', 0, 'a', 0)),
+        manager.process(textInsert(0, 'text', 0, 'b', 0)),
+      ]);
+
+      expect(results).toEqual([null, expect.objectContaining({ rev: 0 })]);
+      expect(manager.currentRev).toBe(1);
+      expect(manager.currentModelState().blocks[0].data.text).toMatchObject({ value: '!hello' });
+      expect(consoleError).toHaveBeenCalled();
+    });
+
+    it('should not keep a part of the operation', async () => {
+      await manager.process(textInsert(0, 'text', 5, 'a', 0));
+
+      const before = manager.currentModelState();
+      const block = {
+        name: 'paragraph',
+        data: {},
+      };
+
+      /**
+       * The first block is inserted before the second one fails
+       */
+      const result = await manager.process(createOperation(OperationType.Insert, '{"k":"block","b":0,"id":"document"}', {
+        payload: [
+          {
+            ...block,
+            id: 'new',
+          },
+          {
+            ...block,
+            id: 'first',
+          },
+        ],
+      }, 'a', 1));
+
+      expect(result).toBeNull();
+      expect(manager.currentModelState()).toEqual(before);
+      expect(manager.currentRev).toBe(1);
+    });
+
+    it('should not transform later operations against the rejected one', async () => {
+      const existingBlock = {
+        id: 'first',
+        name: 'paragraph',
+        data: {},
+      };
+      const rejected = await manager.process(createOperation(OperationType.Insert, '{"k":"block","b":0,"id":"document"}', { payload: [existingBlock] }, 'a', 0));
+      const operation = textInsert(0, 'text', 1, 'b', 0);
+      const processed = await manager.process(operation);
+
+      expect(rejected).toBeNull();
+      expect(processed?.index.serialize()).toBe(operation.index.serialize());
+    });
+  });
 });
