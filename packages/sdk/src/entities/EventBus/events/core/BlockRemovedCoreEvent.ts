@@ -10,7 +10,7 @@ export interface BlockRemovedCoreEventPayload {
    */
   readonly tool: string;
   /**
-   * Index of the removed block
+   * Index of the removed block among the rendered ones: blocks that are still rendering or failed to render don't count
    */
   readonly index: number;
 }

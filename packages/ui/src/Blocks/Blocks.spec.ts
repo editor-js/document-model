@@ -46,6 +46,11 @@ jest.unstable_mockModule('@editorjs/dom', () => ({
   isNativeInput: jest.fn(() => false),
 }));
 
+const dropRange = {};
+const getCaretRangeFromPoint = jest.fn<() => unknown>(() => dropRange);
+
+jest.unstable_mockModule('./getCaretRangeFromPoint.js', () => ({ getCaretRangeFromPoint }));
+
 jest.unstable_mockModule('./Blocks.module.pcss', () => ({ default: {} }));
 
 jest.unstable_mockModule('./Blocks.const.js', () => ({
@@ -98,6 +103,72 @@ function dispatchedOfType(dispatchEvent: jest.Mock, type: new (...args: never[])
 }
 
 describe('BlocksUI', () => {
+  describe('dropping text', () => {
+    const input = (inputType: string): Event => Object.assign(new Event('beforeinput', { cancelable: true }), {
+      data: null,
+      inputType,
+      isComposing: false,
+      dataTransfer: null,
+      getTargetRanges: () => [],
+    });
+    const drop = (text = 'text'): Event => Object.assign(new Event('drop'), {
+      clientX: 1,
+      clientY: 2,
+      dataTransfer: { getData: () => text },
+    });
+    const run = (...events: Event[]): unknown[] => {
+      const { params, dispatchEvent } = createParams();
+
+      new BlocksUI(params);
+      const holder = getBlocksHolder(dispatchEvent);
+
+      events.forEach(event => holder.dispatchEvent(event));
+
+      return dispatchedOfType(dispatchEvent, BeforeInputUIEvent)
+        .map(call => (call as [{
+          detail: {
+            inputType: string;
+            drop?: unknown;
+          };
+        }])[0].detail)
+        .map(detail => [detail.inputType, detail.drop]);
+    };
+    const target = {
+      range: dropRange,
+      data: 'text',
+    };
+
+    it('should pass the drop on with deleteByDrag and skip the insertFromDrop after it', () => {
+      expect(run(drop(), input('deleteByDrag'), input('insertFromDrop'))).toEqual([['deleteByDrag', target]]);
+      expect(getCaretRangeFromPoint).toHaveBeenCalledWith(1, 2);
+    });
+
+    it('should delegate insertFromDrop when nothing was removed first', () => {
+      expect(run(drop(), input('insertFromDrop'))).toEqual([['insertFromDrop', undefined]]);
+    });
+
+    it('should delegate the insertFromDrop of a later drop', () => {
+      expect(run(drop(), input('deleteByDrag'), drop(), input('insertFromDrop')))
+        .toEqual([['deleteByDrag', target], ['insertFromDrop', undefined]]);
+    });
+
+    it('should not use the drop of an earlier drag', () => {
+      expect(run(drop(), new Event('dragstart'), input('deleteByDrag'))).toEqual([['deleteByDrag', undefined]]);
+    });
+
+    it.each([
+      ['has no text', ''],
+      ['has no position', 'text'],
+    ])('should delegate both events unchanged when the drop %s', (_, text) => {
+      if (text !== '') {
+        getCaretRangeFromPoint.mockReturnValueOnce(null);
+      }
+
+      expect(run(drop(text), input('deleteByDrag'), input('insertFromDrop')))
+        .toEqual([['deleteByDrag', undefined], ['insertFromDrop', undefined]]);
+    });
+  });
+
   describe('.destroy()', () => {
     it('should stop delegating keydown events from the blocks holder', () => {
       const { params, dispatchEvent } = createParams();

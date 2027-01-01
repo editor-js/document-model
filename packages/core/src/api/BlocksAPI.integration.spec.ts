@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { jest, beforeEach, afterEach, describe, it, expect } from '@jest/globals';
-import type { CoreConfigValidated } from '@editorjs/sdk';
+import type { CoreConfigValidated, TextIndex } from '@editorjs/sdk';
 // @ts-expect-error - TS don't import types via import() so have to import them here as well
 import type { BlocksManager } from '../components/BlockManager';
 // @ts-expect-error - TS don't import types via import() so have to import them here as well
 import type ToolsManager from '../tools/ToolsManager';
 import type { TextNodeSerialized } from '@editorjs/sdk';
-import { EventBus, EventType, BlockAddedEvent, BlockRemovedEvent } from '@editorjs/sdk';
+import { EventBus, EventType, BlockAddedEvent, BlockRemovedEvent, BlockChildType, NODE_TYPE_HIDDEN_PROP, Index, createDataKey } from '@editorjs/sdk';
+import type { InlineFragment } from '@editorjs/sdk';
 import { EditorJSModel } from '@editorjs/model';
 import type { OutputData } from 'editorjs-v2';
 const USER_ID = 'integration-user';
@@ -25,6 +26,10 @@ jest.unstable_mockModule('../tools/ToolsManager', () => ({
     blockTools: {
       get: jest.fn((name: string) => ({
         name,
+        /**
+         * No conversion config: a merge absorbs the block's first text input
+         */
+        options: {},
         create: jest.fn(() => ({
           render: jest.fn(() => Promise.resolve(document.createElement('div'))),
         })),
@@ -35,8 +40,21 @@ jest.unstable_mockModule('../tools/ToolsManager', () => ({
 
 const ToolsManager = (await import('../tools/ToolsManager')).default;
 const { BlocksManager } = await import('../components/BlockManager.js');
+const { BlockMerger } = await import('../components/BlockMerger.js');
 const { BlocksAPI } = await import('./BlocksAPI.js');
 const { composeDataFromVersion2 } = await import('../utils/composeDataFromVersion2.js');
+
+/**
+ * Block as compared in the merge tests
+ */
+interface MergedBlock {
+  /** Block id */
+  id: string;
+  /** Tool name */
+  name: string;
+  /** Block data */
+  data: unknown;
+}
 
 describe('BlocksAPI integration (real model, mocked tools)', () => {
   let model: InstanceType<typeof EditorJSModel>;
@@ -72,7 +90,8 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
     blocksAPI = new BlocksAPI(
       blocksManager,
       config,
-      model
+      model,
+      new BlockMerger(model, toolsManager, config)
     );
   });
 
@@ -1460,6 +1479,566 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
       expect(model.serialized.blocks[1]).toEqual(expect.objectContaining({
         plugins: { anchors: { id: 'first' } },
       }));
+    });
+  });
+
+  describe('getTextKeys()', () => {
+    /**
+     * Builds a serialized text node without formatting
+     * @param value - the string the node holds
+     */
+    const textNode = (value: string): TextNodeSerialized => ({
+      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+      value,
+      fragments: [],
+    } as TextNodeSerialized);
+
+    it('should list text keys in the order of the block\'s data, including nested keys, for a block that has not rendered', () => {
+      blocksAPI.insertMany({
+        blocks: [
+          {
+            id: 'a',
+            name: 'paragraph',
+            data: {
+              title: textNode('T'),
+              items: [{ text: textNode('1') }],
+              level: 2,
+              text: textNode('B'),
+            },
+          },
+          {
+            id: 'd',
+            name: 'delimiter',
+            data: {},
+          },
+        ],
+      });
+
+      expect(blocksAPI.getTextKeys({ block: 'a' })).toEqual(['title', 'items.0.text', 'text']);
+      expect(blocksAPI.getTextKeys({ block: 1 })).toEqual([]);
+    });
+
+    it('should throw for a block that does not exist', () => {
+      expect(() => blocksAPI.getTextKeys({ block: 'nope' })).toThrow(/nope/);
+    });
+  });
+
+  describe('merge()', () => {
+    const text = (value: string, fragments: InlineFragment[] = []): TextNodeSerialized => ({
+      [NODE_TYPE_HIDDEN_PROP]: BlockChildType.Text,
+      value,
+      fragments,
+    } as TextNodeSerialized);
+    const bold = (start: number, end: number): InlineFragment => ({
+      tool: 'bold',
+      range: [start, end],
+    } as InlineFragment);
+    const caretAt = (blockIndex: number, key: string, start: number, end = start): TextIndex => Index.text([
+      {
+        blockIndex,
+        dataKey: createDataKey(key),
+        textRange: [start, end],
+      },
+    ]);
+    const caretSegments = (): unknown => (model.getCaret(USER_ID)?.index as TextIndex | null)?.segments;
+    const blocks = (): MergedBlock[] =>
+      model.serialized.blocks.map(({ id, name, data }) => ({
+        id: id,
+        name,
+        data,
+      }));
+
+    beforeEach(() => {
+      blocksAPI.insertMany({
+        blocks: [
+          {
+            id: 'p1',
+            name: 'paragraph',
+            data: { text: text('First') },
+          },
+          {
+            id: 'h',
+            name: 'header',
+            data: {
+              text: text('Title', [bold(0, 5)]),
+              level: 2,
+            },
+          },
+          {
+            id: 'p2',
+            name: 'paragraph',
+            data: { text: text(' end', [bold(1, 4)]) },
+          },
+          {
+            id: 'd',
+            name: 'delimiter',
+            data: {},
+          },
+          {
+            id: 'p3',
+            name: 'paragraph',
+            data: { text: text('Last') },
+          },
+          {
+            id: 'p4',
+            name: 'paragraph',
+            data: { text: text('After') },
+          },
+        ],
+      });
+    });
+
+    it('should merge a paragraph into a paragraph', () => {
+      blocksAPI.merge({ block: 'p4' });
+
+      expect(blocks()[blocks().length - 1]).toEqual({
+        id: 'p3',
+        name: 'paragraph',
+        data: { text: text('LastAfter') },
+      });
+    });
+
+    it('should merge a paragraph into a header, keeping formatting', () => {
+      const junction = blocksAPI.merge({ block: 'p2' });
+
+      expect(junction).toEqual({
+        block: 'h',
+        key: 'text',
+        offset: 5,
+      });
+      expect(blocks()[1]).toEqual({
+        id: 'h',
+        name: 'header',
+        data: {
+          text: text('Title end', [bold(0, 5), bold(6, 9)]),
+          level: 2,
+        },
+      });
+    });
+
+    it('should merge a header into a paragraph', () => {
+      blocksAPI.merge({ block: 1 });
+
+      expect(blocks()[0]).toEqual({
+        id: 'p1',
+        name: 'paragraph',
+        data: { text: text('FirstTitle', [bold(5, 10)]) },
+      });
+    });
+
+    it('should merge a range across blocks, one without text inputs, keeping formatting', () => {
+      blocksAPI.merge({
+        index: Index.text([
+          {
+            blockIndex: 2,
+            dataKey: createDataKey('text'),
+            textRange: [2, 4],
+          },
+          {
+            blockIndex: 4,
+            dataKey: createDataKey('text'),
+            textRange: [0, 2],
+          },
+        ]),
+      });
+
+      expect(blocks().map(block => block.id)).toEqual(['p1', 'h', 'p2', 'p4']);
+      expect(blocks()[2].data).toEqual({ text: text(' est', [bold(1, 2)]) });
+    });
+
+    it('should remove a range across blocks without joining its edge blocks', () => {
+      model.createCaret(USER_ID, caretAt(5, 'text', 2));
+
+      blocksAPI.removeRange({
+        index: Index.text([
+          {
+            blockIndex: 2,
+            dataKey: createDataKey('text'),
+            textRange: [2, 4],
+          },
+          {
+            blockIndex: 4,
+            dataKey: createDataKey('text'),
+            textRange: [0, 2],
+          },
+        ]),
+      });
+
+      expect(blocks().map(block => block.id)).toEqual(['p1', 'h', 'p2', 'p3', 'p4']);
+      expect(blocks()[2].data).toEqual({ text: text(' e', [bold(1, 2)]) });
+      expect(blocks()[3].data).toEqual({ text: text('st') });
+      expect(caretSegments()).toEqual([{
+        blockIndex: 4,
+        dataKey: 'text',
+        textRange: [2, 2],
+      }]);
+    });
+
+    it('should return a junction from getTextKeys-compatible keys', () => {
+      expect(blocksAPI.getTextKeys({ block: 'h' })).toEqual(['text']);
+      expect(blocksAPI.getTextKeys({ block: 'd' })).toEqual([]);
+    });
+
+    describe('caret', () => {
+      it('should keep a caret in an untouched block, re-resolving its index after a block before it is removed', () => {
+        model.createCaret(USER_ID, caretAt(5, 'text', 2));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 4,
+          dataKey: 'text',
+          textRange: [2, 2],
+        }]);
+      });
+
+      it('should keep a caret in an untouched block at a greater offset than the junction', () => {
+        model.createCaret(USER_ID, caretAt(5, 'text', 5));
+
+        blocksAPI.merge({
+          index: Index.text([
+            {
+              blockIndex: 1,
+              dataKey: createDataKey('text'),
+              textRange: [1, 5],
+            },
+            {
+              blockIndex: 2,
+              dataKey: createDataKey('text'),
+              textRange: [0, 1],
+            },
+          ]),
+        });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 4,
+          dataKey: 'text',
+          textRange: [5, 5],
+        }]);
+      });
+
+      it('should keep a caret in the first block before the junction', () => {
+        model.createCaret(USER_ID, caretAt(1, 'text', 1, 3));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 1,
+          dataKey: 'text',
+          textRange: [1, 3],
+        }]);
+      });
+
+      it('should move a caret in the second block to the junction', () => {
+        model.createCaret(USER_ID, caretAt(2, 'text', 3));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 1,
+          dataKey: 'text',
+          textRange: [5, 5],
+        }]);
+      });
+
+      it('should move a caret in a removed block to the junction', () => {
+        model.createCaret(USER_ID, caretAt(4, 'text', 1));
+
+        blocksAPI.merge({
+          index: Index.text([
+            {
+              blockIndex: 2,
+              dataKey: createDataKey('text'),
+              textRange: [2, 4],
+            },
+            {
+              blockIndex: 5,
+              dataKey: createDataKey('text'),
+              textRange: [0, 2],
+            },
+          ]),
+        });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 2,
+          dataKey: 'text',
+          textRange: [2, 2],
+        }]);
+      });
+
+      it('should move a caret in removed content of the first block to the junction', () => {
+        model.createCaret(USER_ID, caretAt(2, 'text', 3));
+
+        blocksAPI.merge({
+          index: Index.text([
+            {
+              blockIndex: 2,
+              dataKey: createDataKey('text'),
+              textRange: [1, 4],
+            },
+            {
+              blockIndex: 4,
+              dataKey: createDataKey('text'),
+              textRange: [0, 1],
+            },
+          ]),
+        });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 2,
+          dataKey: 'text',
+          textRange: [1, 1],
+        }]);
+      });
+
+      it('should move a caret in an empty first block that gives way to the junction in the kept block', () => {
+        blocksAPI.insert({
+          id: 'e',
+          type: 'paragraph',
+          data: { text: text('') },
+          index: 6,
+        });
+        blocksAPI.insert({
+          type: 'paragraph',
+          data: { text: text('Tail') },
+          index: 7,
+        });
+        model.createCaret(USER_ID, caretAt(6, 'text', 0));
+
+        const junction = blocksAPI.merge({ block: 7 });
+
+        expect(junction.offset).toBe(0);
+        expect(caretSegments()).toEqual([{
+          blockIndex: 6,
+          dataKey: 'text',
+          textRange: [0, 0],
+        }]);
+      });
+
+      it('should keep a selection in the first block that ends at the junction', () => {
+        model.createCaret(USER_ID, caretAt(1, 'text', 1, 5));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 1,
+          dataKey: 'text',
+          textRange: [1, 5],
+        }]);
+      });
+
+      it('should move a selection spanning an untouched block and the second block to the junction', () => {
+        model.createCaret(USER_ID, Index.text([
+          {
+            blockIndex: 0,
+            dataKey: createDataKey('text'),
+            textRange: [2, 5],
+          },
+          {
+            blockIndex: 1,
+            dataKey: createDataKey('text'),
+            textRange: [0, 5],
+          },
+          {
+            blockIndex: 2,
+            dataKey: createDataKey('text'),
+            textRange: [0, 2],
+          },
+        ]));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 1,
+          dataKey: 'text',
+          textRange: [5, 5],
+        }]);
+      });
+
+      describe('with a first block of several inputs', () => {
+        beforeEach(() => {
+          blocksAPI.insertMany({
+            blocks: [
+              {
+                id: 'm',
+                name: 'paragraph',
+                data: {
+                  title: text('Title'),
+                  text: text('Body'),
+                  note: text('Note'),
+                },
+              },
+              {
+                id: 'n',
+                name: 'paragraph',
+                data: { text: text('Next') },
+              },
+            ],
+          });
+        });
+
+        it('should keep a caret in an input before the one the range starts in', () => {
+          model.createCaret(USER_ID, caretAt(6, 'title', 2));
+
+          blocksAPI.merge({
+            index: Index.text([
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('text'),
+                textRange: [2, 4],
+              },
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('note'),
+                textRange: [0, 4],
+              },
+              {
+                blockIndex: 7,
+                dataKey: createDataKey('text'),
+                textRange: [0, 1],
+              },
+            ]),
+          });
+
+          expect(caretSegments()).toEqual([{
+            blockIndex: 6,
+            dataKey: 'title',
+            textRange: [2, 2],
+          }]);
+        });
+
+        it('should move a caret in an input after the one the range starts in to the junction', () => {
+          model.createCaret(USER_ID, caretAt(6, 'note', 1));
+
+          blocksAPI.merge({
+            index: Index.text([
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('text'),
+                textRange: [2, 4],
+              },
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('note'),
+                textRange: [0, 4],
+              },
+              {
+                blockIndex: 7,
+                dataKey: createDataKey('text'),
+                textRange: [0, 1],
+              },
+            ]),
+          });
+
+          expect(caretSegments()).toEqual([{
+            blockIndex: 6,
+            dataKey: 'text',
+            textRange: [2, 2],
+          }]);
+        });
+      });
+
+      describe('when an empty first block gives way', () => {
+        beforeEach(() => {
+          blocksAPI.insertMany({
+            blocks: [
+              {
+                id: 'e',
+                name: 'paragraph',
+                data: { text: text('') },
+              },
+              {
+                id: 'x',
+                name: 'paragraph',
+                data: { text: text('Between') },
+              },
+              {
+                id: 'k',
+                name: 'paragraph',
+                data: { text: text('Kept') },
+              },
+            ],
+          });
+        });
+
+        it('should move a caret in the kept block to the junction', () => {
+          model.createCaret(USER_ID, caretAt(8, 'text', 3));
+
+          blocksAPI.merge({
+            index: Index.text([
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('text'),
+                textRange: [0, 0],
+              },
+              {
+                blockIndex: 7,
+                dataKey: createDataKey('text'),
+                textRange: [0, 7],
+              },
+              {
+                blockIndex: 8,
+                dataKey: createDataKey('text'),
+                textRange: [0, 1],
+              },
+            ]),
+          });
+
+          expect(caretSegments()).toEqual([{
+            blockIndex: 6,
+            dataKey: 'text',
+            textRange: [0, 0],
+          }]);
+        });
+
+        it('should move a caret in a removed block between to the junction', () => {
+          model.createCaret(USER_ID, caretAt(7, 'text', 3));
+
+          blocksAPI.merge({
+            index: Index.text([
+              {
+                blockIndex: 6,
+                dataKey: createDataKey('text'),
+                textRange: [0, 0],
+              },
+              {
+                blockIndex: 7,
+                dataKey: createDataKey('text'),
+                textRange: [0, 7],
+              },
+              {
+                blockIndex: 8,
+                dataKey: createDataKey('text'),
+                textRange: [0, 1],
+              },
+            ]),
+          });
+
+          expect(caretSegments()).toEqual([{
+            blockIndex: 6,
+            dataKey: 'text',
+            textRange: [0, 0],
+          }]);
+        });
+      });
+
+      it('should leave a caret pointing past the document untouched', () => {
+        model.createCaret(USER_ID, caretAt(99, 'text', 1));
+
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(caretSegments()).toEqual([{
+          blockIndex: 99,
+          dataKey: 'text',
+          textRange: [1, 1],
+        }]);
+      });
+
+      it('should leave a user without a caret without one', () => {
+        blocksAPI.merge({ block: 'p2' });
+
+        expect(model.getCaret(USER_ID)).toBeUndefined();
+      });
     });
   });
 });

@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: EditorAPI surface
-The system SHALL expose an `EditorAPI` type aggregating `BlocksAPI`, `SelectionAPI`, `DocumentAPI`, `TextAPI`, and `PluginsAPI` — the API object passed into tools, plugins, and adapters. The `BlocksAPI` interface SHALL declare `merge` alongside `split` and `convert` as two overloads — `merge(params: { block: number | string; userId?: string | number }): MergeResult` and `merge(params: { index: Index; userId?: string | number }): MergeResult` — with `MergeResult` exported as `{ block: string; key: string; offset: number }`, and SHALL declare `getTextKeys(params: { block: number | string }): string[]`.
+The system SHALL expose an `EditorAPI` type aggregating `BlocksAPI`, `SelectionAPI`, `DocumentAPI`, `TextAPI`, and `PluginsAPI` — the API object passed into tools, plugins, and adapters. The `BlocksAPI` interface SHALL declare `merge` alongside `split` and `convert` as two overloads — `merge(params: { block: number | string; userId?: string | number }): MergeResult` and `merge(params: { index: Index; userId?: string | number }): MergeResult` — with `MergeResult` exported as `{ block: string; key: string; offset: number }`, SHALL declare `removeRange(params: { index: Index; userId?: string | number }): void`, and SHALL declare `getTextKeys(params: { block: number | string }): string[]`.
 
 #### Scenario: Tool receives the aggregated API
 - **GIVEN** a tool is constructed by the core orchestrator
@@ -17,6 +17,11 @@ The system SHALL expose an `EditorAPI` type aggregating `BlocksAPI`, `SelectionA
 - **GIVEN** an adapter, tool or plugin holds an `EditorAPI` instance
 - **WHEN** it needs to merge a block into the previous one, or to remove a cross-block range and join its edges
 - **THEN** it calls `api.blocks.merge({ block })` or `api.blocks.merge({ index })` and receives the junction as a `MergeResult`
+
+#### Scenario: Removing a range through the API
+- **GIVEN** an adapter, tool or plugin holds an `EditorAPI` instance
+- **WHEN** it needs to remove a text range, within one block or across several, and keep its edge blocks apart
+- **THEN** it calls `api.blocks.removeRange({ index })`
 
 #### Scenario: Checking whether a block has text inputs
 - **GIVEN** an adapter, tool or plugin holds an `EditorAPI` instance

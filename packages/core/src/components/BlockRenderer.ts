@@ -60,6 +60,12 @@ export class BlockRenderer {
   #blocks = new Map<BlockId, BlockTool>();
 
   /**
+   * Ids of the blocks announced to the UI layer with BlockAddedCoreEvent.
+   * A block that is still rendering, or failed to render, isn't among them
+   */
+  #announcedBlocks = new Set<BlockId>();
+
+  /**
    * Releases the model listener on destroy
    */
   readonly #controller = new AbortController();
@@ -158,11 +164,12 @@ export class BlockRenderer {
         return;
       }
 
+      this.#announcedBlocks.add(blockId);
       this.#eventBus.dispatchEvent(new BlockAddedCoreEvent({
         tool: tool.name,
         data: data.data,
         ui: blockElement,
-        index: blockIndex,
+        index: this.#countAnnouncedBefore(this.#model.getBlockIndexById(blockId)),
       }));
     } catch (error) {
       console.error(`[BlockRenderer] Block Tool ${data.name} failed to render`, error);
@@ -172,7 +179,7 @@ export class BlockRenderer {
   /**
    * Handles BlockRemovedEvent:
    *  - cleans up the block's adapter and its registered inputs
-   *  - dispatches BlockRemovedCoreEvent so the UI layer removes the block
+   *  - dispatches BlockRemovedCoreEvent so the UI layer removes the block, if it was announced there
    * @param event - BlockRemovedEvent
    */
   #handleBlockRemovedEvent(event: BlockRemovedEvent): void {
@@ -183,12 +190,40 @@ export class BlockRenderer {
       throw new Error('[BlockRenderer] Block index should be defined. Probably something wrong with the Editor Model. Please, report this issue');
     }
 
-    this.#releaseBlock(createBlockId(data.id));
+    const blockId = createBlockId(data.id);
+
+    this.#releaseBlock(blockId);
+
+    /**
+     * The UI layer removes blocks by index: for a block it never got, it would remove another one
+     */
+    if (!this.#announcedBlocks.delete(blockId)) {
+      return;
+    }
 
     this.#eventBus.dispatchEvent(new BlockRemovedCoreEvent({
       tool: data.name,
-      index: blockIndex,
+      index: this.#countAnnouncedBefore(blockIndex),
     }));
+  }
+
+  /**
+   * Counts the announced blocks before a position in the document. This is the block's index in the UI layer,
+   * which doesn't have the blocks that are still rendering or failed to render
+   * @param blockIndex - index in the document
+   */
+  #countAnnouncedBefore(blockIndex: number): number {
+    let count = 0;
+
+    for (let i = 0; i < blockIndex; i++) {
+      const id = this.#model.getBlockId(i);
+
+      if (id !== undefined && this.#announcedBlocks.has(id)) {
+        count++;
+      }
+    }
+
+    return count;
   }
 
   /**

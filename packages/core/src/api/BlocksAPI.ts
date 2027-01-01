@@ -2,10 +2,26 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { BlocksManager } from '../components/BlockManager.js';
-import { CoreConfigValidated, BlocksAPI as BlocksApiInterface, EditorDocumentSerialized, BlockId, BlockIndexOrId, createBlockId, createDataKey } from '@editorjs/sdk';
-import type { PluginDataFor, PluginId } from '@editorjs/sdk';
+import { BlockMerger } from '../components/BlockMerger.js';
+import {
+  CoreConfigValidated,
+  BlocksAPI as BlocksApiInterface,
+  EditorDocumentSerialized,
+  BlockId,
+  BlockIndexOrId,
+  createBlockId,
+  createDataKey,
+  TextIndex
+} from '@editorjs/sdk';
+import type { MergeBlockParams, MergeResult, PluginDataFor, PluginId, TextRangeParams } from '@editorjs/sdk';
+
 import { EditorJSModel } from '@editorjs/model';
 import type { TextNodeSerialized, ValueSerialized } from '@editorjs/sdk';
+
+/**
+ * Parameters of either form of BlocksAPI.merge
+ */
+type MergeParams = MergeBlockParams | TextRangeParams;
 
 /**
  * Blocks API
@@ -29,19 +45,27 @@ export class BlocksAPI implements BlocksApiInterface {
   #model: EditorJSModel;
 
   /**
+   * Joins blocks for merge() and removes ranges for removeRange()
+   */
+  #blockMerger: BlockMerger;
+
+  /**
    * BlocksAPI class constructor
    * @param blocksManager - BlocksManager instance to work with blocks
    * @param config - EditorJS configuration
    * @param model - EditorJS model instance
+   * @param blockMerger - BlockMerger instance to merge blocks and remove ranges
    */
   constructor(
     blocksManager: BlocksManager,
     @inject(TOKENS.EditorConfig) config: CoreConfigValidated,
-    model: EditorJSModel
+    model: EditorJSModel,
+    blockMerger: BlockMerger
   ) {
     this.#blocksManager = blocksManager;
     this.#config = config;
     this.#model = model;
+    this.#blockMerger = blockMerger;
   }
 
   /**
@@ -221,6 +245,51 @@ export class BlocksAPI implements BlocksApiInterface {
     userId = this.#config.userId,
   }: Parameters<BlocksApiInterface['convert']>[0]): void {
     this.#blocksManager.convertBlock(block as BlockIndexOrId, createDataKey(key), newType, userId, dataOverrides);
+  }
+
+  /**
+   * Merges a block into the block before it, or removes a text range across blocks and joins its edges.
+   * Keeps the caret of `userId` where it was, unless it was inside the joined blocks; then it is moved to the junction.
+   * @param params - `{ block }` or `{ index }`, and an optional user id
+   * @returns where the merged content starts
+   */
+  public merge(params: MergeBlockParams): MergeResult;
+  /**
+   * Removes a text range across blocks and joins its edges
+   * @param params - `{ index }` and an optional user id
+   */
+  public merge(params: TextRangeParams): MergeResult;
+  /**
+   * Implementation of both forms
+   * @param params - `{ block }` or `{ index }`, and an optional user id
+   */
+  public merge(params: MergeParams): MergeResult {
+    const userId = params.userId ?? this.#config.userId;
+    const target = 'index' in params
+      ? { index: params.index as TextIndex }
+      : { block: params.block as BlockIndexOrId };
+
+    return this.#blockMerger.merge(target, userId);
+  }
+
+  /**
+   * Removes the content inside a text range and the blocks strictly between its edges, without joining the edge blocks.
+   * Keeps the caret of `userId` with the text around it, or moves it to the range start when that text was removed.
+   * @param params - removeRange parameters
+   * @param params.index - text range within one block or across several
+   * @param [params.userId] - user id to attribute the change to
+   */
+  public removeRange({ index, userId = this.#config.userId }: TextRangeParams): void {
+    this.#blockMerger.removeRange(index as TextIndex, userId);
+  }
+
+  /**
+   * Returns the data keys of a block's text inputs, in the order of the block's data in the model
+   * @param params - getTextKeys parameters
+   * @param params.block - index or id of the block
+   */
+  public getTextKeys({ block }: Parameters<BlocksApiInterface['getTextKeys']>[0]): string[] {
+    return this.#blocksManager.getTextKeys(block as BlockIndexOrId);
   }
 
   /**

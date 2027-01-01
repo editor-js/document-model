@@ -207,7 +207,23 @@ export class CaretAdapter {
       return;
     }
 
-    const selectionRange = selection.getRangeAt(0);
+    this.updateIndex(this.getIndexForRange(selection.getRangeAt(0)));
+  }
+
+  /**
+   * Returns the model index of a DOM range without moving the caret: a text index with one segment per input
+   * the range touches, ordered from the range start to its end, or null when it touches no registered input.
+   * Accepts `beforeinput` target ranges (`StaticRange`) as well as selection ranges.
+   * @param range - DOM range to convert
+   */
+  public getIndexForRange(range: AbstractRange): Index | null {
+    /**
+     * A live Range is needed for clipping (`intersectsNode`); `beforeinput` target ranges are `StaticRange`s
+     */
+    const domRange = document.createRange();
+
+    domRange.setStart(range.startContainer, range.startOffset);
+    domRange.setEnd(range.endContainer, range.endOffset);
 
     const segments: Index[] = [];
 
@@ -216,7 +232,7 @@ export class CaretAdapter {
         continue;
       }
 
-      const textRange = getClippedTextRangeForInput(selectionRange, input);
+      const textRange = getClippedTextRangeForInput(domRange, input);
 
       if (textRange === null) {
         continue;
@@ -243,18 +259,43 @@ export class CaretAdapter {
     this.#sortCompositeSegmentsInDocumentOrder(segments);
 
     if (segments.length === 0) {
-      this.updateIndex(null);
-
-      return;
+      return null;
     }
 
-    if (segments.length === 1) {
-      this.updateIndex(segments[0]);
+    return Index.fromCompositeSegments(segments);
+  }
 
-      return;
+  /**
+   * Drops the last segment of a range that only touches the start of the next input, in the same block or a later one.
+   * Chromium and WebKit select such a range on a triple-click, though the user sees one input selected.
+   *
+   * The segment is dropped when it is collapsed at offset 0 of its input, the range starts at offset 0 of an input,
+   * another segment is not collapsed, and no block without text inputs lies in between: dropping the segment
+   * would leave such a block behind.
+   * @param index - text index of a range, as {@link getIndexForRange} returns it
+   * @returns the index without the last segment, or the same index when the segment has to stay
+   */
+  public dropNextInputStart(index: TextIndex): TextIndex {
+    const { segments } = index;
+    const rest = segments.slice(0, -1);
+
+    if (
+      segments[segments.length - 1].textRange[1] !== 0
+      || segments[0].textRange[0] !== 0
+      || rest.every(({ textRange: [start, end] }) => start === end)
+    ) {
+      return index;
     }
 
-    this.updateIndex(Index.fromCompositeSegments(segments));
+    const lastBlockIndex = segments[segments.length - 1].blockIndex;
+
+    for (let blockIndex = rest[rest.length - 1].blockIndex + 1; blockIndex < lastBlockIndex; blockIndex++) {
+      if (this.#api.blocks.getTextKeys({ block: blockIndex }).length === 0) {
+        return index;
+      }
+    }
+
+    return Index.text(rest);
   }
 
   /**

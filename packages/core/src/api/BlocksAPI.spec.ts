@@ -10,6 +10,7 @@ jest.unstable_mockModule('../components/BlockManager', () => ({
     move: jest.fn(),
     insertMany: jest.fn(),
     insert: jest.fn(),
+    getTextKeys: jest.fn(() => ['text']),
     blocksCount: 0,
   })),
 }));
@@ -30,13 +31,15 @@ describe('BlocksAPI', () => {
   const defaultBlock = 'paragraph';
   // @ts-expect-error - mock object, don't need to pass any arguments
   const blocksManager = new BlocksManager();
+  const unusedMerger = {} as never;
 
   describe('.clear()', () => {
     it('should call blocksManager.clear', () => {
       const api = new BlocksAPI(
         blocksManager,
         { defaultBlock } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.clear();
@@ -50,7 +53,8 @@ describe('BlocksAPI', () => {
       const api = new BlocksAPI(
         blocksManager,
         { defaultBlock } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
       const doc = {
         identifier: 'doc',
@@ -72,7 +76,8 @@ describe('BlocksAPI', () => {
           defaultBlock,
           userId: 'userId',
         } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.delete({ block: 2 });
@@ -87,7 +92,8 @@ describe('BlocksAPI', () => {
           defaultBlock,
           userId: 'userId',
         } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.delete();
@@ -104,7 +110,8 @@ describe('BlocksAPI', () => {
           defaultBlock,
           userId: 'userId',
         } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.move({
@@ -121,7 +128,8 @@ describe('BlocksAPI', () => {
       const api = new BlocksAPI(
         blocksManager,
         { defaultBlock } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       // @ts-expect-error - need to assign a value to check the method
@@ -139,7 +147,8 @@ describe('BlocksAPI', () => {
           defaultBlock,
           userId: 'userId',
         } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       const blocks = [{
@@ -162,7 +171,8 @@ describe('BlocksAPI', () => {
           defaultBlock,
           userId: 'userId',
         } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       const blocks = [{
@@ -181,7 +191,8 @@ describe('BlocksAPI', () => {
       const api = new BlocksAPI(
         blocksManager,
         { defaultBlock } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.insert();
@@ -201,7 +212,8 @@ describe('BlocksAPI', () => {
       const api = new BlocksAPI(
         blocksManager,
         { defaultBlock } as CoreConfigValidated,
-        new EditorJSModel('userId', { identifier: 'docId' })
+        new EditorJSModel('userId', { identifier: 'docId' }),
+        unusedMerger
       );
 
       api.insert({
@@ -223,6 +235,87 @@ describe('BlocksAPI', () => {
         plugins: undefined,
         userId: undefined,
       });
+    });
+  });
+
+  describe('.merge()', () => {
+    const junction = {
+      block: 'a',
+      key: 'text',
+      offset: 3,
+    };
+    const blockMerger = {
+      merge: jest.fn(() => junction),
+    };
+    const createApi = (): InstanceType<typeof BlocksAPI> => new BlocksAPI(
+      blocksManager,
+      {
+        defaultBlock,
+        userId: 'config-user',
+      } as CoreConfigValidated,
+      {} as InstanceType<typeof EditorJSModel>,
+      blockMerger as never
+    );
+
+    it('should delegate the block form with the config user id and return the junction', () => {
+      const result = createApi().merge({ block: 'b' });
+
+      expect(blockMerger.merge).toHaveBeenCalledWith({ block: 'b' }, 'config-user');
+      expect(result).toEqual(junction);
+    });
+
+    it('should delegate the index form with an explicit user id', () => {
+      const index = { kind: 'text' } as never;
+
+      createApi().merge({
+        index,
+        userId: 'other',
+      });
+
+      expect(blockMerger.merge).toHaveBeenCalledWith({ index }, 'other');
+    });
+  });
+
+  describe('.removeRange()', () => {
+    const blockMerger = { removeRange: jest.fn() };
+    const index = { kind: 'text' } as never;
+    const createApi = (): InstanceType<typeof BlocksAPI> => new BlocksAPI(
+      blocksManager,
+      {
+        defaultBlock,
+        userId: 'config-user',
+      } as CoreConfigValidated,
+      {} as InstanceType<typeof EditorJSModel>,
+      blockMerger as never
+    );
+
+    it('should delegate to blockMerger.removeRange with the config user id', () => {
+      createApi().removeRange({ index });
+
+      expect(blockMerger.removeRange).toHaveBeenCalledWith(index, 'config-user');
+    });
+
+    it('should pass an explicit user id', () => {
+      createApi().removeRange({
+        index,
+        userId: 'other',
+      });
+
+      expect(blockMerger.removeRange).toHaveBeenCalledWith(index, 'other');
+    });
+  });
+
+  describe('.getTextKeys()', () => {
+    it('should delegate to blocksManager.getTextKeys', () => {
+      const api = new BlocksAPI(
+        blocksManager,
+        { defaultBlock } as CoreConfigValidated,
+        {} as InstanceType<typeof EditorJSModel>,
+        unusedMerger
+      );
+
+      expect(api.getTextKeys({ block: 2 })).toEqual(['text']);
+      expect(blocksManager.getTextKeys).toHaveBeenCalledWith(2);
     });
   });
 });

@@ -24,6 +24,9 @@ interface ConversionConfig<Data extends BlockToolData = BlockToolData> {
    * How to export this tool's data to plain text.
    * Either a function that receives tool data and returns a string,
    * or a string data key whose value should be used as the text.
+   *
+   * It also decides what this block contributes when it is merged into the block before it
+   * (`BlocksAPI.merge`): a data key keeps the input's inline formatting, a function gives plain text.
    */
   export?: ((data: Data) => string) | string;
 }

@@ -13,54 +13,38 @@ function isLineBreak(node: Node): boolean {
 }
 
 /**
+ * Returns the text length of sibling nodes, counting a line break as one character
+ * @param nodes - nodes to measure
+ */
+function getTextLength(nodes: Node[]): number {
+  return nodes.reduce((acc, node) => acc + (isLineBreak(node) ? 1 : node.textContent?.length ?? 0), 0);
+}
+
+/**
  * Returns absolute caret offset from caret position in container to the start of the parent node (input)
  * @param parent - parent node containing the range
  * @param initialNode - exact node containing the caret
- * @param initialOffset - caret offset in the initial node
+ * @param initialOffset - caret offset in the initial node: a character offset in a text node, a child index in an element
  */
 export function getAbsoluteRangeOffset(parent: Node, initialNode: Node, initialOffset: number): number {
-  let node = initialNode;
-  let offset = initialOffset;
-
-  if (!parent.contains(node)) {
+  if (!parent.contains(initialNode)) {
     throw new Error('Range is not contained by the parent node');
   }
 
-  if (parent === node) {
-    return node instanceof Text ? offset : 0;
-  }
+  let node = initialNode;
+  let offset = initialNode instanceof Text
+    ? initialOffset
+    : getTextLength(Array.from(initialNode.childNodes).slice(0, initialOffset));
 
   /**
-   * Iterate over all parents and compute offset
+   * Go up to the parent, adding the text before the node on each level
    */
-  do {
-    const childNodes = Array.from(node.parentNode!.childNodes);
-    const index = childNodes.indexOf(node as ChildNode);
+  while (node !== parent) {
+    const siblings = Array.from(node.parentNode!.childNodes);
 
-    /**
-     * Iterate over left siblings and compute offset
-     */
-    offset = childNodes.slice(0, index)
-      .reduce((acc, child) => {
-        /**
-         * Support for line breaks
-         */
-        if (isLineBreak(child)) {
-          return acc + 1;
-        }
-
-        /**
-         * Compute offset with text length of left siblings
-         */
-        return acc + (child.textContent?.length ?? 0);
-
-        /**
-         * If initial node is a text node, then we need to add initial offset to the result
-         */
-      }, initialNode instanceof Text ? offset : 0);
-
+    offset += getTextLength(siblings.slice(0, siblings.indexOf(node as ChildNode)));
     node = node.parentNode!;
-  } while (node !== parent);
+  }
 
   return offset;
 }

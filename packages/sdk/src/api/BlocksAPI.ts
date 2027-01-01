@@ -3,11 +3,44 @@ import type {
   BlockId,
   BlockNodeInit,
   DocumentData,
+  Index,
   PluginDataSerialized,
   TextNodeSerialized,
   ValueSerialized
 } from '@editorjs/model-types';
 import type { PluginDataFor, PluginId } from '../index.js';
+
+/**
+ * Parameters of `BlocksAPI.merge` in the block form
+ */
+export interface MergeBlockParams {
+  /** Index or id of the block to merge into the block before it */
+  block: number | string;
+  /** User id. Defaults to the current user id from the config */
+  userId?: string | number;
+}
+
+/**
+ * Parameters of the `BlocksAPI` methods that take a text range: `merge` in the range form and `removeRange`
+ */
+export interface TextRangeParams {
+  /** Text index of the range. `merge` needs it to start in one block and end in a later one */
+  index: Index;
+  /** User id. Defaults to the current user id from the config */
+  userId?: string | number;
+}
+
+/**
+ * Where two blocks met after a merge: the merged content starts here
+ */
+export interface MergeResult {
+  /** Id of the block the content was merged into (the block that survived) */
+  block: string;
+  /** Data key of the text input the content was merged into */
+  key: string;
+  /** Offset in that input where the merged content starts */
+  offset: number;
+}
 
 /**
  * Blocks API interface
@@ -321,4 +354,59 @@ export interface BlocksAPI {
     /** User id. Defaults to the current user id from the config */
     userId?: string | number;
   }): void;
+
+  /**
+   * Merges a block into the block before it.
+   *
+   * The start block keeps its id and tool, and the end block is converted into it: the end block's
+   * content selected by its tool's `conversionConfig.export` is appended to the start block's last text input,
+   * and the end block is removed. A key path keeps inline formatting, a function gives plain text, and
+   * without a conversion config the first text input is used. If the start block was empty before the merge,
+   * it is removed instead and the end block is kept.
+   *
+   * Blocks without text inputs can't be merged. The caller's caret is kept where it was, unless it was inside
+   * the joined blocks, in which case it is moved to the junction. The caret is otherwise not placed at the junction.
+   * @param params - method parameters (see comments in the type)
+   * @returns the junction — where the merged content starts
+   * @throws Error, leaving the document unchanged, if the block doesn't exist, is the first block,
+   *   or either block has no text inputs
+   */
+  merge(params: MergeBlockParams): MergeResult;
+
+  /**
+   * Removes the content inside a text range that starts in one block and ends in a later one, removes the blocks
+   * strictly between them (including blocks without text inputs), and merges the end block into the start block at
+   * the range start, as `merge({ block })` does. `merge({ block })` is this over the empty range between the two blocks.
+   * @param params - method parameters (see comments in the type)
+   * @returns the junction — where the merged content starts
+   * @throws Error, leaving the document unchanged, if the index is not a text index, starts and ends in the same
+   *   block, names a missing block, a key that is not a text input or an offset outside its input, or has segments
+   *   not ordered by block
+   */
+  merge(params: TextRangeParams): MergeResult;
+
+  /**
+   * Removes the content inside a text range and the blocks strictly between its edge blocks (including blocks
+   * without text inputs). Unlike `merge({ index })`, it leaves the edge blocks apart: they are never joined or
+   * removed, even when they end up empty. The range may also lie within one block.
+   *
+   * The caller's caret stays with the text around it, unless that text was removed, in which case it is moved
+   * to the range start.
+   * @param params - method parameters (see comments in the type)
+   * @throws Error, leaving the document unchanged, if the index is not a text index, names a missing block, a key
+   *   that is not a text input or an offset outside its input, or has segments not ordered by block
+   */
+  removeRange(params: TextRangeParams): void;
+
+  /**
+   * Returns the data keys of a block's text inputs, read from the model in the order of the block's data.
+   * Works for blocks that have not finished rendering.
+   * @param params - method parameters (see comments in the type)
+   * @returns the keys, or an empty array for a block without text inputs
+   * @throws Error if the block doesn't exist
+   */
+  getTextKeys(params: {
+    /** Index or id of the block */
+    block: number | string;
+  }): string[];
 }

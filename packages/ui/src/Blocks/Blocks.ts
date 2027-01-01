@@ -2,6 +2,7 @@ import type {
   EventBus,
   BlockAddedCoreEvent,
   BlockRemovedCoreEvent, CopyUIEventPayload,
+  DropTarget,
   EditorjsPlugin,
   EditorjsPluginParams, EditorAPI, BlockId
 } from '@editorjs/sdk';
@@ -16,6 +17,7 @@ import Style from './Blocks.module.pcss';
 import { isNativeInput, make } from '@editorjs/dom';
 import { BlocksHolderRenderedUIEvent, BlockSelectedUIEvent } from './events/index.js';
 import { blockCss, blocksCss } from './Blocks.const.js';
+import { getCaretRangeFromPoint } from './getCaretRangeFromPoint.js';
 
 /**
  * A block the editor's UI treats as selected: its wrapper element, and the position it holds now
@@ -175,10 +177,58 @@ export class BlocksUI implements EditorjsPlugin<'blocksUI'> {
      */
     this.#addHostHolder(blocksHolder);
 
+    /**
+     * Drop the browser is processing, until its `deleteByDrag` or `insertFromDrop` arrives
+     */
+    let drop: DropTarget | undefined;
+
+    /**
+     * Whether the current drop was passed on with `deleteByDrag`, so its `insertFromDrop` has nothing left to do
+     */
+    let isDropHandled = false;
+
+    blocksHolder.addEventListener('dragstart', () => {
+      drop = undefined;
+      isDropHandled = false;
+    }, { signal });
+
+    blocksHolder.addEventListener('drop', (e) => {
+      const data = e.dataTransfer?.getData('text/plain') ?? '';
+      const range = data === '' || isNativeInput(e.target as HTMLElement)
+        ? null
+        : getCaretRangeFromPoint(e.clientX, e.clientY);
+
+      drop = range === null
+        ? undefined
+        : {
+            range,
+            data,
+          };
+      isDropHandled = false;
+    }, { signal });
+
     blocksHolder.addEventListener('beforeinput', (e) => {
       e.preventDefault();
 
       const isInputNative = isNativeInput(e.target as HTMLElement);
+      const isMove = e.inputType === 'deleteByDrag' && drop !== undefined && !isInputNative;
+      const movedTo = isMove ? drop : undefined;
+
+      if (e.inputType === 'insertFromDrop') {
+        const isAlreadyHandled = isDropHandled;
+
+        drop = undefined;
+        isDropHandled = false;
+
+        if (isAlreadyHandled) {
+          return;
+        }
+      }
+
+      if (isMove) {
+        drop = undefined;
+        isDropHandled = true;
+      }
 
       let data: string;
 
@@ -201,6 +251,7 @@ export class BlocksUI implements EditorjsPlugin<'blocksUI'> {
         isComposing: e.isComposing,
         targetRanges: e.getTargetRanges(),
         isCrossInputSelection,
+        ...(movedTo !== undefined && { drop: movedTo }),
       }));
     }, { signal });
 
