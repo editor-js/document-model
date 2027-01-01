@@ -20,9 +20,8 @@ display-only field, or normalize a URL before comparing).
 - The comparator must be registered/looked up at tool-registration time, **not** threaded
   through the `format` op — the op is replayed for remote users / undo-redo and carries only a
   tool name and plain data, so it must stay serializable and deterministic.
-- Consume the resolved comparator wherever the model currently calls `isSameInlineData`:
-  `FormattingInlineNode.format()` (no-op vs replace), `FormattingInlineNode.isEqual()` /
-  `mergeWith()`, and `ParentInlineNode.getFragments()` normalization.
+- Consume the resolved comparator where the model currently calls `isSameInlineData`: the
+  `InlineFormat` equality check, which decides both no-op vs replace and fragment merging.
 - Remove the `@todo`s left at the seam once wired (`InlineTool.isSameData`,
   `isSameInlineData`).
 
@@ -40,14 +39,17 @@ display-only field, or normalize a URL before comparing).
 
 ## Impact
 
-- `packages/model` — a comparator registry/resolver keyed by `InlineToolName`; the four call
-  sites listed above consult it instead of calling `isSameInlineData` directly.
+- `packages/model` — a comparator registry/resolver keyed by `InlineToolName`; the
+  `InlineFormat` equality check consults it instead of calling `isSameInlineData` directly.
 - `packages/core` — register each tool's `isSameData` into the model at tool-registration time
   (near where tools/IoC are wired).
 - `packages/sdk` — `InlineTool.isSameData` doc comment updated (no longer "not yet consulted").
 
 ## Notes
 
-This is a **stub** created to track deferred work — proposal only. Specs, design, and tasks
-are intentionally not written yet; generate them (e.g. `/opsx:continue
-wire-inline-tool-data-comparator` or `/opsx:ff`) when the work is picked up.
+This is a **stub** created to track deferred work: proposal and specs only. Design and tasks
+are intentionally not written yet; write them when the work is picked up.
+
+Open question for the design: `ot-server` also runs the model but has no tools, so it would use
+the default comparison where clients use the tool's own. The design has to show that client and
+server documents still converge.
