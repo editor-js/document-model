@@ -53,6 +53,7 @@ describe('OTClient', () => {
     globalThis.WebSocket = OriginalWebSocket;
     MockWebSocket.lastInstance = null;
     MockWebSocket.handshakeRev = 0;
+    MockWebSocket.hasDocument = true;
   });
 
   describe('#onMessage / remote-operation handling', () => {
@@ -258,6 +259,51 @@ describe('OTClient', () => {
   });
 
   describe('send', () => {
+    it.each([
+      ['drop', 'brings a document', true, ['c']],
+      ['send', 'brings no document', false, ['a', 'b', 'c']],
+    ])('should %s operations made before the handshake reply if it %s', async (_action, _reply, hasDocument, expected) => {
+      MockWebSocket.hasDocument = hasDocument;
+
+      const client = new OTClient('ws://test-collab.invalid/document', userId, jest.fn(), jest.fn());
+      const sendSpy = jest.spyOn(MockWebSocket.lastInstance!, 'send');
+      const sentKeys = (): unknown[] => sentOperations(sendSpy).map(({ payload }) => payload.data.payload);
+      const write = (value: string): Operation => new Operation(
+        OperationType.Modify,
+        Index.pluginData(0, createPluginDataName('anchors'), value, documentId),
+        {
+          payload: value,
+          prevPayload: undefined,
+        },
+        userId
+      );
+      const acknowledge = async (value: string): Promise<void> => {
+        MockWebSocket.lastInstance!.receiveFromServer({
+          type: MessageType.Operation,
+          payload: {
+            ...write(value).serialize(),
+            rev: 0,
+          },
+        });
+        await flushMicrotasks();
+      };
+
+      void client.send(write('a'));
+      void client.send(write('b'));
+
+      expect(sentKeys()).toEqual([]);
+
+      await client.connectDocument(stubDocument);
+      await flushMicrotasks();
+      await client.send(write('c'));
+
+      for (const value of expected) {
+        await acknowledge(value);
+      }
+
+      expect(sentKeys()).toEqual(expected);
+    });
+
     it('should send the operation to the server as a WebSocket message', async () => {
       const client = new OTClient('ws://test-collab.invalid/document', userId, jest.fn(), jest.fn());
 

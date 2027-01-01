@@ -15,6 +15,11 @@ export class MockWebSocket {
    */
   public static handshakeRev = 0;
 
+  /**
+   * Whether the handshake reply brings the document. It doesn't for the first client of a document
+   */
+  public static hasDocument = true;
+
   public readonly url: string;
 
   public readyState: number = 0;
@@ -107,7 +112,7 @@ export class MockWebSocket {
               document: handshakePayload.document,
               userId: handshakePayload.userId,
               rev: MockWebSocket.handshakeRev,
-              data: handshakePayload.data,
+              data: MockWebSocket.hasDocument ? handshakePayload.data : undefined,
             },
           }),
         });

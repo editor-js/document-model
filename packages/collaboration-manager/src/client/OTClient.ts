@@ -20,7 +20,8 @@ export class OTClient {
 
   /**
    * Operations the server has not acknowledged yet, oldest first. The one being sent stays at
-   * the head until its acknowledgement, so remote operations are transformed against it too
+   * the head until its acknowledgement, so remote operations are transformed against it too.
+   * Before the handshake reply they only wait here
    */
   #pendingOperations: Operation[] = [];
 
@@ -40,9 +41,9 @@ export class OTClient {
   #ws: Promise<WebSocket>;
 
   /**
-   * Promise which is resolved when handshake has happened
+   * True if the server has replied to the handshake. Nothing is sent before that, because the reply can replace the document
    */
-  #handshake: Promise<void> | null = null;
+  #isConnected = false;
 
   /**
    * True if operation is awaiting acknowledgment
@@ -101,33 +102,40 @@ export class OTClient {
   public async connectDocument(document: EditorDocumentSerialized): Promise<void> {
     const ws = await this.#ws;
 
-    this.#handshake = new Promise((resolve) => {
-      /**
-       * Handles handshake response
-       * @param message - server message
-       */
-      const onMessage = (message: MessageEvent): void => {
-        try {
-          const data = JSON.parse(message.data) as HandshakeMessage;
+    /**
+     * Handles handshake response
+     * @param message - server message
+     */
+    const onMessage = (message: MessageEvent): void => {
+      try {
+        const data = JSON.parse(message.data) as HandshakeMessage;
 
-          if (data.type !== MessageType.Handshake) {
-            return;
-          }
-
-          ws.removeEventListener('message', onMessage);
-
-          this.#rev = data.payload.rev;
-
-          this.#onHandshake(data.payload.data);
-
-          resolve();
-        } catch (e) {
-          console.error('[OTClient] Couldn\'t process the handshake message', message.data);
+        if (data.type !== MessageType.Handshake) {
+          return;
         }
-      };
 
-      ws.addEventListener('message', onMessage, { signal: this.#controller.signal });
-    });
+        ws.removeEventListener('message', onMessage);
+
+        this.#rev = data.payload.rev;
+
+        /**
+         * The server's document replaces the local one, so operations made before it have nothing to apply to.
+         * Others would get them, while their author wouldn't see them anymore
+         */
+        if (data.payload.data !== undefined) {
+          this.#pendingOperations = [];
+        }
+
+        this.#onHandshake(data.payload.data);
+
+        this.#isConnected = true;
+        void this.#sendNextOperation();
+      } catch (e) {
+        console.error('[OTClient] Couldn\'t process the handshake message', message.data);
+      }
+    };
+
+    ws.addEventListener('message', onMessage, { signal: this.#controller.signal });
 
     ws.send(JSON.stringify({
       type: MessageType.Handshake,
@@ -141,12 +149,11 @@ export class OTClient {
   }
 
   /**
-   * Adds operation to the pending operations array and schedule the send
+   * Adds operation to the pending operations array and schedule the send.
+   * An operation added before the handshake reply is dropped if the reply brings another document
    * @param operation - operation to send
    */
   public async send(operation: Operation): Promise<void> {
-    await this.#handshake;
-
     this.#pendingOperations.push(operation);
 
     await this.#sendNextOperation();
@@ -164,7 +171,7 @@ export class OTClient {
    * Sends next operation from the pending ops array
    */
   async #sendNextOperation(): Promise<void> {
-    if (this.#awaitingAcknowledgement) {
+    if (!this.#isConnected || this.#awaitingAcknowledgement) {
       return;
     }
 

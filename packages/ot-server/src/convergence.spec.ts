@@ -180,13 +180,23 @@ class Room {
   /**
    * Connects a new client
    * @param userId - user identifier
+   * @param early - what the client does before the server replies to the handshake
+   * @param early.blocks - local copy of the document, for a client which isn't the first
+   * @param early.beforeOpen - called before the connection opens
+   * @param early.beforeReply - called when the handshake has been sent
    */
-  public async join(userId: string): Promise<Client> {
+  public async join(userId: string, early: {
+    blocks?: BlockNodeSerialized[];
+    beforeOpen?: (model: EditorJSModel) => void;
+    beforeReply?: (model: EditorJSModel) => void;
+  } = {}): Promise<Client> {
     const model = new EditorJSModel(userId, { identifier: documentId });
     const eventBus = new EventBus();
 
     if (this.clients.length === 0) {
       model.initializeDocument({ blocks: this.#blocks });
+    } else if (early.blocks !== undefined) {
+      model.initializeDocument({ blocks: early.blocks });
     }
 
     const manager = new CollaborationManager({
@@ -225,6 +235,9 @@ class Room {
       socket: ManualSocket.last,
     };
 
+    early.beforeOpen?.(model);
+    await flush();
+    early.beforeReply?.(model);
     await flush();
     await this.receive(client);
     this.clients.push(client);
@@ -508,6 +521,57 @@ describe('Convergence of clients and the server', () => {
     await room.settle();
 
     expect(room.texts()).toEqual(['1lloAC']);
+  });
+
+  describe.each(['beforeOpen', 'beforeReply'])('when a user types %s', (moment) => {
+    /**
+     * Types at the beginning of the document
+     * @param author - user identifier
+     */
+    const type = (author: string): Parameters<Room['join']>[1] => ({
+      blocks: [paragraph('local copy', 'first')],
+      [moment]: (model: EditorJSModel) => model.insertText(author, 0, dataKey, 'ZZ', 0),
+    });
+
+    it('should drop the text if the server already has the document, and sync what is typed later', async () => {
+      const room = new Room([paragraph('hello', 'first')]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+
+      insert(a, '1', 0);
+      await room.settle();
+
+      const b = await room.join('b', type('b'));
+
+      await room.settle();
+
+      expect(room.texts()).toEqual(['1hello']);
+
+      insert(b, 'B', 0);
+      await room.settle();
+
+      expect(room.texts()).toEqual(['B1hello']);
+
+      b.manager.undo();
+      b.manager.undo();
+      await room.settle();
+
+      expect(room.texts()).toEqual(['1hello']);
+    });
+
+    it('should keep the text of the user who opens the document first', async () => {
+      const room = new Room([paragraph('hello', 'first')]);
+
+      rooms.push(room);
+
+      await room.join('a', type('a'));
+      await room.join('b');
+      await room.settle();
+
+      expect(room.texts()).toEqual(['ZZhello']);
+    });
   });
 
   describe.each(['A first', 'B first'])('when the server processes %s', (order) => {
