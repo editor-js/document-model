@@ -66,7 +66,7 @@ jobs:
 
       # Everything below runs the PR branch's own code. It is skipped for fork PRs:
       # we can't push to a fork branch anyway, and archive-commit posts the reason.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: steps.pr.outputs.cross != 'true'
         with:
           # Pinned to the exact oid resolved above, not the branch name, so the
@@ -75,7 +75,7 @@ jobs:
           fetch-depth: 0
           submodules: true
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         if: steps.pr.outputs.cross != 'true'
         with:
           node-version-file: '.nvmrc'
@@ -242,7 +242,7 @@ jobs:
       # executed) and are pushed straight through.
       - name: Checkout default branch
         if: needs.archive-run.outputs.changed == 'true'
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
