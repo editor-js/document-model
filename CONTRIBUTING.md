@@ -158,6 +158,41 @@ Use a scope matching the package you changed where it makes sense (`model`, `cor
 
 Public API or architectural changes should be reflected in `docs/` (see the map in [`.github/agents/docs-updater.agent.md`](.github/agents/docs-updater.agent.md) for which doc/diagram pairs correspond to which parts of the codebase). Diagrams are Mermaid files in `docs/diagrams/` — keep node/class names in sync with actual TypeScript identifiers, and never invent methods or properties that don't exist.
 
+## Dependency updates
+
+| What | Who updates it | When |
+|---|---|---|
+| Major npm updates, new `0.x` minors and exact pins | Dependabot, one PR per group | Quarterly |
+| npm security fixes | Dependabot, grouped into one PR | When an advisory is published, if security updates are enabled in the repository settings |
+| GitHub Actions | Dependabot, one PR | Monthly |
+| Minor, patch and transitive npm updates | By hand | As needed |
+| Node.js, Yarn, `resolutions` and the `header` submodule with its `package.json` | By hand | As needed |
+
+A `^0.x` range does not accept the next `0.x` minor. When you add such a dependency, or one pinned to an exact version, list it under `allow` in [`.github/dependabot.yml`](.github/dependabot.yml).
+
+**A Dependabot PR fails `yarn dedupe --check`.** Dependabot does not run a full dedupe. Do it on its branch:
+
+```bash
+gh pr checkout <number>
+git submodule update --init
+yarn dedupe
+git commit -m "chore: dedupe dependencies [dependabot skip]" yarn.lock
+git push
+```
+
+`[dependabot skip]` lets Dependabot keep rebasing the PR. A rebase drops your commit, so run the dedupe last, right before merging.
+
+**An update cannot be merged yet.** Instead of leaving the PR open, ignore the blocked versions in the config, with a comment that says what blocks them:
+
+```yaml
+    ignore:
+      # eslint-config-codex supports only ESLint 9.
+      - dependency-name: "eslint"
+        versions: [">=10"]
+```
+
+Always set `versions`: without it, Dependabot stops proposing every new version of the package. Remove the entry once the blocker is gone. Dependabot pauses all updates when a PR stays open for 90 days and nobody interacts with it.
+
 ## Opening a pull request
 
 - CI runs per affected package (lint, unit tests, build, and mutation tests where configured) — only packages whose files (or dependencies) changed will run.

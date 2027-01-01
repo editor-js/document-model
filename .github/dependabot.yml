@@ -1,0 +1,61 @@
+version: 2
+
+# Security fixes, major npm updates and GitHub Actions. Other npm updates are not covered.
+# See "Dependency updates" in CONTRIBUTING.md.
+
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: quarterly
+    commit-message:
+      prefix: chore
+    # Rules matching the same package add up. `update-types` does not limit security updates.
+    allow:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # A ^0.x range excludes the next 0.x minor, so it needs a new range, like a major does.
+      - dependency-name: "@codexteam/*"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "@guidepup/*"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "reflect-metadata"
+        update-types: ["version-update:semver-minor"]
+      # Pinned to an exact version, so every update needs a manifest change.
+      - dependency-name: "@fission-ai/openspec"
+    # Remove an entry once its blocker is gone.
+    ignore:
+      # eslint-config-codex supports only ESLint 9.
+      - dependency-name: "eslint"
+        versions: [">=10"]
+      # ts-jest requires TypeScript below 7.
+      - dependency-name: "typescript"
+        versions: [">=7"]
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      build:
+        patterns: ["vite*", "@vitejs/*", "postcss*"]
+      tests:
+        patterns: ["*jest*", "@babel/*", "@stryker-mutator/*"]
+      lint:
+        patterns: ["eslint*"]
+      # Keep last: a package goes to the first group that matches it.
+      other:
+        patterns: ["*"]
+        # Gets its own PR: a TypeScript major needs changes across the packages.
+        exclude-patterns: ["typescript"]
+
+  - package-ecosystem: github-actions
+    # "/" covers .github/workflows only, so the composite actions are listed separately.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ["*"]
