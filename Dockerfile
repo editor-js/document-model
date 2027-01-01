@@ -10,7 +10,7 @@ FROM node:${NODE_VERSION}-alpine AS base
 WORKDIR /usr/src/app/
 
 RUN corepack enable
-RUN corepack prepare yarn@4.0.1 --activate
+RUN corepack prepare yarn@4.19.0 --activate
 
 ################################################################################
 # Create a stage for installing production dependecies.

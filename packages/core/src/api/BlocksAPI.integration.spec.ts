@@ -1010,7 +1010,7 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
       const paragraphTool = {
         name: 'paragraph',
         options: { canBeSplit: true },
-        importTextContent: jest.fn((value: string) => ({
+        importTextContent: jest.fn((value: string, _fragments: unknown[]) => ({
           text: {
             $t: 't',
             value,
@@ -1080,7 +1080,7 @@ describe('BlocksAPI integration (real model, mocked tools)', () => {
       const paragraphTool = {
         name: 'paragraph',
         options: { canBeSplit: true },
-        importTextContent: jest.fn((value: string) => ({
+        importTextContent: jest.fn((value: string, _fragments: unknown[]) => ({
           text: {
             $t: 't',
             value,

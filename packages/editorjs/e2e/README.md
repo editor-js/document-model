@@ -98,6 +98,10 @@ npx @guidepup/setup setup    # configure the machine for screen reader automatio
 npx @guidepup/setup install  # install the screen reader assets Guidepup drives
 ```
 
+Run `npx @guidepup/setup install` again after every `@guidepup/guidepup` upgrade. The
+assets are versioned with the package, and VoiceOver doesn't start without the matching
+ones. CI installs them on every run.
+
 ### Settling an open question: measure first, then assert
 
 `Case 8` — whether VoiceOver follows `aria-activedescendant` on the blocks
@@ -214,6 +218,12 @@ another VoiceOver run** — a real run costs six minutes and answers a narrower
 question. The regression test that came out of it lives in `aria.spec.ts`
 ("leaves modified arrow keys to their real owner") rather than here, because the
 defect is a swallowed key and asserting it needs no screen reader.
+
+### "VoiceOver already running" is the previous test's failure
+
+If VoiceOver doesn't quit after a test, Guidepup still counts it as running and the next
+test fails at startup with "VoiceOver already running". The fixture hides the original
+error, so look at the test that ran just before, not at the one that failed.
 
 ### Two traps when writing VoiceOver assertions
 

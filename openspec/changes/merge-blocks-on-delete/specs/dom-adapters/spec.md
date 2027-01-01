@@ -12,7 +12,7 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **WHEN** it fires on a bound input
 - **THEN** the adapter computes the absolute offset and calls `api.text.insert(...)`, letting the model — not the browser — own the DOM mutation
 
-#### Scenario: Deleting across a cross-block selection
+#### Scenario: Deleting across a cross-input selection
 - **GIVEN** a `beforeinput` event of a delete type whose target range starts in one block and ends in another
 - **WHEN** it fires
 - **THEN** only the adapter whose input contains the range start acts, converting the target range to an `Index` and calling `api.blocks.merge({ index })` once; no adapter calls `api.blocks.delete` or `api.text.remove` for that event, and the caret is placed at the returned junction

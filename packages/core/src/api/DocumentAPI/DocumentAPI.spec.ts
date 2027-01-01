@@ -28,6 +28,19 @@ jest.unstable_mockModule('@editorjs/model', () => {
 const { EditorJSModel } = await import('@editorjs/model');
 const { DocumentAPI } = await import('./DocumentAPI.js');
 
+/**
+ * The plain listener signature of `EventTarget`, without the overloads `EventBus` adds to it
+ */
+interface ListenerTarget {
+  /**
+   * Adds a listener
+   * @param type - event name
+   * @param callback - listener
+   * @param options - listener options
+   */
+  addEventListener(type: string, callback: EventListenerOrEventListenerObject | null, options?: AddEventListenerOptions | boolean): void;
+}
+
 describe('DocumentAPI', () => {
   // @ts-expect-error - mock object, don't need to pass any arguments
   const model = new EditorJSModel();
@@ -120,7 +133,11 @@ describe('DocumentAPI', () => {
 
     it('should subscribe through an abort signal', () => {
       const target = new EventTarget();
-      const addEventListener = jest.spyOn(target, 'addEventListener');
+      /**
+       * `spyOn` types the spy by the last overload, which `EventBus` limits to namespaced event names
+       */
+      const listenerTarget: ListenerTarget = target;
+      const addEventListener = jest.spyOn(listenerTarget, 'addEventListener');
 
       createAPI(target).onUpdate(jest.fn());
 

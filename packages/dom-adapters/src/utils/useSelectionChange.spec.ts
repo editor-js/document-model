@@ -148,7 +148,7 @@ describe('useSelectionChange', () => {
     changeSelection(selection);
 
     expect(callback).toHaveBeenCalledTimes(1);
-    expect(callback).toHaveBeenCalledWith(selection);
+    expect<unknown>(callback).toHaveBeenCalledWith(selection);
   });
 
   it('should pass null to the subscribers whose inputs do not contain the selection', () => {

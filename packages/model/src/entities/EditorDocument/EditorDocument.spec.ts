@@ -692,7 +692,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'createDataNode')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
       });
@@ -733,7 +732,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'createDataNode')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
 
@@ -909,7 +907,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'removeDataNode')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
       });
@@ -949,7 +946,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'removeDataNode')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
 
@@ -1017,7 +1013,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'updateValue')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
       });
@@ -1058,7 +1053,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'updateValue')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
 
@@ -1128,7 +1122,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'updatePluginData')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
       });
@@ -1171,7 +1164,6 @@ describe('EditorDocument', () => {
 
         jest
           .spyOn(blockNode, 'updatePluginData')
-          // eslint-disable-next-line @typescript-eslint/no-empty-function -- mock of the method
           .mockImplementation(() => {
           });
 

@@ -80,8 +80,8 @@ describe('DOMAdapters', () => {
 
     plugin.destroy();
 
-    expect(removeBlock).toHaveBeenCalledWith('a');
-    expect(removeBlock).toHaveBeenCalledWith('b');
+    expect(removeBlock).toHaveBeenCalledWith('a' as BlockId);
+    expect(removeBlock).toHaveBeenCalledWith('b' as BlockId);
 
     removeBlock.mockRestore();
   });
@@ -166,7 +166,7 @@ describe('DOMAdapters', () => {
       });
 
       expect(() => plugin.destroyBlockToolAdapter('a' as BlockId)).toThrow('broken adapter');
-      expect(removeBlock).toHaveBeenCalledWith('a');
+      expect(removeBlock).toHaveBeenCalledWith('a' as BlockId);
 
       plugin.destroy();
 

@@ -286,7 +286,7 @@ describe('BlockSettingsUI', () => {
       await open(instance.eventBus, 2);
 
       expect(provider).toHaveBeenCalledWith({
-        blockId: 'block-2',
+        blockId: 'block-2' as BlockId,
         blockIndex: 2,
         tool: 'image',
       });
@@ -307,7 +307,7 @@ describe('BlockSettingsUI', () => {
       await open(instance.eventBus, 2);
 
       expect(provider).toHaveBeenCalledWith({
-        blockId: 'block-2',
+        blockId: 'block-2' as BlockId,
         blockIndex: 2,
       });
     });
