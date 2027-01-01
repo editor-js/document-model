@@ -7,32 +7,33 @@ inputs:
   working-directory:
     description: 'Path to the ./packages/name_of_your_package_folder'
     required: true
+# Runs with a token that can write to pull requests, so every action is pinned to a full SHA.
 runs:
   using: 'composite'
   steps:
     - name: Download head coverage artifact
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       continue-on-error: true
       with:
         name: test-report
         path: test-report
 
     - name: Download base coverage artifact
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       continue-on-error: true
       with:
         name: test-report-base
         path: test-report-base
 
     - name: Download mutation report artifact
-      uses: actions/download-artifact@v8
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       continue-on-error: true
       with:
         name: mutation-report
         path: mutation-report
 
     - name: Process coverage reports
-      uses: actions/github-script@v9
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       id: process_test_report
       env:
         PACKAGE_NAME: ${{ inputs.package-name }}
@@ -43,7 +44,7 @@ runs:
           core.setOutput('message', processReports(process.env.PACKAGE_NAME, 'test-report', 'test-report-base'));
 
     - name: Process mutation report
-      uses: actions/github-script@v9
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       id: process_mutation_report
       env:
         WORKING_DIR: ${{ inputs.working-directory }}
@@ -79,14 +80,13 @@ runs:
     - name: Acquire comment-update lock
       id: acquire_lock
       if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-      # Pinned to a full SHA (v3.3.2) rather than the moving v3 tag.
       uses: softprops/turnstyle@afaccda0f3c0136fb7cb4a734b9b96be03599948 # v3.3.2
       with:
         queue-name: aggregated-comment-${{ github.event.pull_request.number }}
 
     - name: Create or update PR comment with report
       if: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
-      uses: actions/github-script@v9
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
         PACKAGE: ${{ inputs.package-name }}
         PR_NUMBER: ${{ github.event.pull_request.number }}
