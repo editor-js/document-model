@@ -23,6 +23,11 @@ The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `N
 - **WHEN** the node is removed from the block and its id is translated to a key
 - **THEN** no key is returned and the removed node dispatches no further events
 
+#### Scenario: Ids of a replaced undefined value
+- **GIVEN** a value node holding `undefined` at `meta`, and its id
+- **WHEN** a node is created at `meta` or inside it, with `createDataNode`, `insertText` or `updateValue`
+- **THEN** the old id translates to no key, and keys at or under `meta` translate to the new nodes
+
 #### Scenario: Looking up ids in a removed block
 - **GIVEN** the id of a node
 - **WHEN** its block is removed and the id is translated to a key
@@ -41,24 +46,6 @@ The system SHALL assign every `TextNode` and `ValueNode` of a block an opaque `N
 #### Scenario: Ids are not serialized
 - **WHEN** a block with text and value nodes is serialized
 - **THEN** the serialized data contains no node ids
-
-### Requirement: Initialization events reflect the current data
-A `DataNodeAddedEvent` queued while a block is being built SHALL carry the node's key and data as they are when the event is dispatched, and SHALL NOT be dispatched when the node has been removed or replaced by then.
-
-#### Scenario: Node removed before its event
-- **GIVEN** a block built with `items`
-- **WHEN** a `BlockAddedEvent` listener removes `items`
-- **THEN** no `DataNodeAddedEvent` is dispatched for `items`
-
-#### Scenario: Node replaced before its event
-- **GIVEN** a block built with `items`
-- **WHEN** a `BlockAddedEvent` listener removes `items` and creates it again
-- **THEN** one `DataNodeAddedEvent` is dispatched for `items`, carrying the new data
-
-#### Scenario: Data changed before its event
-- **GIVEN** a block built with one element in `items`
-- **WHEN** a `BlockAddedEvent` listener inserts another element into `items`
-- **THEN** the `DataNodeAddedEvent` for `items` carries both elements
 
 ## MODIFIED Requirements
 

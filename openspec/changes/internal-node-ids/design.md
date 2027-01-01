@@ -48,10 +48,10 @@ Every container gets a link, including the ones created implicitly: writing to `
 `keyOf(node)` walks up to the block's root.
 
 Parent links don't disappear when a node is removed, so removal is handled in two places:
-- **By id:** when a node is removed or replaced, the model deletes the ids of every node under it from the `id ↔ node` maps before the event is dispatched. `resolveKey` then returns undefined for them, and the model doesn't keep removed nodes in memory.
+- **By id:** whenever a node leaves the data, the model deletes the ids of every node under it from the `id ↔ node` maps, before any event of that change. That isn't only `removeDataNode`. Replacing a node does it too, and so does filling a key that holds `undefined`, or creating something inside such a key: #211 treats it as missing, so `createDataNode`, `insertText` and `updateValue` drop the old `ValueNode` without a `DataNodeRemoved`. `resolveKey` then returns undefined for them, and the model doesn't keep removed nodes in memory.
 - **By node:** at each level, `keyOf` checks that the parent still holds the child: `indexOf` finds it in an array, or `parent[key]` is that child in an object. If not, the node has no key, and its listeners dispatch nothing. The object check matters when the node at a key is replaced: the old node must not report the new node's key.
 
-Listeners compute the key when they dispatch, instead of capturing it at creation.
+Listeners compute the key when they dispatch, instead of capturing it at creation. #211 already needs the current key of a node in one place, when it replaces one, and searches the block's data for it. `keyOf` replaces that search, so there is one way to get a key.
 
 **Alternative:** store each node's key and shift it with a shared rule on every insert or remove. Rejected because it is re-keying again, with state that can drift from the tree.
 
@@ -77,7 +77,7 @@ Model events are not changed and carry no ids. The key in an event is computed w
 
 A key computed at dispatch is only correct if the event is dispatched synchronously with the change, and stays correct only until the next change; otherwise a later change in the same tick could shift the node first. A listener that shifts items or blocks while an event is being delivered breaks this for the listeners after it, so the adapter contract forbids it (see Risks). On `main`, `createDataNode` dispatches `DataNodeAdded` in a microtask, and #211 (D2) makes it synchronous on a built block, which is one reason this change depends on #211.
 
-Data nodes created while a block is being built still dispatch in a microtask, after `BlockAdded`, whose listeners may already have changed the block. These events are sent once per top-level key, which never shifts, but the node can be removed, replaced or changed by then. So the queued event keeps a reference to the node, or to the container at that key, and is evaluated when it runs: it carries the key from `keyOf` and the current data, and is skipped when there is no key. (Events of a block that was itself removed before the microtask are covered by `undo-group-by-task`, #201.) A tool therefore never gets `KeyAdded` for a missing node, or twice for a replaced one.
+Data nodes created while a block is being built still dispatch in a microtask, after `BlockAdded`, whose listeners may already have changed the block. #211 handles that: such an event carries the node's data as it is when it's dispatched, and is skipped when the node has been removed or replaced, because the new node has already sent its own. Its key is a top-level one, which never shifts, so nothing changes here.
 
 `DataNodeRemoved` is the exception: when the adapter handles it, the removed key may already belong to the next element. Instead of resolving it, the adapter unregisters every id of that block for which `resolveKey` returns undefined.
 
@@ -113,12 +113,15 @@ Both lookups return undefined for an unknown block instead of throwing, as `reso
 | `setInput(key, el)` | `resolveId(key)`, then register the element under that id. Throws before registering anything when the key has no node. |
 | `setInput(key, undefined)` | While `KeyRemoved` for that key, or for a key above it, is being dispatched: nothing, the adapter has already unregistered the removed node's inputs. Otherwise: `resolveId(key)` and unregister that id, or nothing when the key has no node. |
 | Model text event | `resolveId(event key)`, then find the element by that id. |
-| `beforeinput` | Which inputs an event affects doesn't change: every registered input the range covers inside one block, while ranges across blocks are handled by one adapter through `api.blocks.merge` (#208). For each input, read its id and call `resolveKey` right before calling `EditorAPI` with the key, and skip the input when it has none. |
+| `beforeinput` | Which inputs an event affects, and which adapter acts on it, doesn't change (#208). The range is converted to an `Index` through `CaretAdapter`, which translates ids to keys (see its rows), so its keys are current when the event is handled, and the edits made for it change only text or go through `api.blocks.merge`, so they stay current. An input whose node has no key is skipped. |
+| Collapsed caret for Backspace and Delete (#208) | The adapter looks for the registered input that holds the DOM caret. element → id → `resolveKey`, and no caret when there is no key. Without this a node id would be compared with data keys, and Backspace or Delete at the edge of an input would stop merging. |
 | `DataNodeRemoved` | Unregister every id of the block for which `resolveKey` returns undefined. |
 | `CaretAdapter` (selection → index) | element → id → `resolveKey`. |
 | `CaretAdapter` (index → selection) | `resolveId(index.dataKey)` → element. |
 | `CaretAdapter.findInput(blockIndex, key)`, also used by `FormattingAdapter` | Block index → block id as today, then `resolveId(key)` → element. |
 | `editorjs:keydown` (#209) | element → id → `resolveKey` for `detail.key` and every `inputs[].key`, when the event is dispatched. |
+
+These are the readers known now. `NodeId` is a string, so passing one where a key is expected still compiles; every reader of the registry has to be checked when this is implemented.
 
 `FormattingAdapter` needs no change of its own. It stores no keys: for a `TextFormatted` or `TextUnformatted` event it finds the input through `findInput` and reads fragments through `EditorAPI` with the event's key, all in the same tick, so the key is current. Ids only matter where something is kept between events, which is the registry and the carets.
 
@@ -150,7 +153,7 @@ A caret whose index has a block stores an internal anchor instead of the block i
 - **Block inserts and removes:** the computed block index follows the block, so the block-index shift on `BlockAdded`/`BlockRemoved` in `#updateUserCaretByRemoteChange` is removed. That shift skips changes at the caret's own block index, so a remote insert directly above leaves the caret in the new block; this fixes it.
 - **Structure changes:** after a data node or block insert or remove, the model dispatches `CaretUpdated` for every caret whose computed index changed. The `CaretManager` keeps each caret's last dispatched index to compare, and lets the model go over all carets.
 - **Order:** the model updates anchors and offsets before it dispatches the event of the change, and dispatches `CaretUpdated` after it. Today the caret event goes first, so `CaretAdapter` places the DOM caret in text that doesn't have the change yet, and the browser then moves it again when the text is inserted. `undo-group-by-task` (#201) queues both kinds of events and keeps this order.
-- **An index that doesn't resolve:** `update(index)` drops the segments whose block or node doesn't exist, and the caret has no index when none is left. It can happen after a split, where the adapter sets the caret with the old block's key while the new block may use another one.
+- **An index that doesn't resolve:** `update(index)` drops the segments whose block or node doesn't exist, and the caret has no index when none is left. It can happen when a caret is set later than the index was made, for example in an animation frame after a split, or through `SelectionAPI` by a plugin.
 - **Who uses the events:** the current user's are used by `SelectionManager`, which turns them into `SelectionChanged` for the inline toolbar, and by `CaretAdapter`, which restores the selection. Both ignore other users' carets. Plugins subscribed through `SelectionAPI.onCaretUpdate` get the updates of every caret and tell them apart by `userId`. Carets aren't synced between clients yet, so for now only the current user's caret exists in practice; a future caret sync gets correct carets without changing the model.
 - **An anchored node or block is removed:** its segments drop out of the anchor. When none is left, the caret's index becomes null, and the caret dispatches `CaretUpdated`. Code that removes the item holding the caret, such as merging on Backspace, sets the caret explicitly afterwards anyway.
 - **Carets without a block** (document level) keep their `Index` as today.

@@ -35,12 +35,22 @@ The system SHALL bind an input passed to `setInput` to the node at the data key,
 - **THEN** the element is bound only to the node at `items.1.content`
 
 ### Requirement: Input events use current keys
-While handling a `beforeinput` event, the system SHALL resolve the node id of each registered input it acts on to its current data key right before the model is updated, and SHALL skip an input whose node no longer has a key.
+While handling a `beforeinput` event, the system SHALL resolve the node id of each registered input it acts on to the data key the node has when the event is handled, and SHALL skip an input whose node has no key. This SHALL include finding the input that holds a collapsed caret, to decide whether a delete is at the edge of an input.
 
 #### Scenario: Deleting a selection across shifted items
 - **GIVEN** inputs of three items of one block, and an item inserted above them after they were bound
 - **WHEN** the user deletes a selection from the first of the three inputs to the second
 - **THEN** text is removed from those two items and from no other
+
+#### Scenario: Backspace at the start of a block
+- **GIVEN** a caret at the start of the first input of a block, and a previous block with a text input
+- **WHEN** the user presses Backspace
+- **THEN** the blocks are merged
+
+#### Scenario: Backspace at the start of a shifted item
+- **GIVEN** a caret at the start of an item's input, and an item inserted above it after the input was bound
+- **WHEN** the user presses Backspace
+- **THEN** the caret moves to the end of the item that is now before it, and the document doesn't change
 
 ### Requirement: Detaching inputs
 The system SHALL unregister the inputs of removed data nodes itself on a `DataNodeRemovedEvent`, before the tool is notified with `KeyRemoved`. A `setInput(key, undefined)` call for a key at or under the removed key, made while that `KeyRemoved` is dispatched, SHALL change nothing. Outside a removal, `setInput(key, undefined)` SHALL unregister the input of the node currently at the key, and SHALL do nothing when the key has no node.
