@@ -14,7 +14,7 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **THEN** it sends an `Insert` operation on `DataIndex(0, 'items.1')` whose `payload` is a one-element array holding the serialized element
 
 #### Scenario: A value key created without initial data
-- **GIVEN** a tool registers the value key `caption` on an existing block without initial data
+- **GIVEN** the local user's tool creates the key `caption` on an existing block with `createData` without initial data, not as a default
 - **WHEN** the `Insert` operation is sent and a peer applies it
 - **THEN** the key exists on both sides and holds `undefined`, not `null`, and neither serialized block has a `caption` field
 
@@ -23,20 +23,30 @@ The system SHALL convert a `DataNodeAddedEvent` that is not an initialization ev
 - **WHEN** the `DataNodeAddedEvent`s dispatched during its construction reach `CollaborationManager`
 - **THEN** no operation is sent, nothing is added to the undo stack, and the undo/redo stacks are not transformed
 
-#### Scenario: Inputs a tool creates for a new block produce no operation
+#### Scenario: Inputs a tool registers for a new block produce no operation
 - **GIVEN** a block without its `text` key is added, by the local user, by a remote operation or by loading a document
-- **WHEN** the block's tool creates `text` in its constructor as the local user
-- **THEN** no operation is sent, nothing is added to the undo stack, and the redo stack is kept
+- **WHEN** the block's tool registers `text` in its constructor as the local user
+- **THEN** no operation is sent for `text`, nothing is added to the undo stack for it, and it doesn't clear the redo stack
 
-#### Scenario: Keys a tool creates in reaction to a remote change produce no operation
+#### Scenario: Default keys a tool registers after a change produce no operation
 - **GIVEN** the List tool of each client registers `items.0.checked` as `false` when `style` becomes `checklist`
 - **WHEN** client A sets `style` to `checklist` and then `items.0.checked` to `true`, and client B receives these changes
-- **THEN** only A sends operations, B records no undo step and keeps its redo stack, and the server and both clients end with `items.0.checked` equal to `true`
+- **THEN** only A's two changes are sent, B records no undo step and keeps its redo stack, and the server and both clients end with `items.0.checked` equal to `true`
 
-#### Scenario: Keys created in reaction to a remote change after an undone first change
+#### Scenario: Default keys in an element inserted concurrently
+- **GIVEN** a tool that registers a missing `checked: false` in every item when `style` becomes `checklist` and when an item is added
+- **WHEN** one user changes `style` to `checklist` while another one inserts an item
+- **THEN** every client has `checked: false` in every item, the server's document has it in none, and the first change of such a key is sent and applied everywhere
+
+#### Scenario: Default keys after an undone first change
 - **GIVEN** `items.0.checked` holds `undefined` on clients A and B, and client C loaded the document afterwards, so it doesn't have the key
 - **WHEN** A sets `style` to `checklist`, and the List tool of each client registers `items.0.checked` as `false`
-- **THEN** the server and all clients end with `items.0.checked` equal to `false`
+- **THEN** all clients end with `items.0.checked` equal to `false`, and only the change of `style` is sent
+
+#### Scenario: A tool changes other data in response to a remote change
+- **GIVEN** a tool that creates an element at `items.1`, or replaces `meta`, when `style` changes
+- **WHEN** another user's change to `style` is applied
+- **THEN** the change is sent and recorded like any local change, and the server and all clients end with the same data
 
 #### Scenario: Remote data operations are applied
 - **GIVEN** a remote `Insert`, `Delete` or `Modify` operation on a `DataIndex`
@@ -103,7 +113,14 @@ When the key's last segment is not an integer, a `Delete` or a text operation at
 
 When the key's last segment is an integer, a text operation at exactly the key of a `Modify` SHALL become `Neutral` when transformed against it, whatever the order, and the `Modify` transformed against it SHALL be returned unchanged. An `Insert` or a `Delete` at exactly that key SHALL be returned unchanged when transformed against the `Modify`, and the `Modify` follows the array position rules.
 
+An `Insert` with an empty payload at a key whose last segment is not an integer is an exception to these rules, because its key still counts as missing. It SHALL become `Neutral` when transformed against a write or a text operation at its key, or against anything but a `Delete` inside of it, whatever the order, and these SHALL be returned unchanged when transformed against it. A `Delete` inside of its key SHALL be returned unchanged, and so SHALL the Insert transformed against it. Two such Inserts at the same key SHALL follow the rule for two writes. When one of them is inside of the key of the other, the inner one SHALL become `Neutral` and the outer one SHALL be returned unchanged. A `Delete` at the key SHALL become `Neutral` against such an Insert.
+
 Any other combination of a data or text operation with a data operation in the same block SHALL be returned unchanged.
+
+#### Scenario: Registering a key without data while another user writes to it
+- **GIVEN** client X creates `caption` without data, and client Y sets `caption`, types in it, or creates `caption.url`, at the same revision
+- **WHEN** the server processes the two operations in either order
+- **THEN** the server and both clients end with what Y has written
 
 #### Scenario: Concurrent value changes converge on the later write
 - **GIVEN** clients X and Y both modify `items.0.depth` of block 0 at the same revision, and the server processes Y's operation first
@@ -171,7 +188,15 @@ Any other combination of a data or text operation with a data operation in the s
 - **THEN** it is returned unchanged
 
 ### Requirement: Undo and redo of data operations
-The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. The undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation.
+The system SHALL undo a recorded data-node Insert by deleting that node, a data-node Delete by re-inserting the recorded subtree at its key, and a value Modify by restoring `prevPayload`. Redo SHALL re-apply the original. The undo/redo stacks SHALL be transformed against remote data operations under the same rules as any other remote operation, with one addition for an entry whose undo or redo writes at a key outside of an array:
+- if the remote operation is on data inside of that key, or on text at or inside of it, the entry SHALL be dropped, and older entries SHALL be transformed as if the remote user had written the whole key;
+- if the remote operation deletes that key, the entry SHALL be dropped, and older entries SHALL be transformed against the same Delete.
+
+The first rule SHALL also apply to an entry which has created the key with no data. The stacks SHALL also be transformed against changes made without `applyOperation` by anyone other than the local user, for example when the document is rendered again or cleared. When a remote `Insert` doesn't change the model, because the key already holds the same data, the stacks SHALL still be transformed against it.
+
+When `undo()` or `redo()` removes a data node or a block, the opposite step SHALL restore what has been removed, including changes a collaborator has made since the step was recorded.
+
+After `undo()` or `redo()` fails, later changes SHALL still be sent and recorded.
 
 #### Scenario: Undoing an item indent
 - **GIVEN** the local user changed `items.1.depth` from `0` to `1`
@@ -206,7 +231,12 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 #### Scenario: Remote replace rebases the stacks like a single insert
 - **GIVEN** an undo stack with entries at, under and outside `meta` in block 0
 - **WHEN** a remote `Insert` that replaces the existing `meta` is applied, dispatching `DataNodeRemoved` and then `DataNodeAdded`
-- **THEN** the stacks end up the same as when rebased against that single `Insert`
+- **THEN** the stacks are rebased once, against that single `Insert`
+
+#### Scenario: Undo after the document is rendered again
+- **GIVEN** the local user typed `X` in a block or added a block
+- **WHEN** another document is rendered or the document is cleared, and `undo()` is called
+- **THEN** nothing is sent, and the new document stays as it is
 
 #### Scenario: Undoing two inserts after a remote insert between them
 - **GIVEN** the local user inserted element L1 at `items.0` of block 0, then element L2 at `items.0` as a separate step, giving `[L2, L1]`
@@ -217,3 +247,50 @@ The system SHALL undo a recorded data-node Insert by deleting that node, a data-
 - **GIVEN** the local user changed `items.0.depth` of block 0 from `0` to `1` and then to `2`, as two undo steps, and a collaborator then set it to `5`
 - **WHEN** `undo()` is called
 - **THEN** both entries have been dropped and `items.0.depth` stays `5`
+
+#### Scenario: Undoing a delete after a collaborator wrote inside of the key
+- **GIVEN** the local user deleted `meta: { url: 'a' }`, and a collaborator then set `meta.url` to `'b'` or `meta.title` to `'c'`
+- **WHEN** `undo()` is called
+- **THEN** nothing is sent, and `meta` holds only what the collaborator has written
+
+#### Scenario: Undoing a change of a value a collaborator deleted
+- **GIVEN** the local user changed `style` twice, or replaced the whole `meta`, and a collaborator then deleted that key
+- **WHEN** `undo()` is called twice
+- **THEN** nothing is sent, and the key stays deleted
+
+#### Scenario: Undo after both users wrote the same data
+- **GIVEN** two users concurrently create `meta` with the same data, and the server processes the local user's operation first
+- **WHEN** the local user calls `undo()`
+- **THEN** nothing is sent, and `meta` is kept
+
+#### Scenario: Undoing the creation of a key a collaborator edited
+- **GIVEN** the local user created `meta`, and a collaborator then set `meta.url`
+- **WHEN** `undo()` is called
+- **THEN** `meta` is removed together with `meta.url`
+
+#### Scenario: Repeating steps after a collaborator edited what they add
+- **GIVEN** the local user created `caption` with the text `ab`, or added a block with it, and typed `X` at its end as a separate step, and a collaborator then typed `BBBB` at its start
+- **WHEN** `undo()` is called twice, and then `redo()` twice
+- **THEN** nothing is thrown, and the text is `BBBBabX`
+
+#### Scenario: Redoing an element whose key is created by a tool
+- **GIVEN** the local user added `items.0`, the tool created `items.0.checked` for it as a separate step, and both steps were undone
+- **WHEN** `redo()` is called twice, and the tool creates `items.0.checked` again after the first call
+- **THEN** the second call changes nothing and sends nothing
+
+## MODIFIED Requirements
+
+### Requirement: Batching rapid local edits
+The system SHALL group consecutive character-level text operations from the same user into a single `BatchedOperation` for undo/redo purposes, using a debounce window before committing the batch.
+
+#### Scenario: Debounced batching
+- **GIVEN** a user types several characters in quick succession
+- **WHEN** less than 500ms elapses between keystrokes
+- **THEN** they don't become an undo step until 500ms of inactivity elapses, after which a single `BatchedOperation` covering all the characters is committed
+
+#### Scenario: Undoing a batch
+- **GIVEN** a committed `BatchedOperation` covering several consecutive inserts
+- **WHEN** `undo()` is called
+- **THEN** the entire batch is reverted at once, not character by character
+
+Implemented in `src/BatchedOperation.ts`, `src/UndoRedoManager.ts`, validated by `src/BatchedOperation.spec.ts`, `src/CollaborationManager.spec.ts`.

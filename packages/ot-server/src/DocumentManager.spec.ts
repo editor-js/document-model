@@ -380,6 +380,29 @@ describe('DocumentManager', () => {
     });
   });
 
+  it('should apply operations on data nodes', async () => {
+    const manager = new DocumentManager('document');
+
+    manager.initializeDocument({
+      blocks: [{
+        name: 'list',
+        data: { items: [{ depth: 0 }] },
+      }],
+    });
+
+    await manager.process(createOperation(OperationType.Insert, '{"k":"data","b":0,"data":"items.1","id":"document"}', { payload: [{ depth: 0 }] }, 'a', 0));
+    await manager.process(createOperation(OperationType.Modify, '{"k":"data","b":0,"data":"items.1.depth","id":"document"}', {
+      payload: 1,
+      prevPayload: 0,
+    }, 'a', 1));
+
+    expect(manager.currentModelState().blocks[0].data).toEqual({ items: [{ depth: 0 }, { depth: 1 }] });
+
+    await manager.process(createOperation(OperationType.Delete, '{"k":"data","b":0,"data":"items.0","id":"document"}', { payload: [{ depth: 0 }] }, 'a', 2));
+
+    expect(manager.currentModelState().blocks[0].data).toEqual({ items: [{ depth: 1 }] });
+  });
+
   describe('Operations which can\'t be applied', () => {
     let manager: DocumentManager;
     let consoleError: jest.SpyInstance;
@@ -468,6 +491,28 @@ describe('DocumentManager', () => {
 
       expect(rejected).toBeNull();
       expect(processed?.index.serialize()).toBe(operation.index.serialize());
+    });
+
+    it.each(['title.url', 'depth.url'])('should reject data inside of a text or a value: %s', async (key) => {
+      manager.initializeDocument({
+        blocks: [{
+          name: 'list',
+          data: {
+            title: {
+              $t: 't',
+              value: 'hello',
+              fragments: [],
+            },
+            depth: 0,
+          },
+        }],
+      });
+
+      const before = manager.currentModelState();
+
+      expect(await manager.process(createOperation(OperationType.Insert, `{"k":"data","b":0,"data":"${key}","id":"document"}`, { payload: ['a'] }, 'a', 0))).toBeNull();
+      expect(manager.currentModelState()).toEqual(before);
+      expect(manager.currentRev).toBe(0);
     });
   });
 });

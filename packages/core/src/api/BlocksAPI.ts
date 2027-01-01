@@ -156,14 +156,16 @@ export class BlocksAPI implements BlocksApiInterface {
    * @param params.block - index or id of the block
    * @param params.key - data key of the new data node
    * @param [params.initialData] - optional initial data
+   * @param [params.isInitialization] - true if the data is a default every client creates on its own
    * @param [params.userId] - user id to attribute the change to
    */
-  public createData({ block, key, initialData, userId = this.#config.userId }: Parameters<BlocksApiInterface['createData']>[0]): void {
+  public createData({ block, key, initialData, isInitialization, userId = this.#config.userId }: Parameters<BlocksApiInterface['createData']>[0]): void {
     this.#model.createDataNode(
       userId,
       block as BlockIndexOrId,
       key,
-      initialData
+      initialData,
+      isInitialization
     );
   }
 

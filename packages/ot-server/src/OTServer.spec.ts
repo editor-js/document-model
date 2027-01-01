@@ -98,10 +98,11 @@ class Connection extends EventEmitter {
   }
 
   /**
-   * Inserts text at the start of a block
+   * Inserts text at the start of an input
    * @param blockIndex - which block to change, counting from zero
+   * @param key - which input to change
    */
-  public async insert(blockIndex: number): Promise<void> {
+  public async insert(blockIndex: number, key = 'text'): Promise<void> {
     await this.say({
       type: MessageType.Operation,
       payload: {
@@ -109,7 +110,7 @@ class Connection extends EventEmitter {
         index: JSON.stringify({
           k: 'text',
           b: blockIndex,
-          data: 'text',
+          data: key,
           r: [0, 0],
           id: 'document',
         }),
@@ -148,13 +149,16 @@ describe('OTServer', () => {
     ]);
   });
 
-  it('should close only the connection which sends an operation that can\'t be applied', async () => {
+  it.each([
+    ['a missing block', MISSING_BLOCK_INDEX, 'text'],
+    ['a key with brackets', 0, 'items[0]'],
+  ])('should close only the connection which sends an operation on %s', async (_name, blockIndex, key) => {
     const a = new Connection();
     const b = new Connection();
 
     await a.handshake('hello');
     await b.handshake('');
-    await a.insert(MISSING_BLOCK_INDEX);
+    await a.insert(blockIndex, key);
 
     expect(a.closeCode).toBe(BAD_REQUEST_CODE);
     expect(b.closeCode).toBeUndefined();

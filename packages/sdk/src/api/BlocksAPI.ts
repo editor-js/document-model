@@ -199,6 +199,7 @@ export interface BlocksAPI {
    * @param params.block - index or id of the block
    * @param params.key - data key to create
    * @param [params.initialData] - optional initial data
+   * @param [params.isInitialization] - true if the data is a default every client creates on its own. Not sent to other users or recorded for undo
    * @param [params.userId] - user id. Defaults to the current user id from the config
    */
   createData<V = unknown>(params: {
@@ -208,6 +209,11 @@ export interface BlocksAPI {
     key: string;
     /** Optional initial data */
     initialData?: TextNodeSerialized | ValueSerialized<V>;
+    /**
+     * True if the data is a default every client creates on its own, so it isn't sent to other users or recorded for undo.
+     * It can't add array elements or text. Don't set it for what the user enters: others would never get it
+     */
+    isInitialization?: boolean;
     /** User id. Defaults to the current user id from the config */
     userId?: string | number;
   }): void;

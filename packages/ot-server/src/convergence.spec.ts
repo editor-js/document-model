@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers, jsdoc/require-jsdoc */
-import { CollaborationManager, type HandshakePayload, type Message, MessageType, Operation, type SerializedOperation } from '@editorjs/collaboration-manager';
+import { CollaborationManager, OTClient, type HandshakePayload, type Message, MessageType, Operation, type SerializedOperation } from '@editorjs/collaboration-manager';
 import { EditorJSModel } from '@editorjs/model';
-import type { BlockNodeSerialized, InsertRemoveDataParams, ModifyDataParams, EditorAPI, EditorDocumentSerialized, EditorjsPluginParams, InlineToolData, InlineToolName, ModelEvents } from '@editorjs/sdk';
-import { CoreEventType, createDataKey, createPluginDataName, EventBus, EventType } from '@editorjs/sdk';
+import type { BlockNodeSerialized, DocumentId, InsertRemoveDataParams, ModifyDataParams, EditorAPI, EditorDocumentSerialized, EditorjsPluginParams, InlineToolData, InlineToolName, ModelEvents } from '@editorjs/sdk';
+import { BlockAddedEvent, CoreEventType, createDataKey, createPluginDataName, EventBus, EventType, Index, ValueModifiedEvent } from '@editorjs/sdk';
 import { DocumentManager } from './DocumentManager.js';
 
 const documentId = 'document';
@@ -180,17 +180,21 @@ class Room {
   /**
    * Connects a new client
    * @param userId - user identifier
+   * @param [onModelCreated] - called before the manager subscribes to the model
    * @param early - what the client does before the server replies to the handshake
    * @param early.blocks - local copy of the document, for a client which isn't the first
    * @param early.beforeOpen - called before the connection opens
    * @param early.beforeReply - called when the handshake has been sent
    */
-  public async join(userId: string, early: {
+  public async join(userId: string, onModelCreated?: (model: EditorJSModel) => void, early: {
     blocks?: BlockNodeSerialized[];
     beforeOpen?: (model: EditorJSModel) => void;
     beforeReply?: (model: EditorJSModel) => void;
   } = {}): Promise<Client> {
     const model = new EditorJSModel(userId, { identifier: documentId });
+
+    onModelCreated?.(model);
+
     const eventBus = new EventBus();
 
     if (this.clients.length === 0) {
@@ -322,9 +326,11 @@ class Room {
         }
 
         /**
-         * Order of plugin data keys depends on the order they were written in and has no meaning
+         * Order of keys in the data depends on the order they were written in and has no meaning
          */
-        return key === (pluginName as string) ? Object.entries(value as object).sort(([one], [other]) => one.localeCompare(other)) : value;
+        return key === (pluginName as string) || (typeof value === 'object' && value !== null && !Array.isArray(value))
+          ? Object.fromEntries(Object.entries(value as object).sort(([one], [other]) => one.localeCompare(other)))
+          : value;
       }));
   }
 
@@ -528,7 +534,7 @@ describe('Convergence of clients and the server', () => {
      * Types at the beginning of the document
      * @param author - user identifier
      */
-    const type = (author: string): Parameters<Room['join']>[1] => ({
+    const type = (author: string): Parameters<Room['join']>[2] => ({
       blocks: [paragraph('local copy', 'first')],
       [moment]: (model: EditorJSModel) => model.insertText(author, 0, dataKey, 'ZZ', 0),
     });
@@ -543,7 +549,7 @@ describe('Convergence of clients and the server', () => {
       insert(a, '1', 0);
       await room.settle();
 
-      const b = await room.join('b', type('b'));
+      const b = await room.join('b', undefined, type('b'));
 
       await room.settle();
 
@@ -566,7 +572,7 @@ describe('Convergence of clients and the server', () => {
 
       rooms.push(room);
 
-      await room.join('a', type('a'));
+      await room.join('a', undefined, type('a'));
       await room.join('b');
       await room.settle();
 
@@ -838,30 +844,565 @@ describe('Convergence of clients and the server', () => {
     });
   });
 
+  /**
+   * Seeded random numbers generator, so a failed session can be repeated
+   * @param seed - session number
+   */
+  const createRandom = (seed: number): (max: number) => number => {
+    let state = seed * 7919 + 1;
+
+    return (max) => {
+      state = (state * 48271) % 2147483647;
+
+      return state % max;
+    };
+  };
+
+  describe('data nodes', () => {
+    /**
+     * Creates serialized text
+     * @param value - what the node holds
+     */
+    const text = (value: string): Record<string, unknown> => ({
+      $t: 't',
+      value,
+      fragments: [],
+    });
+
+    /**
+     * Creates a block with the passed data
+     * @param data - data of the block
+     * @param id - block id
+     */
+    const list = (data: Record<string, unknown>, id = 'list'): BlockNodeSerialized => ({
+      id,
+      name: 'list',
+      plugins: {},
+      data,
+    } as unknown as BlockNodeSerialized);
+
+    /**
+     * Makes the client register `checked` of every item when the list becomes a checklist, as its tool would
+     * @param client - who uses the tool
+     */
+    const addListTool = ({ model, userId }: Client): void => {
+      model.addEventListener(EventType.Changed, (event: ModelEvents) => {
+        if (!(event instanceof ValueModifiedEvent) || event.detail.data.value !== 'checklist') {
+          return;
+        }
+
+        const { blockIndex } = event.detail.index;
+        const { items } = model.serialized.blocks[blockIndex].data as { items?: unknown[] };
+
+        items?.forEach((_, i) => {
+          const key = createDataKey(`items.${i}.checked`);
+
+          if (model.getDataNode(blockIndex, key) === undefined) {
+            model.createDataNode(userId, blockIndex, key, false, true);
+          }
+        });
+      });
+    };
+
+    describe.each(['A first', 'B first'])('concurrent edits, %s', (order) => {
+      it.each([
+        [
+          'inserts at the same position',
+          { items: ['x'] },
+          ({ model }: Client) => model.createDataNode('a', 0, 'items.1', 'A'),
+          ({ model }: Client) => model.createDataNode('b', 0, 'items.1', 'B'),
+          { items: ['x', 'A', 'B'] },
+          { items: ['x', 'B', 'A'] },
+        ],
+        [
+          'an insert and a text edit in a later element',
+          { items: [{ content: text('x') }, { content: text('y') }] },
+          ({ model }: Client) => model.createDataNode('a', 0, 'items.0', { content: text('A') }),
+          ({ model }: Client) => model.insertText('b', 0, createDataKey('items.1.content'), 'B', 1),
+          { items: [{ content: text('A') }, { content: text('x') }, { content: text('yB') }] },
+        ],
+        [
+          'a delete and a text edit in a later element',
+          { items: [{ content: text('x') }, { content: text('y') }, { content: text('z') }] },
+          ({ model }: Client) => model.removeDataNode('a', 0, 'items.1'),
+          ({ model }: Client) => model.insertText('b', 0, createDataKey('items.2.content'), 'B', 1),
+          { items: [{ content: text('x') }, { content: text('zB') }] },
+        ],
+        [
+          'creating an object and a member of it',
+          {},
+          ({ model }: Client) => model.createDataNode('a', 0, 'meta', { url: 'a' }),
+          ({ model }: Client) => model.createDataNode('b', 0, 'meta.url', 'b'),
+          { meta: { url: 'a' } },
+        ],
+        [
+          'replacing and deleting an object',
+          { meta: { url: 'x' } },
+          ({ model }: Client) => model.insertData('a', Index.data(0, createDataKey('meta'), documentId as DocumentId), { url: 'a' }),
+          ({ model }: Client) => model.removeDataNode('b', 0, 'meta'),
+          { meta: { url: 'a' } },
+        ],
+        [
+          'creating the same key',
+          {},
+          ({ model }: Client) => model.createDataNode('a', 0, 'checked', 'a'),
+          ({ model }: Client) => model.updateValue('b', 0, createDataKey('checked'), 'b'),
+          { checked: 'b' },
+          { checked: 'a' },
+        ],
+        [
+          'deleting a text and formatting it',
+          { caption: text('xyz') },
+          ({ model }: Client) => model.removeDataNode('a', 0, 'caption'),
+          ({ model }: Client) => model.format('b', 0, createDataKey('caption'), 'bold' as InlineToolName, 0, 2),
+          {},
+        ],
+        [
+          'setting a value while the key becomes an object',
+          {},
+          ({ model }: Client) => model.createDataNode('a', 0, 'meta', { url: 'a' }),
+          ({ model }: Client) => model.updateValue('b', 0, createDataKey('meta'), { title: 'b' }),
+          {
+            meta: {
+              $t: 'v',
+              title: 'b',
+            },
+          },
+          { meta: { url: 'a' } },
+        ],
+      ] as [string, Record<string, unknown>, (client: Client) => void, (client: Client) => void, unknown, unknown?][])('should converge on %s', async (_name, data, editA, editB, expected, expectedWhenBFirst = expected) => {
+        const room = new Room([list(data)]);
+
+        rooms.push(room);
+
+        const a = await room.join('a');
+        const b = await room.join('b');
+
+        editA(a);
+        editB(b);
+        await flush();
+        await room.receive(...order === 'A first' ? [a, b] : [b, a]);
+        await room.settle();
+
+        expect(room.converged()[0].data).toEqual(order === 'A first' ? expected : expectedWhenBFirst);
+      });
+    });
+
+    it('should keep an edit of a key which tools of other clients create in reaction to the same change', async () => {
+      const room = new Room([list({
+        style: 'ordered',
+        items: [{ content: text('x') }],
+      })]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+      const b = await room.join('b');
+
+      await room.join('c');
+      room.clients.forEach(addListTool);
+
+      a.model.updateValue('a', 0, createDataKey('style'), 'checklist');
+      a.model.updateValue('a', 0, createDataKey('items.0.checked'), true);
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual({
+        style: 'checklist',
+        items: [{
+          content: text('x'),
+          checked: true,
+        }],
+      });
+      expect(room.server.currentRev).toBe(2);
+
+      b.manager.undo();
+      await room.settle();
+
+      expect(room.server.currentRev).toBe(2);
+    });
+
+    it('should keep changes of default keys made right after the change that adds them, also in an element another user inserts meanwhile', async () => {
+      const room = new Room([list({
+        style: 'ordered',
+        items: [{ content: text('x') }],
+      })]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+      const b = await room.join('b');
+
+      await room.join('c');
+      room.clients.forEach(addListTool);
+
+      a.model.updateValue('a', 0, createDataKey('style'), 'checklist');
+      b.model.createDataNode('b', 0, 'items.1', { content: text('B') });
+      await flush();
+      await room.receive(b);
+      await room.deliver(a);
+      a.model.updateValue('a', 0, createDataKey('items.0.checked'), true);
+      a.model.updateValue('a', 0, createDataKey('items.1.checked'), true);
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual({
+        style: 'checklist',
+        items: [{
+          content: text('x'),
+          checked: true,
+        }, {
+          content: text('B'),
+          checked: true,
+        }],
+      });
+    });
+
+    it('should give every client the default key of an element inserted while the list becomes a checklist, if tools also react to the insert', async () => {
+      const room = new Room([list({
+        style: 'ordered',
+        items: [{ content: text('x') }],
+      })]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+      const b = await room.join('b');
+
+      room.clients.forEach(({ model, userId }) => model.addEventListener(EventType.Changed, () => {
+        const { style, items } = model.serialized.blocks[0].data as unknown as {
+          style: string;
+          items: unknown[];
+        };
+
+        items.forEach((_, i) => {
+          const key = createDataKey(`items.${i}.checked`);
+
+          if (style === 'checklist' && model.getDataNode(0, key) === undefined) {
+            model.createDataNode(userId, 0, key, false, true);
+          }
+        });
+      }));
+
+      a.model.updateValue('a', 0, createDataKey('style'), 'checklist');
+      b.model.createDataNode('b', 0, 'items.1', { content: text('B') });
+      await room.settle();
+
+      const [server, ...clients] = room.states()
+        .map(state => (JSON.parse(state) as { data: { items: { checked?: boolean }[] } }[])[0].data.items.map(({ checked }) => checked));
+
+      expect(clients).toEqual([[false, false], [false, false]]);
+
+      /**
+       * Default keys aren't sent, so the server doesn't have them until someone changes them
+       */
+      expect(server).toEqual([undefined, undefined]);
+
+      b.model.updateValue('b', 0, createDataKey('items.0.checked'), true);
+      b.model.updateValue('b', 0, createDataKey('items.1.checked'), true);
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual(expect.objectContaining({ items: [expect.objectContaining({ checked: true }), expect.objectContaining({ checked: true })] }));
+    });
+
+    it('should converge with a client which loaded the document after the first change of a key was undone', async () => {
+      const room = new Room([list({
+        style: 'ordered',
+        items: [{ content: text('x') }],
+      })]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+
+      await room.join('b');
+      a.model.updateValue('a', 0, createDataKey('items.0.checked'), true);
+      a.manager.undo();
+      await room.settle();
+      await room.join('c');
+      room.clients.forEach(addListTool);
+
+      a.model.updateValue('a', 0, createDataKey('style'), 'checklist');
+      await room.settle();
+
+      /**
+       * The server keeps the key without a value, which the saved document doesn't have
+       */
+      expect(room.server.currentModelState().blocks[0].data).toEqual({
+        style: 'checklist',
+        items: [{ content: text('x') }],
+      });
+      room.clients.forEach(({ model }) => expect(model.serialized.blocks[0].data).toEqual({
+        style: 'checklist',
+        items: [{
+          content: text('x'),
+          checked: false,
+        }],
+      }));
+
+      a.model.updateValue('a', 0, createDataKey('items.0.checked'), true);
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual({
+        style: 'checklist',
+        items: [{
+          content: text('x'),
+          checked: true,
+        }],
+      });
+    });
+
+    it.each([
+      ['a member', ({ model }: Client) => model.createDataNode('c', 0, 'meta.url', 'C'), { meta: { url: 'C' } }],
+      ['an array element', ({ model }: Client) => model.createDataNode('c', 0, 'meta.0', 'C'), { meta: ['C'] }],
+      ['text', ({ model }: Client) => model.insertText('c', 0, createDataKey('meta'), 'C'), { meta: text('C') }],
+    ])('should converge when a client which loaded the document creates %s at a key after its first change was undone', async (_name, edit, expected) => {
+      const room = new Room([list({})]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+
+      await room.join('b');
+      a.model.updateValue('a', 0, createDataKey('meta'), 'A');
+      a.manager.undo();
+      await room.settle();
+
+      edit(await room.join('c'));
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual(expected);
+    });
+
+    it('should converge when both users insert an element past the end of an array', async () => {
+      const room = new Room([list({ items: ['x'] })]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+      const b = await room.join('b');
+
+      a.model.createDataNode('a', 0, 'items.5', 'A');
+      b.model.createDataNode('b', 0, 'items.3', 'B');
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual({ items: ['x', 'A', 'B'] });
+    });
+
+    it.each([
+      ['create the same key', {}, { opt: { url: 'S' } }],
+      ['replace a key with the same data', { opt: { url: 'old' } }, { opt: { url: 'S' } }],
+    ])('should keep the data after undo when both users %s', async (_name, data, expected) => {
+      const room = new Room([list(data)]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+      const b = await room.join('b');
+
+      [a, b].forEach(({ model, userId }) => model.insertData(userId, Index.data(0, createDataKey('opt'), documentId as DocumentId), { url: 'S' }));
+      await room.settle();
+      a.manager.undo();
+      a.manager.undo();
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual(expected);
+    });
+
+    it.each([
+      ['one client', ['b']],
+      ['every client', ['a', 'b']],
+    ])('should converge when the tool of %s replaces a key in reaction to a change', async (_name, users) => {
+      const room = new Room([list({
+        style: 'ordered',
+        meta: { kind: 'old' },
+      })]);
+
+      rooms.push(room);
+      await room.join('a');
+      await room.join('b');
+
+      room.clients.filter(({ userId }) => users.includes(userId)).forEach(({ model, userId }) => {
+        model.addEventListener(EventType.Changed, (event: ModelEvents) => {
+          if (event instanceof ValueModifiedEvent && event.detail.data.value === 'checklist') {
+            model.removeDataNode(userId, 0, 'meta');
+            model.createDataNode(userId, 0, 'meta', { kind: 'new' });
+          }
+        });
+      });
+      room.clients[0].model.updateValue('a', 0, createDataKey('style'), 'checklist');
+      await room.settle();
+
+      expect(room.converged()[0].data).toEqual({
+        style: 'checklist',
+        meta: { kind: 'new' },
+      });
+    });
+
+    it('should converge when a plugin replaces initial data of a new block', async () => {
+      const room = new Room([list({})]);
+
+      rooms.push(room);
+
+      const a = await room.join('a');
+
+      await room.join('b');
+      a.model.addEventListener(EventType.Changed, (event: ModelEvents) => {
+        if (event instanceof BlockAddedEvent) {
+          a.model.insertData('a', Index.data(event.detail.index.blockIndex, createDataKey('meta'), documentId as DocumentId), { kind: 'new' });
+        }
+      });
+      a.model.addBlock('a', list({ meta: { kind: 'old' } }, 'second'));
+      await room.settle();
+
+      expect(room.converged()[1].data).toEqual({ meta: { kind: 'new' } });
+    });
+
+    it('should not send keys which a tool creates in a new block when it hears about the block before the manager', async () => {
+      /**
+       * BlockRenderer constructs tools before plugins receive the event
+       * @param model - model of the client
+       */
+      const addTool = (model: EditorJSModel): void => model.addEventListener(EventType.Changed, (event: ModelEvents) => {
+        if (event instanceof BlockAddedEvent && !('caption' in event.detail.data.data)) {
+          model.createDataNode(event.detail.userId === 'a' ? 'a' : 'b', event.detail.index.blockIndex, 'caption', text(''), true);
+        }
+      });
+      const room = new Room([list({})]);
+
+      rooms.push(room);
+
+      const a = await room.join('a', addTool);
+      const b = await room.join('b', addTool);
+
+      a.model.addBlock('a', list({}, 'second'));
+      await room.settle();
+
+      expect(room.server.currentRev).toBe(1);
+      expect([a, b].map(({ model }) => model.serialized.blocks[1].data)).toEqual([{ caption: text('') }, { caption: text('') }]);
+
+      a.manager.undo();
+      await room.settle();
+
+      expect(room.converged()).toHaveLength(1);
+    });
+
+    /**
+     * Three known differences are kept out of these sessions:
+     * - `start` is compared only if it doesn't hold its default: such a key is never sent, so it can be missing on the server and on some clients
+     * - data inside of the elements isn't edited: after an element moves, the model still reports changes in it with its old key
+     * - the tool doesn't create keys in the elements: an element inserted concurrently would get such a key only on some clients
+     */
+    it('should converge in random sessions with undo, redo and tools', async () => {
+      const failures: string[] = [];
+      const send = jest.spyOn(OTClient.prototype, 'send');
+      let registered = 0;
+      let sentDefaults = 0;
+
+      for (let seed = 1; seed <= 60; seed++) {
+        const random = createRandom(seed);
+        const room = new Room([list({
+          style: 'ordered',
+          items: [{ content: text('one') }, { content: text('two') }],
+          meta: { url: 'x' },
+        })]);
+
+        for (const userId of ['a', 'b', 'c']) {
+          const { model } = await room.join(userId);
+
+          model.addEventListener(EventType.Changed, (event: ModelEvents) => {
+            const isChecklist = event instanceof ValueModifiedEvent && event.detail.data.value === 'checklist';
+
+            if (isChecklist && model.getDataNode(0, 'start') === undefined) {
+              const sent = send.mock.calls.length;
+
+              model.createDataNode(userId, 0, 'start', 1, true);
+              registered++;
+              sentDefaults += send.mock.calls.length - sent;
+            }
+          });
+        }
+
+        for (let step = 0; step < 40; step++) {
+          const { model, manager, userId, socket } = room.clients[random(3)];
+
+          if (random(2) === 0) {
+            if (random(2) === 0 && socket.toServer.length > 0) {
+              await room.receive(room.clients.find(client => client.socket === socket)!);
+            } else if (socket.toClient.length > 0) {
+              socket.deliver();
+              await flush();
+            }
+
+            continue;
+          }
+
+          const data = model.serialized.blocks[0].data as {
+            items: unknown[];
+            meta?: unknown;
+          };
+          const unique = `${userId}${step}`;
+
+          switch (random(8)) {
+            case 0:
+            case 1:
+              model.createDataNode(userId, 0, `items.${random(data.items.length + 1)}`, { content: text(unique) });
+              break;
+            case 2:
+              if (data.items.length > 0) {
+                model.removeDataNode(userId, 0, `items.${random(data.items.length)}`);
+              }
+              break;
+            case 3:
+              model.updateValue(userId, 0, createDataKey('style'), ['checklist', unique][random(2)]);
+              break;
+            case 4:
+              if (data.meta === undefined) {
+                model.createDataNode(userId, 0, 'meta', { url: unique });
+              } else {
+                model.removeDataNode(userId, 0, 'meta');
+              }
+              break;
+            case 5:
+              model.updateValue(userId, 0, createDataKey('meta.url'), unique);
+              break;
+            case 6:
+              manager.undo();
+              break;
+            case 7:
+              manager.redo();
+              break;
+          }
+
+          await flush();
+        }
+
+        await room.settle();
+        room.clients.forEach(({ manager }) => manager.destroy());
+
+        const states = room.states(false).map(state => state.replace('"start":1,', ''));
+
+        if (new Set(states).size > 1) {
+          failures.push(`session ${seed}: ${states.join(' !== ')}`);
+        }
+      }
+
+      send.mockRestore();
+
+      expect(registered).toBeGreaterThan(0);
+      expect(sentDefaults).toBe(0);
+      expect(failures.slice(0, 3)).toEqual([]);
+    }, 30_000);
+  });
+
   describe('random sessions of three clients', () => {
     const SESSIONS = 60;
     const TIMEOUT = 30_000;
-
-    /**
-     * Seeded random numbers generator, so a failed session can be repeated
-     * @param seed - session number
-     */
-    const createRandom = (seed: number): (max: number) => number => {
-      let state = seed * 7919 + 1;
-
-      return (max) => {
-        state = (state * 48271) % 2147483647;
-
-        return state % max;
-      };
-    };
 
     /**
      * Runs a session where clients edit, undo and redo, and messages are delivered at random moments
      * @param seed - session number
      * @param kinds - kinds of edits to make
      */
-    const run = async (seed: number, kinds: ('text' | 'link' | 'blocks' | 'move' | 'plugin' | 'history')[]): Promise<Room> => {
+    const run = async (seed: number, kinds: ('text' | 'link' | 'blocks' | 'move' | 'plugin' | 'data' | 'history')[]): Promise<Room> => {
       const random = createRandom(seed);
       const room = new Room([paragraph('hello', '1'), paragraph('world', '2')]);
 
@@ -890,6 +1431,21 @@ describe('Convergence of clients and the server', () => {
         const end = Math.min(length, start + 1 + random(3));
 
         switch (kinds[random(kinds.length)]) {
+          case 'data':
+            if (model.length === 0) {
+              break;
+            }
+
+            if (random(4) === 0 && model.serialized.blocks[block].data.meta === undefined) {
+              model.createDataNode(userId, block, 'meta', undefined);
+            } else if (random(3) > 0) {
+              model.updateValue(userId, block, createDataKey(['depth', 'meta.url', 'meta.title'][random(3)]), [`${userId}${step}`, undefined][random(2)]);
+            } else if (model.serialized.blocks[block].data.meta === undefined) {
+              model.createDataNode(userId, block, 'meta', { url: ['same', `${userId}${step}`][random(2)] });
+            } else {
+              model.removeDataNode(userId, block, 'meta');
+            }
+            break;
           case 'text':
             if (model.length > 0 && random(3) > 0) {
               model.insertText(userId, block, dataKey, `${userId}${step}`.slice(0, 1 + random(3)), start);
@@ -975,6 +1531,10 @@ describe('Convergence of clients and the server', () => {
 
     it('should converge on blocks with undo and redo', async () => {
       expect(await diverged(['text', 'blocks', 'move', 'history', 'history'], false)).toEqual([]);
+    }, TIMEOUT);
+
+    it('should converge on data of blocks which are moved and restored', async () => {
+      expect(await diverged(['data', 'data', 'text', 'blocks', 'move', 'history', 'history'], false)).toEqual([]);
     }, TIMEOUT);
 
     it('should converge on formatting with undo and redo', async () => {

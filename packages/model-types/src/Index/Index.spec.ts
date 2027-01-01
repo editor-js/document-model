@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
+import { createDataKey } from '../DataKey.js';
 import type { DataKey, PluginDataName, DocumentId } from '@editorjs/model-types';
 import {
   Index,
@@ -391,6 +392,43 @@ describe('Index', () => {
     });
   });
 
+  describe('.withDataKey()', () => {
+    it('should replace the data key of a data index and keep the rest', () => {
+      const index = new DataIndex(1, createDataKey('items.0'), 'doc' as DocumentId);
+
+      expect(index.withDataKey(createDataKey('items.1')).serialize())
+        .toBe(new DataIndex(1, createDataKey('items.1'), 'doc' as DocumentId).serialize());
+      expect(index.dataKey).toBe('items.0');
+    });
+
+    it('should replace the data key of a text index and keep the rest', () => {
+      const segment = {
+        blockIndex: 1,
+        dataKey: createDataKey('items.0'),
+        textRange: [1, 2] as [number, number],
+        documentId: 'doc' as DocumentId,
+      };
+
+      expect(new TextIndex([segment]).withDataKey(createDataKey('items.1'))
+        .serialize())
+        .toBe(new TextIndex([{
+          ...segment,
+          dataKey: createDataKey('items.1'),
+        }]).serialize());
+    });
+
+    it('should throw for a composite text index', () => {
+      const segment = {
+        blockIndex: 1,
+        dataKey: createDataKey('text'),
+        textRange: [1, 2] as [number, number],
+      };
+
+      expect(() => new TextIndex([segment, segment]).withDataKey(createDataKey('other')))
+        .toThrow('withDataKey requires a single-segment TextIndex');
+    });
+  });
+
   describe('.withDocumentId()', () => {
     it('attaches documentId while preserving other fields', () => {
       const idx = Index.block(3);
@@ -609,6 +647,16 @@ describe('Index', () => {
       })
         .withBlockIndex(2)
         .resolve()).toThrow('DataIndex cannot be combined with pluginName');
+    });
+  });
+
+  describe('.parse() of an invalid data key', () => {
+    it.each([
+      '{"k":"data","b":0,"data":"items[0]"}',
+      '{"k":"text","b":0,"data":"items[0]","r":[0,0]}',
+      '{"k":"composite","segs":[{"b":0,"data":"text","r":[0,0]},{"b":0,"data":"items[0]","r":[0,0]}]}',
+    ])('should throw for %s', (serialized) => {
+      expect(() => Index.parse(serialized)).toThrow('brackets');
     });
   });
 });

@@ -72,6 +72,7 @@ classDiagram
     }
     class DataNodeAddedEvent {
       detail.data: BlockNodeDataSerializedValue
+      detail.isInitialization: boolean
     }
     class DataNodeRemovedEvent {
       detail.data: BlockNodeDataSerializedValue

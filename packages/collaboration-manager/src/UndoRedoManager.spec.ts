@@ -1,8 +1,9 @@
 import type { BlockIndex, DocumentId, TextIndex } from '@editorjs/sdk';
 import { createDataKey, createPluginDataName, Index } from '@editorjs/sdk';
-import { describe } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { Operation, OperationType } from './Operation.js';
 import { UndoRedoManager } from './UndoRedoManager.js';
+import { takeStep } from '../test/mocks/takeStep.js';
 
 const userId = 'user';
 
@@ -44,7 +45,7 @@ describe('UndoRedoManager', () => {
 
     manager.put(op);
 
-    const invertedOp = manager.undo();
+    const invertedOp = takeStep(manager, 'undo');
 
     expect(invertedOp).toEqual(op.inverse());
   });
@@ -52,13 +53,13 @@ describe('UndoRedoManager', () => {
   it('should return undefined on undo if there is no operations in stack', () => {
     const manager = new UndoRedoManager();
 
-    expect(manager.undo()).toBeUndefined();
+    expect(takeStep(manager, 'undo')).toBeUndefined();
   });
 
   it('should return undefined on redo if there is no operations in stack', () => {
     const manager = new UndoRedoManager();
 
-    expect(manager.redo()).toBeUndefined();
+    expect(takeStep(manager, 'redo')).toBeUndefined();
   });
 
   it('should return the original operation on redo', () => {
@@ -78,9 +79,9 @@ describe('UndoRedoManager', () => {
 
     manager.put(op);
 
-    manager.undo();
+    takeStep(manager, 'undo');
 
-    const result = manager.redo();
+    const result = takeStep(manager, 'redo');
 
     expect(result).toEqual(op);
   });
@@ -113,12 +114,124 @@ describe('UndoRedoManager', () => {
     );
 
     manager.put(op);
-    manager.undo();
+    takeStep(manager, 'undo');
     manager.put(newOp);
 
-    const result = manager.redo();
+    const result = takeStep(manager, 'redo');
 
     expect(result).toBeUndefined();
+  });
+
+  describe('recording', () => {
+    /**
+     * Time after which recorded changes become a step
+     */
+    const DEBOUNCE_TIMEOUT = 500;
+
+    const type = (position: number, text: string): Operation => new Operation(
+      OperationType.Insert,
+      Index.text([{
+        blockIndex: 0,
+        dataKey: createDataKey('text'),
+        textRange: [position, position],
+      }]),
+      { payload: text },
+      userId
+    );
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('should undo changes recorded one after another as one step', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(type(0, 'a'));
+      manager.record(type(1, 'b'));
+
+      const apply = jest.fn();
+
+      manager.undo(apply);
+
+      expect(apply.mock.calls).toEqual([[type(1, 'b').inverse()], [type(0, 'a').inverse()]]);
+      expect(takeStep(manager, 'undo')).toBeUndefined();
+    });
+
+    it('should start a new step after a delay', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(type(0, 'a'));
+      jest.advanceTimersByTime(DEBOUNCE_TIMEOUT);
+      manager.record(type(1, 'b'));
+
+      expect(takeStep(manager, 'undo')).toEqual(type(1, 'b').inverse());
+      expect(takeStep(manager, 'undo')).toEqual(type(0, 'a').inverse());
+    });
+
+    it('should start a new step after a remote change', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(type(0, 'a'));
+      manager.transformStacks(createOperation(1, 'remote'));
+      manager.record(type(1, 'b'));
+
+      expect(takeStep(manager, 'undo')).toEqual(type(1, 'b').inverse());
+      expect(takeStep(manager, 'undo')).toEqual(type(0, 'a').inverse());
+    });
+
+    it('should not record changes made while a step is applied', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(createOperation(0, 'first'));
+      manager.undo(operation => manager.record(operation));
+
+      expect(takeStep(manager, 'undo')).toBeUndefined();
+      expect(takeStep(manager, 'redo')).toEqual(createOperation(0, 'first'));
+    });
+
+    it('should record changes after a step has failed to apply', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(createOperation(0, 'first'));
+
+      expect(() => manager.undo(() => {
+        throw new Error('failed');
+      })).toThrow('failed');
+
+      manager.record(createOperation(0, 'second'));
+
+      expect(takeStep(manager, 'undo')).toEqual(createOperation(0, 'second').inverse());
+    });
+
+    it('should restore what an undone step has actually removed', () => {
+      const manager = new UndoRedoManager();
+
+      manager.record(createOperation(0, 'first'));
+      manager.undo(() => {
+        manager.record(createOperation(0, 'edited', OperationType.Delete));
+        /**
+         * A listener removes the block which has moved to the same index
+         */
+        manager.record(createOperation(0, 'next', OperationType.Delete));
+      });
+
+      expect(takeStep(manager, 'redo')).toEqual(createOperation(0, 'edited'));
+    });
+
+    it('should not put a step to the stack after it is destroyed', () => {
+      const manager = new UndoRedoManager();
+      const put = jest.spyOn(manager, 'put');
+
+      manager.record(type(0, 'a'));
+      manager.destroy();
+      jest.advanceTimersByTime(DEBOUNCE_TIMEOUT);
+
+      expect(put).not.toHaveBeenCalled();
+    });
   });
 
   describe('transform operations', () => {
@@ -130,8 +243,8 @@ describe('UndoRedoManager', () => {
 
       manager.transformStacks(createOperation(0, 'transform'));
 
-      expect((manager.undo()?.index as BlockIndex | undefined)?.blockIndex).toBe(2);
-      expect((manager.undo()?.index as BlockIndex | undefined)?.blockIndex).toBe(1);
+      expect((takeStep(manager, 'undo')?.index as BlockIndex | undefined)?.blockIndex).toBe(2);
+      expect((takeStep(manager, 'undo')?.index as BlockIndex | undefined)?.blockIndex).toBe(1);
     });
 
     it('should handle empty stacks during transformation', () => {
@@ -156,16 +269,16 @@ describe('UndoRedoManager', () => {
       manager.put(op3);
 
       // Move op3 and op2 to redo stack
-      manager.undo(); // undo op3
-      manager.undo(); // undo op2
+      takeStep(manager, 'undo'); // undo op3
+      takeStep(manager, 'undo'); // undo op2
 
       const transformingOp = createOperation(0, 'transform');
 
       manager.transformStacks(transformingOp);
 
       // Verify operations can be redone in correct order
-      const redoOp1 = manager.redo();
-      const redoOp2 = manager.redo();
+      const redoOp1 = takeStep(manager, 'redo');
+      const redoOp2 = takeStep(manager, 'redo');
 
       expect((redoOp1?.index as BlockIndex | undefined)?.blockIndex?.toString()).toBe('2'); // transformed op2
       expect((redoOp2?.index as BlockIndex | undefined)?.blockIndex?.toString()).toBe('3'); // transformed op3
@@ -205,7 +318,7 @@ describe('UndoRedoManager', () => {
 
       manager.transformStacks(remoteInsert);
 
-      const undone = manager.undo();
+      const undone = takeStep(manager, 'undo');
 
       expect(undone?.type).toBe(OperationType.Delete);
       /* eslint-disable @typescript-eslint/no-magic-numbers */
@@ -241,7 +354,7 @@ describe('UndoRedoManager', () => {
         'remote'
       ));
 
-      expect(manager.undo()).toBeUndefined();
+      expect(takeStep(manager, 'undo')).toBeUndefined();
     });
 
     it('should keep a plugin data entry for a key the collaborator did not touch', () => {
@@ -268,7 +381,7 @@ describe('UndoRedoManager', () => {
         'remote'
       ));
 
-      expect(manager.undo()?.type).toBe(OperationType.Modify);
+      expect(takeStep(manager, 'undo')?.type).toBe(OperationType.Modify);
     });
 
     it.each([
@@ -291,7 +404,7 @@ describe('UndoRedoManager', () => {
 
       manager.transformStacks(write('blue', 'green', 'remote'));
 
-      expect(manager.undo()).toBeUndefined();
+      expect(takeStep(manager, 'undo')).toBeUndefined();
     });
   });
 });

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
 import { createDataKey, createInlineToolData, createInlineToolName, createPluginDataName, EventType, Index } from '@editorjs/sdk';
 import { EditorJSModel } from '@editorjs/model';
-import { CoreEventType, type CoreConfig } from '@editorjs/sdk';
+import { type BlockNodeInit, CoreEventType, type CoreConfig, type DocumentId, type TextNodeSerialized } from '@editorjs/sdk';
 import { beforeAll, jest } from '@jest/globals';
 import { BatchedOperation } from './BatchedOperation.js';
 import { Operation, OperationType } from './Operation.js';
@@ -18,10 +18,19 @@ const config: CoreConfig = {
   documentId: documentId,
 };
 
-const remoteConfig: CoreConfig = {
-  userId: remoteUserId,
-  documentId: documentId,
-};
+/**
+ * Creates an operation of another user on the text of the first block
+ * @param type - operation type
+ * @param range - text range
+ * @param data - operation data
+ */
+function remoteOperation<T extends OperationType>(type: T, range: [number, number], data: ConstructorParameters<typeof Operation<T>>[2]): Operation<T> {
+  return new Operation(type, Index.text([{
+    blockIndex: 0,
+    dataKey: createDataKey('text'),
+    textRange: range,
+  }]).withDocumentId(documentId as DocumentId), data, remoteUserId);
+}
 
 describe('CollaborationManager', () => {
   beforeAll(() => {
@@ -401,17 +410,13 @@ describe('CollaborationManager', () => {
     it('should turn a plugin data change into a Modify operation instead of logging an unknown event', () => {
       const model = createModel();
       const { manager } = createManager(config as Required<CoreConfig>, model);
-      const transformSpy = jest.spyOn(UndoRedoManager.prototype, 'transformStacks');
+      const recordSpy = jest.spyOn(UndoRedoManager.prototype, 'record');
 
-      /**
-       * A change by another user takes the remote path, where the operation built from the event
-       * is handed to the undo/redo stacks — which is observable without a connected client.
-       */
-      model.updatePluginData('another-user', 0, pluginName, { visible: false });
+      model.updatePluginData(userId, 0, pluginName, { visible: false });
 
-      expect(transformSpy).toHaveBeenCalledTimes(1);
+      expect(recordSpy).toHaveBeenCalledTimes(1);
 
-      const operation = transformSpy.mock.calls[0][0];
+      const operation = recordSpy.mock.calls[0][0];
 
       expect(operation.type).toBe(OperationType.Modify);
       expect(operation.data).toEqual({
@@ -420,7 +425,7 @@ describe('CollaborationManager', () => {
       });
       expect(operation.index.serialize()).toContain('"k":"plugin"');
 
-      transformSpy.mockRestore();
+      recordSpy.mockRestore();
       manager.destroy();
     });
 
@@ -1202,7 +1207,7 @@ describe('CollaborationManager', () => {
       });
     });
 
-    it('should transform undo stack when remote user edits arrive through model events', () => {
+    it('should transform undo stack when remote user edits arrive', () => {
       const model = new EditorJSModel(userId, { identifier: documentId });
 
       model.initializeDocument({
@@ -1222,7 +1227,7 @@ describe('CollaborationManager', () => {
       model.insertText(userId, 0, createDataKey('text'), 'world', 0);
       jest.advanceTimersByTime(500);
 
-      model.insertText('remote-user', 0, createDataKey('text'), 'hello', 0);
+      collaborationManager.applyOperation(remoteOperation(OperationType.Insert, [0, 0], { payload: 'hello' }));
 
       collaborationManager.undo();
 
@@ -1259,7 +1264,6 @@ describe('CollaborationManager', () => {
       });
 
       const collaborationManager = createManager(config as Required<CoreConfig>, model).manager;
-      const remoteCollaborationManager = createManager(remoteConfig as Required<CoreConfig>, model).manager;
 
       // Char-by-char insert text 'hello' from local user
       const localText = 'hello';
@@ -1281,17 +1285,9 @@ describe('CollaborationManager', () => {
       }
 
       // Insert 'world' from remote user
-      const remoteIndex = Index.text([{
-        blockIndex: 0,
-        dataKey: createDataKey('text'),
-        textRange: [2, 2],
-      }]);
+      const remoteOp = remoteOperation(OperationType.Insert, [2, 2], { payload: 'world' });
 
-      const remoteOp = new Operation(OperationType.Insert, remoteIndex, {
-        payload: 'world',
-      }, remoteUserId);
-
-      remoteCollaborationManager.applyOperation(remoteOp);
+      collaborationManager.applyOperation(remoteOp);
 
       // Undo should remove only local operations because local char-by-char batched insert is not extended by remote insert
       collaborationManager.undo();
@@ -1329,7 +1325,6 @@ describe('CollaborationManager', () => {
       });
 
       const collaborationManager = createManager(config as Required<CoreConfig>, model).manager;
-      const remoteCollaborationManager = createManager(remoteConfig as Required<CoreConfig>, model).manager;
 
       // Isert line 'hello' from local user
       const localIndex = Index.text([{
@@ -1342,19 +1337,11 @@ describe('CollaborationManager', () => {
         payload: 'hello',
       }, userId);
 
-      // Create remote insert index
-      const remoteIndex = Index.text([{
-        blockIndex: 0,
-        dataKey: createDataKey('text'),
-        textRange: [2, 2],
-      }]);
-
-      const remoteOp = new Operation(OperationType.Insert, remoteIndex, {
-        payload: 'world',
-      }, remoteUserId);
+      // Insert 'world' from remote user
+      const remoteOp = remoteOperation(OperationType.Insert, [2, 2], { payload: 'world' });
 
       collaborationManager.applyOperation(localOp);
-      remoteCollaborationManager.applyOperation(remoteOp);
+      collaborationManager.applyOperation(remoteOp);
 
       // Undo should remove all of the text because local insert is extended by remote insert
       collaborationManager.undo();
@@ -1407,7 +1394,7 @@ describe('CollaborationManager', () => {
       collaborationManager.applyOperation(localOp);
 
       // Apply conflicting remote operation
-      model.removeText('other-user', 0, createDataKey('text'), 1, 7);
+      collaborationManager.applyOperation(remoteOperation(OperationType.Delete, [1, 7], { payload: 'nitial' }));
 
       // Verify the current batch was cleared by checking undo doesn't restore text
       collaborationManager.undo();
@@ -1479,7 +1466,7 @@ describe('CollaborationManager', () => {
 
       step(() => model.insertText(userId, 0, dataKey, 'a', 0));
       step(() => model.insertText(userId, 0, dataKey, 'b', 0));
-      model.insertText(remoteUserId, 0, dataKey, 'R', 1);
+      manager.applyOperation(remoteOperation(OperationType.Insert, [1, 1], { payload: 'R' }));
 
       expect(text()).toBe('bRa');
 
@@ -1488,7 +1475,7 @@ describe('CollaborationManager', () => {
       manager.undo();
       expect(text()).toBe('R');
 
-      model.insertText(remoteUserId, 0, dataKey, 'S', 1);
+      manager.applyOperation(remoteOperation(OperationType.Insert, [1, 1], { payload: 'S' }));
 
       manager.redo();
       manager.redo();
@@ -1499,7 +1486,7 @@ describe('CollaborationManager', () => {
       const { model, manager, step, text } = createEditor('abcd');
 
       step(() => [2, 1, 0].forEach(start => model.removeText(userId, 0, dataKey, start, start + 1)));
-      model.insertText(remoteUserId, 0, dataKey, 'Y', 0);
+      manager.applyOperation(remoteOperation(OperationType.Insert, [0, 0], { payload: 'Y' }));
 
       manager.undo();
 
@@ -1511,7 +1498,7 @@ describe('CollaborationManager', () => {
 
       step(() => model.insertText(userId, 0, dataKey, 'x', 3));
       step(() => model.insertText(userId, 0, dataKey, 'hello', 0));
-      model.removeText(remoteUserId, 0, dataKey, 1, 4);
+      manager.applyOperation(remoteOperation(OperationType.Delete, [1, 4], { payload: 'ell' }));
 
       expect(text()).toBe('hoabcx');
 
@@ -1525,7 +1512,7 @@ describe('CollaborationManager', () => {
       const { model, manager, step, type, text } = createEditor('');
 
       step(() => type('ab', 0));
-      model.removeText(remoteUserId, 0, dataKey, removed, removed + 1);
+      manager.applyOperation(remoteOperation(OperationType.Delete, [removed, removed + 1], { payload: 'ab'[removed] }));
 
       manager.undo();
 
@@ -1537,7 +1524,13 @@ describe('CollaborationManager', () => {
       const link = createInlineToolName('link');
 
       step(() => model.format(userId, 0, dataKey, link, 0, 5, createInlineToolData({ href: 'a.com' })));
-      model.format(remoteUserId, 0, dataKey, link, 0, 5, createInlineToolData({ href: 'b.com' }));
+      manager.applyOperation(remoteOperation(OperationType.Modify, [0, 5], {
+        payload: {
+          tool: link,
+          data: createInlineToolData({ href: 'b.com' }),
+        },
+        prevPayload: null,
+      }));
 
       manager.undo();
 
@@ -1554,7 +1547,13 @@ describe('CollaborationManager', () => {
       const link = createInlineToolName('link');
 
       step(() => model.format(userId, 0, dataKey, link, 0, 8, createInlineToolData({ href: 'a.com' })));
-      model.format(remoteUserId, 0, dataKey, link, 2, 5, createInlineToolData({ href: 'b.com' }));
+      manager.applyOperation(remoteOperation(OperationType.Modify, [2, 5], {
+        payload: {
+          tool: link,
+          data: createInlineToolData({ href: 'b.com' }),
+        },
+        prevPayload: null,
+      }));
 
       manager.undo();
 
@@ -1564,6 +1563,61 @@ describe('CollaborationManager', () => {
           data: { href: 'b.com' },
         }),
       ]);
+    });
+  });
+
+  describe('undo after the document is changed without an operation', () => {
+    const paragraph = (value: string): BlockNodeInit => ({
+      name: 'paragraph',
+      data: {
+        text: {
+          value,
+          $t: 't',
+        } as TextNodeSerialized,
+      },
+    });
+    const type = (model: EditorJSModel): void => model.insertText(userId, 0, createDataKey('text'), 'X', 0);
+    const addBlock = (model: EditorJSModel): void => model.addBlock(userId, paragraph('mine'), 0);
+
+    it.each<[string, (model: EditorJSModel) => void, (model: EditorJSModel) => void, string[]]>([
+      ['typed text and another document is rendered', type, model => model.initializeDocument({ blocks: [paragraph('other')] }), ['other']],
+      ['an added block and another document is rendered', addBlock, model => model.initializeDocument({ blocks: [paragraph('a'), paragraph('b')] }), ['a', 'b']],
+      ['typed text and the document is cleared', type, model => model.clearBlocks(), []],
+      ['typed text and another user adds a block through the API', type, model => model.addBlock(remoteUserId, paragraph('added'), 0), ['added', 'one']],
+    ])('should not touch the new content after %s', (_name, edit, change, expected) => {
+      const model = new EditorJSModel(userId, { identifier: documentId });
+
+      model.initializeDocument({ blocks: [paragraph('one')] });
+
+      const { manager } = createManager(config as Required<CoreConfig>, model);
+
+      edit(model);
+      change(model);
+      manager.undo();
+
+      expect(model.serialized.blocks.map(({ data }) => (data.text as TextNodeSerialized).value)).toEqual(expected);
+    });
+
+    it('should rebase the stacks once for a received operation, and again for later changes of its author, also if applying it failed', () => {
+      const model = new EditorJSModel(userId, { identifier: documentId });
+
+      model.initializeDocument({ blocks: [paragraph('one')] });
+
+      const { manager } = createManager(config as Required<CoreConfig>, model);
+      const transformStacks = jest.spyOn(UndoRedoManager.prototype, 'transformStacks');
+
+      manager.applyOperation(remoteOperation(OperationType.Insert, [0, 0], { payload: 'a' }));
+
+      expect(transformStacks).toHaveBeenCalledTimes(1);
+
+      expect(() => manager.applyOperation(remoteOperation(OperationType.Insert, [100, 100], { payload: 'a' }))).toThrow();
+
+      transformStacks.mockClear();
+      model.insertText(remoteUserId, 0, createDataKey('text'), 'b', 0);
+
+      expect(transformStacks).toHaveBeenCalledTimes(1);
+
+      transformStacks.mockRestore();
     });
   });
 

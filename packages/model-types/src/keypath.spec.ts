@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { get, has, insert, remove, set, renumberKeys } from './keypath';
+import { get, has, insert, remove, set, renumberKeys, hasPositions, isArrayPosition, isAtOrInside } from './keypath';
 
 describe('keypath util', () => {
   const value = 'value';
@@ -440,6 +440,104 @@ describe('keypath util', () => {
       const result = renumberKeys(['items.4.nested.value']);
 
       expect(result.get('items.4.nested.value')).toBe('items.0.nested.value');
+    });
+  });
+
+  describe('isArrayPosition()', () => {
+    it.each(['items.0', 'rows.2.cells.10', '3'])('should be true for %j', (key) => {
+      expect(isArrayPosition(key)).toBe(true);
+    });
+
+    it('should be true for a number', () => {
+      expect(isArrayPosition(1)).toBe(true);
+    });
+
+    it.each(['items', 'items.0.content', 'items.a1', 'items.1a', 'h1', 'items.-1', 'items.1.5e', ''])('should be false for %j', (key) => {
+      expect(isArrayPosition(key)).toBe(false);
+    });
+  });
+
+  describe.each(['', '-1', '1e0', 'name'])('segment "%s", which is not a position', (segment) => {
+    it('should be ignored in an array', () => {
+      const object: Record<string, any> = { items: ['a', 'b'] };
+
+      insert(object, `items.${segment}`, 'c');
+      remove(object, `items.${segment}`);
+
+      expect(object).toEqual({ items: ['a', 'b'] });
+    });
+
+    it('should create an object', () => {
+      const object: Record<string, any> = {};
+
+      set(object, `meta.${segment}`, 'a');
+
+      expect(object).toEqual({ meta: { [segment]: 'a' } });
+    });
+
+    it('should not be renumbered', () => {
+      expect(renumberKeys([`meta.${segment}`]).get(`meta.${segment}`)).toBe(`meta.${segment}`);
+    });
+  });
+
+  describe('keys of the prototype', () => {
+    it('should not reach Object.prototype', () => {
+      const data = {};
+
+      set(data, '__proto__.polluted', 'yes');
+
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      expect(Object.getPrototypeOf(data)).toBe(Object.prototype);
+      expect(get(data, '__proto__.polluted')).toBe('yes');
+
+      remove(data, '__proto__');
+
+      expect(has(data, '__proto__')).toBe(false);
+    });
+
+    it.each(['constructor', 'toString', '__proto__', 'meta.constructor'])('should be missing until they are set: %s', (key) => {
+      const data = { meta: {} };
+
+      expect(has(data, key)).toBe(false);
+
+      set(data, key, 'a');
+
+      expect(get(data, key)).toBe('a');
+    });
+
+    it('should be missing in null', () => {
+      expect(get({ meta: null }, 'meta.url')).toBeUndefined();
+    });
+  });
+
+  describe('isAtOrInside()', () => {
+    it.each(['meta', 'meta.url'])('should be true for %j', (key) => {
+      expect(isAtOrInside(key, 'meta')).toBe(true);
+    });
+
+    it.each(['metadata', 'met', 'info.meta'])('should be false for %j', (key) => {
+      expect(isAtOrInside(key, 'meta')).toBe(false);
+    });
+  });
+
+  describe('hasPositions()', () => {
+    it.each([[['a']], [{ items: ['a'] }], [{ meta: { rows: [{}] } }], [{
+      title: {
+        $t: 't',
+        value: 'a',
+      },
+    }]])('should be true for %j', (data) => {
+      expect(hasPositions(data)).toBe(true);
+    });
+
+    it.each([[[]], [{ items: [] }], ['a'], [null], [undefined], [{
+      $t: 't',
+      value: '',
+    }], [{
+      $t: 'v',
+      tags: ['a'],
+    }]])('should be false for %j', (data) => {
+      expect(hasPositions(data)).toBe(false);
     });
   });
 });

@@ -118,6 +118,24 @@ export class TextIndex extends IndexBase {
   }
 
   /**
+   * Returns a new single-segment TextIndex with the data key replaced.
+   * Throws if this is a composite (multi-segment) index.
+   * @param dataKey - updated data key
+   */
+  public withDataKey(dataKey: DataKey): TextIndex {
+    if (this.#segments.length !== 1) {
+      throw new Error('withDataKey requires a single-segment TextIndex');
+    }
+
+    return new TextIndex([
+      {
+        ...this.#segments[0],
+        dataKey,
+      },
+    ]);
+  }
+
+  /**
    * Returns a new TextIndex with the document id updated across all segments
    * @param documentId - updated document identifier
    */

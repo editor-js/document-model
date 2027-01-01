@@ -3,8 +3,10 @@ import 'reflect-metadata';
 import { inject, injectable } from 'inversify';
 import { EditorJSModel } from '@editorjs/model';
 import {
+  BlockIndex,
   CoreConfigValidated,
   CoreEventType,
+  DataNodeAddedEvent,
   EventAction,
   EventBus,
   EventPayloadBase,
@@ -183,7 +185,10 @@ export class UndoRedoManager {
         this.#model[event.action === EventAction.Removed ? 'insertData' : 'removeData'](
           event.userId,
           event.index,
-          event.data as string
+          /**
+           * Block events carry a single block, while the model inserts and removes lists of blocks
+           */
+          (event.index instanceof BlockIndex ? [event.data] : event.data) as string
         );
         break;
       case EventAction.Modified:
@@ -237,6 +242,13 @@ export class UndoRedoManager {
    */
   #handleEvent(e: ModelEvents): void {
     if (this.#isApplying) {
+      return;
+    }
+
+    /**
+     * Every client creates such nodes on its own: data of a new block, or defaults registered by tools. So they aren't changes of the user
+     */
+    if (e instanceof DataNodeAddedEvent && e.detail.isInitialization) {
       return;
     }
 

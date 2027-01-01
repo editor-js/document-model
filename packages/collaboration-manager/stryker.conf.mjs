@@ -21,6 +21,12 @@ const config = {
   testRunner: "jest",
   testRunner_comment:
     "Take a look at https://stryker-mutator.io/docs/stryker-js/jest-runner for information about the jest plugin.",
+  /*
+   * Jest ignores test/mocks, so it can't tell that specs which create the manager with a mock are related to the source
+   */
+  jest: {
+    enableFindRelatedTests: false,
+  },
   coverageAnalysis: "perTest",
   tsconfigFile: "tsconfig.json",
   checkers: ["typescript"],

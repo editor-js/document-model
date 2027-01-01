@@ -1,3 +1,52 @@
+import { BlockChildType, NODE_TYPE_HIDDEN_PROP } from './BlockChildType.js';
+
+/**
+ * Returns an own member of an object or an array. Inherited ones aren't data: a key like `__proto__` would lead to the prototype shared by
+ * all objects, and `constructor` or a getter of a node would look like existing data
+ * @param data - object to get the member of
+ * @param key - name of the member
+ */
+function getOwn(data: unknown, key: string): unknown {
+  if (data === undefined || data === null || !Object.prototype.hasOwnProperty.call(data, key)) {
+    return undefined;
+  }
+
+  return (data as Record<string, unknown>)[key];
+}
+
+/**
+ * Sets an own member of an object or an array
+ * @param data - object to set the member of
+ * @param key - name of the member
+ * @param value - what the member will hold
+ */
+function setOwn(data: Record<string, unknown>, key: string, value: unknown): void {
+  /**
+   * Assigning `__proto__` changes the prototype of the object instead of adding a member
+   */
+  if (key === '__proto__') {
+    Object.defineProperty(data, key, {
+      value,
+      configurable: true,
+      enumerable: true,
+      writable: true,
+    });
+
+    return;
+  }
+
+  data[key] = value;
+}
+
+/**
+ * Checks if the last segment of the keypath is a position in an array.
+ * Object members can't be told from array elements by the key, so members with digit-only names aren't supported
+ * @param key - keypath to check
+ */
+function isArrayPosition(key: string | number): boolean {
+  return /(^|\.)\d+$/.test(String(key));
+}
+
 /**
  * Get value from object by keypath
  * @param data - object to get value from
@@ -12,11 +61,13 @@ function get<T = unknown>(data: Record<string | number | symbol, any>, keys: str
     return data as T;
   }
 
-  if (data[key] === undefined) {
+  const member = getOwn(data, key);
+
+  if (member === undefined) {
     return undefined;
   }
 
-  return get(data[key] as Record<string, unknown>, parsedKeys);
+  return get(member as Record<string, unknown>, parsedKeys);
 }
 
 /**
@@ -35,16 +86,16 @@ function set<T = unknown>(data: Record<string | number | symbol, any>, keys: str
   }
 
   if (parsedKeys.length === 0) {
-    data[key] = value;
+    setOwn(data, key, value);
 
     return;
   }
 
-  if (data[key] === undefined) {
-    data[key] = !isNaN(Number(parsedKeys[0])) ? [] : {};
+  if (getOwn(data, key) === undefined) {
+    setOwn(data, key, isArrayPosition(parsedKeys[0]) ? [] : {});
   }
 
-  set(data[key] as Record<string, unknown>, parsedKeys, value);
+  set(getOwn(data, key) as Record<string, unknown>, parsedKeys, value);
 }
 
 /**
@@ -80,13 +131,11 @@ function insert<T = unknown>(data: Record<string | number | symbol, any>, keys: 
     return;
   }
 
-  const index = Number(lastKey);
-
-  if (!Number.isInteger(index) || index < 0) {
+  if (!isArrayPosition(lastKey)) {
     return;
   }
 
-  parent.splice(index, 0, value);
+  parent.splice(Number(lastKey), 0, value);
 }
 
 /**
@@ -114,13 +163,11 @@ function remove(data: Record<string | number | symbol, any>, keys: string | stri
   }
 
   if (Array.isArray(parent)) {
-    const index = Number(lastKey);
-
-    if (!Number.isInteger(index) || index < 0) {
+    if (!isArrayPosition(lastKey)) {
       return;
     }
 
-    parent.splice(index, 1);
+    parent.splice(Number(lastKey), 1);
   } else {
     delete parent[lastKey];
   }
@@ -142,7 +189,7 @@ function renumberKeys(keys: string[]): Map<string, string> {
 
   for (const key of keys) {
     const segments = key.split('.');
-    const numericIdx = segments.findIndex(s => !isNaN(Number(s)) && s !== '');
+    const numericIdx = segments.findIndex(isArrayPosition);
 
     if (numericIdx !== -1) {
       const prefix = segments.slice(0, numericIdx).join('.');
@@ -159,7 +206,7 @@ function renumberKeys(keys: string[]): Map<string, string> {
 
   for (const key of keys) {
     const segments = key.split('.');
-    const numericIdx = segments.findIndex(s => !isNaN(Number(s)) && s !== '');
+    const numericIdx = segments.findIndex(isArrayPosition);
 
     if (numericIdx !== -1) {
       const prefix = segments.slice(0, numericIdx).join('.');
@@ -181,4 +228,30 @@ function renumberKeys(keys: string[]): Map<string, string> {
   return result;
 }
 
-export { get, set, has, insert, remove, renumberKeys };
+/**
+ * Checks if serialized data holds something addressed by a position: elements of an array, or characters of a text.
+ * An array inside of a value node is a single value, so it doesn't count
+ * @param data - serialized data to check
+ */
+function hasPositions(data: unknown): boolean {
+  if (typeof data !== 'object' || data === null) {
+    return false;
+  }
+
+  if (NODE_TYPE_HIDDEN_PROP in data) {
+    return data[NODE_TYPE_HIDDEN_PROP] === BlockChildType.Text && (data as Record<string, unknown>).value !== '';
+  }
+
+  return Array.isArray(data) ? data.length > 0 : Object.values(data).some(hasPositions);
+}
+
+/**
+ * Checks if a key is the passed key, or is inside of it
+ * @param key - keypath to check
+ * @param parent - keypath which can hold it
+ */
+function isAtOrInside(key: string | number, parent: string): boolean {
+  return key === parent || String(key).startsWith(`${parent}.`);
+}
+
+export { get, set, has, insert, remove, renumberKeys, isArrayPosition, isAtOrInside, hasPositions };

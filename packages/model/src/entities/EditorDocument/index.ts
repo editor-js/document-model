@@ -17,9 +17,6 @@ import {
   type Properties,
   type InlineToolData,
   type InlineToolName,
-  type PluginDataEvents,
-  type TextNodeEvents,
-  type ValueNodeEvents,
   type EditorDocumentSerialized,
   type PluginDataName,
   type BlockNodeDataSerializedValue,
@@ -36,8 +33,8 @@ import {
   BlockRemovedEvent,
   PropertyModifiedEvent
 } from '@editorjs/model-types';
-import type { Constructor } from '../../utils/types.js';
 import { BaseDocumentEvent, type ModifiedEventData, type TextFormattedEventData, type TextUnformattedEventData } from '@editorjs/model-types';
+import { validateDataKeys } from '../../utils/validateDataKeys.js';
 import { BlockAlreadyExistsError } from './errors/BlockAlreadyExistsError.js';
 
 export type * from './types/index.js';
@@ -97,8 +94,11 @@ export class EditorDocument extends EventBus {
   /**
    * Initializes EditorDocument with passed blocks
    * @param document - document serialized data
+   * @throws {Error} if some data key isn't valid. The current document stays as it is
    */
   public initialize(document: Partial<Omit<EditorDocumentSerialized, 'blocks'>> & { blocks: BlockNodeInit[] }): void {
+    document.blocks.forEach(({ data }) => validateDataKeys(data));
+
     this.clear();
 
     if (document.identifier !== undefined) {
@@ -228,13 +228,14 @@ export class EditorDocument extends EventBus {
    * @param blockIndexOrId - block index or block id
    * @param key - key for the node
    * @param data - initial data of the node
+   * @param isInitialization - true if the data is a default every client creates on its own
    */
-  public createDataNode(blockIndexOrId: BlockIndexOrId, key: DataKey | string, data: BlockNodeDataSerializedValue): void {
+  public createDataNode(blockIndexOrId: BlockIndexOrId, key: DataKey | string, data: BlockNodeDataSerializedValue, isInitialization = false): void {
     const resolvedIndex = this.resolveBlockIndex(blockIndexOrId);
 
     this.#checkIndexOutOfBounds(resolvedIndex, this.length - 1);
 
-    this.#children[resolvedIndex].createDataNode(createDataKey(key), data);
+    this.#children[resolvedIndex].createDataNode(createDataKey(key), data, isInitialization);
   }
 
   /**
@@ -450,8 +451,9 @@ export class EditorDocument extends EventBus {
 
   /**
    * Inserts data to the specified index
+   * Data inserted at a key which already holds something replaces it, unless it is an array element or the data is the same
    * @param index - index to insert data
-   * @param data - data to insert (text or blocks)
+   * @param data - data to insert (text, blocks or a data node)
    */
   public insertData(index: Index, data: string | BlockNodeInit[] | BlockNodeDataSerializedValue): void {
     switch (true) {
@@ -464,7 +466,7 @@ export class EditorDocument extends EventBus {
         this.insertText(index.blockIndex!, index.dataKey!, data as string, index.textRange![0]);
         break;
       case index instanceof DataIndex:
-        this.createDataNode(index.blockIndex, index.dataKey, data);
+        this.getBlock(index.blockIndex).putDataNode(index.dataKey, data);
         break;
       case index instanceof BlockIndex:
         (data as BlockNodeSerialized[])
@@ -503,6 +505,7 @@ export class EditorDocument extends EventBus {
 
   /**
    * Modifies data for the specific index
+   * A value set at a key which holds something other than a value replaces it
    * @param index - index of data to modify
    * @param data - data to modify (includes current and previous values)
    */
@@ -521,6 +524,11 @@ export class EditorDocument extends EventBus {
         this.unformat(index.blockIndex!, index.dataKey!, (data.previous as TextUnformattedEventData).tool, index.textRange![0], index.textRange![1]);
       }
     }
+
+    if (index instanceof DataIndex) {
+      this.getBlock(index.blockIndex).putValue(index.dataKey, data.value);
+    }
+
     if (index instanceof PluginDataIndex) {
       this.updatePluginData(index.blockIndex, index.pluginName, { [index.pluginKey]: data.value });
     }
@@ -577,12 +585,7 @@ export class EditorDocument extends EventBus {
         .withDocumentId(this.identifier)
         .resolve();
 
-      this.dispatchEvent(
-        new (event.constructor as Constructor<TextNodeEvents | ValueNodeEvents | PluginDataEvents>)(
-          completeIndex,
-          event.detail.data
-        )
-      );
+      this.dispatchEvent(event.withIndex(completeIndex));
     });
   }
 

@@ -32,24 +32,24 @@ sequenceDiagram
   OTServer-->>OTClient: Ack(userId, rev)
 
   %% ── Batch & undo stack ───────────────────────────
-  CollaborationManager->>CollaborationManager: create/grow BatchedOperation, reset debounce timer
-  Note over CollaborationManager: debounce timeout fires (or incompatible op / remote op received)
-  CollaborationManager->>UndoRedoManager: put(currentBatch)
+  CollaborationManager->>UndoRedoManager: record(operation)
+  UndoRedoManager->>UndoRedoManager: create/grow BatchedOperation, reset debounce timer
+  Note over UndoRedoManager: debounce timeout fires (or incompatible op / remote op received) → batch moves to undo stack
 
   %% ── Remote edit → local model ────────────────────
   RemoteUser->>OTServer: Operation(type, index, payload, userId, rev)
   OTServer-->>OTClient: Operation(type, index, payload, userId, rev)
   OTClient->>OTClient: transform against pending operations and rebase them (OT)
   OTClient->>CollaborationManager: onRemoteOperation(transformedOp)
+  CollaborationManager->>UndoRedoManager: transformStacks(transformedOp)
   CollaborationManager->>EditorJSModel: insertData, removeData, modifyData
 
   %% ── Undo ─────────────────────────────────────────
   LocalUser->>CollaborationManager: undo()
-  Note over CollaborationManager: #35;putBatchToUndo() — flush currentBatch
-  CollaborationManager->>UndoRedoManager: put(currentBatch)
-  CollaborationManager->>UndoRedoManager: undo()
-  UndoRedoManager-->>CollaborationManager: invertedOperation
-  CollaborationManager->>EditorJSModel: applyOperation(invertedOperation)
+  CollaborationManager->>UndoRedoManager: undo(apply)
+  UndoRedoManager->>UndoRedoManager: flush the current batch, pop the last step and invert it
+  UndoRedoManager->>CollaborationManager: apply(invertedOperation)
+  CollaborationManager->>EditorJSModel: insertData, removeData, modifyData
 
   %% ══════════════════════════════════════════════════
   %% Operational Transformation: concurrent edit scenario
@@ -80,6 +80,7 @@ sequenceDiagram
     OTClient->>OTClient: Op-B' = Op-B.transform(Op-A, againstIsLater)
 
     OTClient->>CollaborationManager: onRemoteOperation(Op-B')
+    CollaborationManager->>UndoRedoManager: transformStacks(Op-B')
     CollaborationManager->>EditorJSModel: insertData at pos 3 (Op-B')
 
     OTServer->>OTServer: transform Op-A against Op-B, apply, revision becomes N+2

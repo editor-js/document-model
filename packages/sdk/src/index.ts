@@ -85,7 +85,7 @@ export * from './entities/index.js';
 export * from './tools/index.js';
 export type * from './api/index.js';
 export { matchKeyboardShortcut } from './utils/keyboardShortcut.js';
-export { get, set, has, insert, remove, renumberKeys } from './utils/keypath.js';
+export { get, set, has, insert, remove, renumberKeys, isArrayPosition, isAtOrInside } from './utils/keypath.js';
 export type {
   Nominal,
   BlockId,
@@ -94,6 +94,8 @@ export type {
   BlockData,
   BlockNodeInit,
   BlockNodeSerialized,
+  BlockNodeDataSerialized,
+  BlockNodeDataSerializedValue,
   BlockToolName,
   PluginDataName,
   PluginDataSerialized,

@@ -100,9 +100,11 @@ export abstract class BlockToolAdapter extends EventTarget {
   }
 
   /**
-   * Creates data node for the text input key
+   * Creates data node for the text input key.
+   * If the key is missing, KeyAddedEvent is dispatched before the method returns, also when it is called in the constructor of the tool.
+   * A registered key isn't sent to other users or recorded for undo, because tools of all clients register it on their own.
    * @param key - input key within the block
-   * @param initialData - optional initial data for the block
+   * @param initialData - optional initial data for the block. Its text must be empty if the key is missing: put initial text in the data of the block
    */
   public registerTextInputKey<Data extends TextNodeSerialized = TextNodeSerialized>(key: string, initialData?: Pick<Data, 'value'> & Partial<Data>): void {
     const data: TextNodeSerialized = {
@@ -115,9 +117,12 @@ export abstract class BlockToolAdapter extends EventTarget {
   }
 
   /**
-   * Creates data node for the value key. Returns an update function which could be called to update value in the model
+   * Creates data node for the value key. Returns an update function which could be called to update value in the model.
+   * If the key is missing, KeyAddedEvent is dispatched before the method returns, also when it is called in the constructor of the tool.
+   * A registered key isn't sent to other users or recorded for undo, because tools of all clients register it on their own.
+   * So pass only a default here, and set what the user enters with the returned function
    * @param key - value key within the block
-   * @param initialData - optional initial data for the value
+   * @param initialData - optional default of the value
    */
   public registerValueKey<V = unknown>(key: string, initialData?: ValueSerialized<V>): (newValue: V) => void {
     this.#createDataNode(key, initialData);
@@ -150,15 +155,15 @@ export abstract class BlockToolAdapter extends EventTarget {
   }
 
   /**
-   * Creates data node in the model
+   * Creates data node in the model. It is marked as a default, so it is neither sent nor recorded
    * @param key - key of the node
    * @param initialData - optional initial data for the node
    * @example
-   * // Register a text input key with initial content
-   * this.#createDataNode(createDataKey('content'), { $t: 't', value: 'Hello', fragments: [] });
+   * // Register a text input key
+   * this.#createDataNode(createDataKey('content'), { $t: 't', value: '', fragments: [] });
    *
-   * // Register a value key in an array (e.g. for items[0].content)
-   * this.#createDataNode(createDataKey('items[0].content'), { $t: 'v', value: 'Item text' });
+   * // Register a value key in an existing element of an array
+   * this.#createDataNode(createDataKey('items.0.checked'), { $t: 'v', value: false });
    */
   #createDataNode<V = unknown>(key: string, initialData?: TextNodeSerialized | ValueSerialized<V>): void {
     if (this.#api.blocks.getData({
@@ -172,6 +177,7 @@ export abstract class BlockToolAdapter extends EventTarget {
       block: this.blockId,
       key,
       initialData,
+      isInitialization: true,
     });
   }
 
