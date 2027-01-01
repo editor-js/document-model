@@ -51,6 +51,14 @@ export class DataIndex extends IndexBase {
   }
 
   /**
+   * Returns a new DataIndex with the data key replaced
+   * @param dataKey - updated data key
+   */
+  public withDataKey(dataKey: DataKey): DataIndex {
+    return new DataIndex(this.#blockIndex, dataKey, this.#documentId);
+  }
+
+  /**
    * @param documentId - updated document identifier
    */
   public override withDocumentId(documentId: DocumentId): DataIndex {

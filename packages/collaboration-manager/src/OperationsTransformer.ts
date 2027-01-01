@@ -1,4 +1,4 @@
-import { BlockIndex, DataIndex, PluginDataIndex, TextIndex } from '@editorjs/sdk';
+import { BlockIndex, createDataKey, DataIndex, isArrayPosition, isAtOrInside, PluginDataIndex, TextIndex } from '@editorjs/sdk';
 import type { TextRange } from '@editorjs/sdk';
 import type { InsertOrDeleteOperationData, ModifyOperationData } from './Operation.js';
 import { BatchedOperation, Operation, OperationType } from './Operation.js';
@@ -53,6 +53,9 @@ export class OperationsTransformer {
    *
    * 4. Against operation is a text operation and current operation is also a text operation
    * - check if againstOp affects current operation and update operation's text index
+   *
+   * 5. Against operation is a data operation and current operation is a data or a text operation
+   * - check if againstOp affects current operation, update operation's data key or cancel the operation
    * @param operation - operation to be transformed
    * @param againstOp - operation against which the current operation should be transformed
    * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
@@ -60,6 +63,10 @@ export class OperationsTransformer {
    */
   #applyTransformation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
     const againstIndex = againstOp.index;
+
+    if (this.#isEmptyInsertOverData(operation, againstOp)) {
+      return this.#createNeutral(operation);
+    }
 
     switch (true) {
       case (againstIndex instanceof BlockIndex):
@@ -265,7 +272,7 @@ export class OperationsTransformer {
   /**
    * Method that transforms operation against a plugin data operation
    *
-   * Cases, mirroring #transformAgainstDataOperation: a plugin data operation modifies one key of
+   * Cases: a plugin data operation modifies one key of
    * one plugin's per-block data, so it can only ever conflict with another write to that same
    * key, and can never shift an operation's position.
    * 1. Operation is not a plugin data operation
@@ -307,42 +314,230 @@ export class OperationsTransformer {
   }
 
   /**
-   * Method that transforms operation against data (value) operation
+   * Checks if the operation inserts a node without data outside of an array, as creating a key without data does.
+   * Such a key counts as missing, so the operation has nothing to win a conflict with
+   * @param operation - operation to check
+   */
+  #isEmptyInsert(operation: Operation<OperationType>): boolean {
+    const { type, index, data } = operation;
+
+    return type === OperationType.Insert
+      && index instanceof DataIndex
+      && !isArrayPosition(index.dataKey)
+      && (data as InsertOrDeleteOperationData).payload.length === 0;
+  }
+
+  /**
+   * Checks if the operation inserts a node without data at a key where againstOp has written something, or inside of which it has.
+   * The order doesn't matter: the empty node would erase the data
+   * @param operation - Operation to be transformed
+   * @param againstOp - Operation against which the current operation should be transformed
+   */
+  #isEmptyInsertOverData(operation: Operation<OperationType>, againstOp: Operation<OperationType>): boolean {
+    const { index: againstIndex } = againstOp;
+
+    if (!this.#isEmptyInsert(operation) || !(againstIndex instanceof DataIndex || againstIndex instanceof TextIndex)) {
+      return false;
+    }
+
+    const index = operation.index as DataIndex;
+    const isWrite = againstIndex instanceof TextIndex || (againstOp.type !== OperationType.Delete && !this.#isEmptyInsert(againstOp));
+
+    return isWrite && index.blockIndex === againstIndex.blockIndex && isAtOrInside(String(againstIndex.dataKey), String(index.dataKey));
+  }
+
+  /**
+   * Method that transforms operation against data operation
    *
    * Cases:
-   * 1. Operation is not a data operation
-   * - Return copy of the current operation, text and block operations are not affected by data operations
-   * 2. Operation that change different data keys or different block index
-   * - Return copy of the current operation
-   * 3. Operation that change the same data key and block index
-   * - Only the later write should survive, so return Neutral operation if againstOp is later, and copy of the current operation otherwise
+   * 1. Operation is not a data or text operation, or it is in another block
+   * - Return copy of the current operation, block and plugin data operations are not affected by data operations
+   *
+   * 2. Against operation inserts or deletes an array element
+   * - It acts on positions, so keys of operations in the same array can shift
+   *
+   * 3. Against operation inserts or deletes an object member, or modifies a value
+   * - It acts on what the key holds, so it conflicts with operations at the same key and under it
    * @param operation - Operation to be transformed
    * @param againstOp - Operation against which the current operation should be transformed
    * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
-   * @returns new transformedoperation
+   * @returns new transformed operation
    */
   #transformAgainstDataOperation<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
-    const index = operation.index;
+    const { index } = operation;
+    const againstIndex = againstOp.index as DataIndex;
 
-    // Cover case 1
-    if (!(index instanceof DataIndex)) {
+    /**
+     * Cover case 1
+     */
+    if (!(index instanceof DataIndex || index instanceof TextIndex) || index.blockIndex !== againstIndex.blockIndex) {
       return Operation.from(operation);
     }
 
-    const againstDataIndex = againstOp.index as DataIndex;
+    /**
+     * Cover case 2
+     */
+    if (againstOp.type !== OperationType.Modify && isArrayPosition(againstIndex.dataKey)) {
+      return this.#transformAgainstArrayElement(operation, againstOp, againstIsLater);
+    }
 
-    // Cover case 2
-    if (index.blockIndex !== againstDataIndex.blockIndex || index.dataKey !== againstDataIndex.dataKey) {
+    /**
+     * Cover case 3
+     */
+    return this.#transformAgainstDataAtKey(operation, againstOp, againstIsLater);
+  }
+
+  /**
+   * Method that transforms data or text operation against inserting or deleting an array element in the same block
+   *
+   * Cases:
+   * 1. Operation is outside of the array, or in an element before the againstOp one
+   * - Return copy of the current operation
+   *
+   * 2. Both operations insert an element at the same position
+   * - The later one shifts, so the current operation keeps its position if againstOp is later
+   *
+   * 3. Against operation is an Insert operation
+   * - Move the current operation to the next element, including one at the same position: its element has moved
+   *
+   * 4. Against operation is a Delete operation
+   * - Operation is in the deleted element — return Neutral operation, except for an Insert at the same position: the inserted element doesn't
+   * belong to the deleted one, so return copy of the current operation
+   * - Operation is in an element after the deleted one — move it to the previous element
+   * @param operation - Operation to be transformed
+   * @param againstOp - Insert or Delete operation at a position of an array
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
+   * @returns new transformed operation
+   */
+  #transformAgainstArrayElement<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
+    const index = operation.index as DataIndex | TextIndex;
+    const segments = String(index.dataKey).split('.');
+    const arrayKey = String((againstOp.index as DataIndex).dataKey).split('.');
+    const againstPosition = Number(arrayKey.pop());
+
+    const isInArray = segments.length > arrayKey.length
+      && arrayKey.every((segment, i) => segment === segments[i])
+      && isArrayPosition(segments[arrayKey.length]);
+    const position = Number(segments[arrayKey.length]);
+
+    /**
+     * Cover case 1
+     */
+    if (!isInArray || position < againstPosition) {
       return Operation.from(operation);
     }
 
-    // Cover case 3.1
-    if (againstIsLater) {
+    const isInsertAtSamePosition = position === againstPosition
+      && segments.length === arrayKey.length + 1
+      && operation.type === OperationType.Insert
+      && index instanceof DataIndex;
+
+    const isInsert = againstOp.type === OperationType.Insert;
+
+    /**
+     * Cover case 2 and the exception of case 4
+     */
+    if (isInsertAtSamePosition && (againstIsLater || !isInsert)) {
+      return Operation.from(operation);
+    }
+
+    /**
+     * Cover case 4
+     */
+    if (!isInsert && position === againstPosition) {
       return this.#createNeutral(operation);
     }
 
-    // Cover case 3.2
-    return Operation.from(operation);
+    /**
+     * Cover cases 3 and 4
+     */
+    const newOp = Operation.from(operation);
+
+    segments[arrayKey.length] = String(position + (isInsert ? 1 : -1));
+    newOp.index = index.withDataKey(createDataKey(segments.join('.')));
+
+    return newOp;
+  }
+
+  /**
+   * Method that transforms data or text operation against writing or deleting the data at a key in the same block
+   *
+   * A write replaces everything at its key. It is either a Modify operation, or an Insert operation outside of an array.
+   * An Insert without data replaces nothing: operations at its key and under it are returned unchanged, except for another such Insert
+   * and a Delete at its key, which follow the cases below
+   *
+   * Cases:
+   * 1. Operation is under the key of the againstOp
+   * - Its data is replaced or deleted, so return Neutral operation whatever the order
+   *
+   * 2. Operation is not at the same key
+   * - Return copy of the current operation. If it is above the againstOp key, it replaces or deletes what againstOp has changed
+   *
+   * 3. Operation is a write at the same key
+   * - Against another write only the later one should survive, so return Neutral operation if againstOp is later
+   * - Against a Delete return copy of the current operation, it creates the data again
+   *
+   * 4. Operation inserts or deletes an array element at the same key
+   * - Against operation has modified the element, not its position, so return copy of the current operation
+   *
+   * 5. Operation is a Delete or a text operation at the same key
+   * - Data it applies to is replaced or deleted, so return Neutral operation whatever the order
+   * @param operation - Operation to be transformed
+   * @param againstOp - Modify operation, or Insert or Delete operation outside of an array
+   * @param againstIsLater - true if againstOp comes after the current operation, false if it comes before
+   * @returns new transformed operation
+   */
+  #transformAgainstDataAtKey<T extends OperationType>(operation: Operation<T>, againstOp: Operation<OperationType>, againstIsLater: boolean): Operation<T> | Operation<OperationType.Neutral> {
+    const index = operation.index as DataIndex | TextIndex;
+    const key = String(index.dataKey);
+    const againstKey = String((againstOp.index as DataIndex).dataKey);
+    const isDeleteAtKey = index instanceof DataIndex && operation.type === OperationType.Delete && key === againstKey;
+
+    if (this.#isEmptyInsert(againstOp) && !this.#isEmptyInsert(operation) && !isDeleteAtKey) {
+      return Operation.from(operation);
+    }
+
+    /**
+     * Cover case 1
+     */
+    if (key.startsWith(`${againstKey}.`)) {
+      return this.#createNeutral(operation);
+    }
+
+    /**
+     * Cover case 2
+     */
+    if (key !== againstKey) {
+      return Operation.from(operation);
+    }
+
+    /**
+     * Formatting is a Modify operation too, but it changes the text and doesn't replace it
+     */
+    const isTextOperation = index instanceof TextIndex;
+    const isArrayOperation = operation.type !== OperationType.Modify && isArrayPosition(key);
+    const isWrite = !isTextOperation && !isArrayOperation && operation.type !== OperationType.Delete;
+
+    /**
+     * Cover case 3
+     */
+    if (isWrite) {
+      return againstIsLater && againstOp.type !== OperationType.Delete
+        ? this.#createNeutral(operation)
+        : Operation.from(operation);
+    }
+
+    /**
+     * Cover case 4
+     */
+    if (!isTextOperation && isArrayOperation) {
+      return Operation.from(operation);
+    }
+
+    /**
+     * Cover case 5
+     */
+    return this.#createNeutral(operation);
   }
 
   /**

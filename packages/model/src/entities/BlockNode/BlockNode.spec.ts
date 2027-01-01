@@ -503,7 +503,7 @@ describe('BlockNode', () => {
       expect(blockNode.data[key]).toBeInstanceOf(TextNode);
     });
 
-    it('should emit DataNodeAddedEvent', async () => {
+    it('should emit DataNodeAddedEvent synchronously', () => {
       const blockNodeName = createBlockToolName('paragraph');
 
       const blockNode = new BlockNode({
@@ -524,22 +524,22 @@ describe('BlockNode', () => {
 
       blockNode.createDataNode(key, value);
 
-      // createDataNode dispatches the event inside a queueMicrotask, flush
-      // microtasks before asserting that the listener was called.
-      await Promise.resolve();
-
       expect(listener).toHaveBeenCalledWith(expect.objectContaining({
         detail: {
           action: EventAction.Added,
           index: expect.objectContaining({ dataKey: key }),
           data: value,
+          isInitialization: false,
         },
       }));
     });
 
     it('should throw an error if key already exists', () => {
       const key = createDataKey('url');
-      const value = 'https://editorjs.io';
+      const value = {
+        $t: 't',
+        value: 'https://editorjs.io',
+      };
       const blockNode = createBlockNodeWithData({ [key]: value });
 
       const currentNode = blockNode.data[key];
@@ -608,7 +608,14 @@ describe('BlockNode', () => {
     });
 
     it('should throw an error if a nested key already exists', () => {
-      const blockNode = createBlockNodeWithData({ meta: { url: 'editorjs.io' } });
+      const blockNode = createBlockNodeWithData({
+        meta: {
+          url: {
+            $t: 't',
+            value: 'editorjs.io',
+          },
+        },
+      });
       const key = createDataKey('meta.url');
       const existingNode = get(blockNode.data, 'meta.url');
 
@@ -618,7 +625,7 @@ describe('BlockNode', () => {
       expect(get(blockNode.data, 'meta.url')).toStrictEqual(existingNode);
     });
 
-    it('should emit DataNodeAddedEvent with nested dataKey', async () => {
+    it('should emit DataNodeAddedEvent with nested dataKey', () => {
       const blockNode = createBlockNodeWithData({});
       const key = createDataKey('meta.url');
       const value = 'https://editorjs.io';
@@ -627,8 +634,6 @@ describe('BlockNode', () => {
       blockNode.addEventListener(EventType.Changed, listener);
 
       blockNode.createDataNode(key, value);
-
-      await Promise.resolve();
 
       expect(listener).toHaveBeenCalledWith(expect.objectContaining({
         detail: expect.objectContaining({

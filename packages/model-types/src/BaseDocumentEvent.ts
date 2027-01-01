@@ -52,4 +52,18 @@ export class BaseDocumentEvent<Action extends EventAction, Data = unknown, I ext
       },
     });
   }
+
+  /**
+   * Returns an event of the same class with another index and the same action and data.
+   * Used to re-dispatch an event of a child with the index known to its parent.
+   *
+   * Classes with their own detail fields or constructor parameters override this method to keep them
+   * @param index - index of the new event
+   * @param userId - user identifier, the event's own one by default
+   */
+  public withIndex(index: IndexBase, userId: string | number = this.detail.userId): this {
+    const EventClass = this.constructor as new (index: IndexBase, data: Data, userId: string | number) => this;
+
+    return new EventClass(index, this.detail.data, userId);
+  }
 }

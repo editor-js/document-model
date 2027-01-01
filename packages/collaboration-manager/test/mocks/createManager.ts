@@ -6,7 +6,7 @@ import { CollaborationManager } from '../../src/CollaborationManager.js';
 interface EditorModel {
   serialized: EditorDocumentSerialized;
   addEventListener(type: string, callback: (event: ModelEvents) => void): void;
-  removeEventListener(type: string, callback: (event: ModelEvents) => void): void;
+  removeEventListener(type: string, callback: EventListener): void;
   insertData(userId: string | number | undefined, index: Index, data: unknown): void;
   removeData(userId: string | number | undefined, index: Index, data: unknown): void;
   modifyData(userId: string | number | undefined, index: Index, data: unknown): void;
@@ -24,7 +24,7 @@ function createMockDocumentAPI(model: EditorModel): DocumentAPI {
     onUpdate(callback: (event: ModelEvents) => void): () => void {
       model.addEventListener(EventType.Changed, callback);
 
-      return () => model.removeEventListener(EventType.Changed, callback);
+      return () => model.removeEventListener(EventType.Changed, callback as unknown as EventListener);
     },
     insertData({ userId, index, data }: InsertRemoveDataParams): void {
       model.insertData(userId, index, data);

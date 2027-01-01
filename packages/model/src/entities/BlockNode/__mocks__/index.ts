@@ -41,6 +41,20 @@ export class BlockNode extends EventBus {
   /**
    * Mock method
    */
+  public putDataNode(): void {
+    return;
+  }
+
+  /**
+   * Mock method
+   */
+  public putValue(): void {
+    return;
+  }
+
+  /**
+   * Mock method
+   */
   public removeDataNode(): void {
     return;
   }

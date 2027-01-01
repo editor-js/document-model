@@ -2687,6 +2687,7 @@ __metadata:
     eslint-config-codex: "npm:^2.0.3"
     eslint-plugin-import: "npm:^2.31.0"
     jest: "npm:^30.5.2"
+    jest-environment-jsdom: "npm:^30.5.2"
     playwright-core: "npm:^1.62.0"
     ts-jest: "npm:^29.2.5"
     ts-node: "npm:^10.9.2"

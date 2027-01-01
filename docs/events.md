@@ -32,6 +32,13 @@ All document mutation events extend `BaseDocumentEvent`:
 | `DataNodeRemovedEvent` | `BlockNodeDataSerializedValue` | A data node was removed from a block |
 | `PropertyModifiedEvent` | `{ value, previous }` | A top-level document property was set |
 
+`DataNodeAddedEvent` also has `detail.isInitialization`. It is `true` for nodes which every client creates on its own:
+
+- nodes created from the data of a new block. They are dispatched in a microtask, after `BlockAddedEvent`;
+- default keys: nodes a tool registers with `registerTextInputKey` or `registerValueKey`, or creates with `api.blocks.createData` and `isInitialization: true`. They are dispatched synchronously.
+
+Core's `UndoRedoManager` and `CollaborationManager` skip such events. Every `DataNodeAddedEvent` carries the `userId` of the call which has caused it.
+
 Use model events for synchronization, collaboration, and persistence logic.
 
 ## Core / UI events (`@editorjs/sdk`)
@@ -70,6 +77,8 @@ Use core/UI events for UI workflows and extension coordination.
 ## Adapter internals
 
 `BlockToolAdapter` and `CaretAdapter` maintain per-block/per-input state. `BlockToolAdapter` dispatches `KeyAddedEvent`, `KeyRemovedEvent`, and `ValueNodeChangedEvent` on its own internal event bus — these are consumed by block tools, not by the rest of the system.
+
+`KeyAddedEvent` can be dispatched synchronously, while the constructor of a tool registers a missing key. Everything its listener uses, such as the wrapper element, has to be ready before the first `registerTextInputKey` or `registerValueKey` call.
 
 ## Quick choice
 

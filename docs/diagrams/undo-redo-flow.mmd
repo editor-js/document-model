@@ -10,6 +10,7 @@ sequenceDiagram
   participant EventBus
   participant CoreUndoRedoManager as "UndoRedoManager (Core)"
   participant CollaborationManager
+  participant CollabUndoRedoManager as "UndoRedoManager (Collaboration)"
   participant EditorJSModel
 
   %% ── User interaction ─────────────────────────────
@@ -23,9 +24,11 @@ sequenceDiagram
 
   %% ── Collaboration manager handles (takes over) ───
   CollaborationManager->>CollaborationManager: e.preventDefault()
-  CollaborationManager->>CollaborationManager: >#putBatchToUndo() — flush currentBatch
-  CollaborationManager->>CollaborationManager: pop undoStack (OT operations)
-  CollaborationManager->>CollaborationManager: inverse operation → Delete
+  CollaborationManager->>CollabUndoRedoManager: undo(apply) or redo(apply)
+  CollabUndoRedoManager->>CollabUndoRedoManager: put the current batch to the undo stack
+  CollabUndoRedoManager->>CollabUndoRedoManager: pop the last step, put its inverse to the opposite stack
+  CollabUndoRedoManager->>CollaborationManager: apply(operation) for each operation of the inverse
+  CollaborationManager->>EditorJSModel: insertData, removeData, modifyData
   Note over CollaborationManager: May send to OT server if connected
 
   %% ── Core manager sees event prevented and skips ──
@@ -36,12 +39,14 @@ sequenceDiagram
   User->>EditorJSModel: insertText "H"
   EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent (grouped by debounce)
   EditorJSModel-->>CollaborationManager: TextAddedEvent
-  CollaborationManager->>CollaborationManager: create BatchedOperation(op), reset timer
+  CollaborationManager->>CollabUndoRedoManager: record(operation)
+  CollabUndoRedoManager->>CollabUndoRedoManager: create BatchedOperation(op), reset timer
 
   User->>EditorJSModel: insertText "i"
   EditorJSModel-->>CoreUndoRedoManager: TextAddedEvent (still in same debounce window)
   EditorJSModel-->>CollaborationManager: TextAddedEvent
-  CollaborationManager->>CollaborationManager: batch.add(op) if canAdd() passes
+  CollaborationManager->>CollabUndoRedoManager: record(operation)
+  CollabUndoRedoManager->>CollabUndoRedoManager: batch.add(op) if canAdd() passes
 
-  Note over CollaborationManager: Debounce timeout fires → batch moves to undo stack
+  Note over CollabUndoRedoManager: Debounce timeout fires → batch moves to undo stack
 

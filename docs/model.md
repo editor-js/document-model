@@ -9,7 +9,7 @@ Internally it owns an `EditorDocument` (ordered `BlockNode[]`) and a `CaretManag
 Each `BlockNode` contains keyed data nodes:
 
 - `TextNode`: rich text. Inline formatting is stored as spans: pieces of text with the set of formats (inline tool + data) applied to every character. Spans are canonical (no empty spans, neighbours never have equal format sets, at most one format per tool), so the same formatting always gives the same state. `getFragments()` derives maximal fragments from the spans, sorted by start, then end descending, then tool name.
-- `ValueNode<T>`: non-text typed value for tools.
+- `ValueNode<T>`: non-text typed value for tools. Known limitation: an array set as one value, for example with `updateValue`, is saved as an object: `['a', 'b']` becomes `{ "0": "a", "1": "b", "$t": "v" }`. Create each element as its own data node (`tags.0`, `tags.1`) instead.
 - `PluginDataNode`: per-block data owned by a plugin, keyed by the plugin's `name`.
 
 ## Inline formatting terms

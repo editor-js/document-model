@@ -1,11 +1,6 @@
 import {
-  BlockAddedEvent, type BlockNodeSerialized,
-  BlockRemovedEvent,
-  type ModelEvents,
-  PluginDataModifiedEvent,
-  TextAddedEvent,
-  TextFormattedEvent, TextRemovedEvent,
-  TextUnformattedEvent
+  DataNodeAddedEvent,
+  type ModelEvents
 } from '@editorjs/sdk';
 import type {
   UndoCoreEvent,
@@ -20,14 +15,15 @@ import {
 } from '@editorjs/sdk';
 import { OTClient } from './client/index.js';
 import { BatchedOperation } from './BatchedOperation.js';
-import { type ModifyOperationData, Operation, OperationType } from './Operation.js';
+import type { Operation } from './Operation.js';
+import { type ModifyOperationData, OperationType } from './Operation.js';
+import { toModelData } from './toModelData.js';
+import { toOperation } from './toOperation.js';
 import { UndoRedoManager } from './UndoRedoManager.js';
-
-const DEBOUNCE_TIMEOUT = 500;
 
 /**
  * CollaborationManager is a Plugin that listens to document API events and applies operations.
- * It also manages undo/redo history and a connection to an OT server.
+ * It also manages a connection to an OT server, and passes local and remote changes to the undo/redo history.
  */
 export class CollaborationManager implements EditorjsPlugin {
   /**
@@ -51,25 +47,14 @@ export class CollaborationManager implements EditorjsPlugin {
   #undoRedoManager: UndoRedoManager;
 
   /**
-   * Flag to control whether events should be handled to avoid putting operations to the stack on undo/redo.
-   * Used for preventing operations infinity loop on undo/redo
+   * Operation of another user which is being applied. The stacks are already transformed against it, so its events are skipped
    */
-  #shouldHandleEvents = true;
-
-  /**
-   * Current operations batch
-   */
-  #currentBatch: BatchedOperation<OperationType> | null = null;
+  #remoteOperation: Operation | null = null;
 
   /**
    * OT Client
    */
   #client: OTClient | null = null;
-
-  /**
-   * Debounce timer to move current batch to undo stack after a delay
-   */
-  #debounceTimer?: ReturnType<typeof setTimeout>;
 
   /**
    * Releases the document, undo, redo and ready listeners on destroy
@@ -115,42 +100,14 @@ export class CollaborationManager implements EditorjsPlugin {
    * Undo last operation in the local stack
    */
   public undo(): void {
-    this.#putBatchToUndo();
-
-    const operation = this.#undoRedoManager.undo();
-
-    if (operation === undefined) {
-      return;
-    }
-
-    // Disable  handling
-    this.#shouldHandleEvents = false;
-
-    this.applyOperation(operation);
-
-    // Re-enable event handling
-    this.#shouldHandleEvents = true;
+    this.#undoRedoManager.undo(operation => this.applyOperation(operation));
   }
 
   /**
    * Redo last undone operation in the local stack
    */
   public redo(): void {
-    this.#putBatchToUndo();
-
-    const operation = this.#undoRedoManager.redo();
-
-    if (operation === undefined) {
-      return;
-    }
-
-    // Disable event handling
-    this.#shouldHandleEvents = false;
-
-    this.applyOperation(operation);
-
-    // Re-enable event handling
-    this.#shouldHandleEvents = true;
+    this.#undoRedoManager.redo(operation => this.applyOperation(operation));
   }
 
   /**
@@ -171,19 +128,46 @@ export class CollaborationManager implements EditorjsPlugin {
       return;
     }
 
+    /**
+     * Another user's operation is taken into account even if it changes nothing here, for example when both users have created the same
+     * data. It goes before applying, because changes made in response to it are recorded in the document which already has it
+     */
+    if (operation.userId === this.#config.userId) {
+      this.#applyToDocument(operation);
+
+      return;
+    }
+
+    const previousOperation = this.#remoteOperation;
+
+    this.#undoRedoManager.transformStacks(operation);
+    this.#remoteOperation = operation;
+
+    try {
+      this.#applyToDocument(operation);
+    } finally {
+      this.#remoteOperation = previousOperation;
+    }
+  }
+
+  /**
+   * Passes an operation to the document API
+   * @param operation - operation to apply
+   */
+  #applyToDocument(operation: Operation): void {
     switch (operation.type) {
       case OperationType.Insert:
         this.#api.document.insertData({
           userId: operation.userId,
           index: operation.index,
-          data: operation.data.payload as string | BlockNodeSerialized[],
+          data: toModelData(operation),
         });
         break;
       case OperationType.Delete:
         this.#api.document.removeData({
           userId: operation.userId,
           index: operation.index,
-          data: operation.data.payload as string | BlockNodeSerialized[],
+          data: toModelData(operation),
         });
         break;
       case OperationType.Modify:
@@ -206,104 +190,36 @@ export class CollaborationManager implements EditorjsPlugin {
    * @param e - model event to handle
    */
   #handleEvent(e: ModelEvents): void {
-    let operation: Operation | null = null;
-
     /**
-     * @todo add all model events
+     * Every client creates such nodes on its own, so they are neither sent nor recorded, and don't affect what has been recorded
      */
-    switch (true) {
-      case (e instanceof TextAddedEvent):
-        operation = new Operation(OperationType.Insert, e.detail.index, {
-          payload: e.detail.data,
-        }, e.detail.userId);
-        break;
-      case (e instanceof TextRemovedEvent):
-        operation = new Operation(OperationType.Delete, e.detail.index, {
-          payload: e.detail.data,
-        }, e.detail.userId);
-        break;
-      case (e instanceof TextFormattedEvent):
-        operation = new Operation(OperationType.Modify, e.detail.index, {
-          payload: e.detail.data,
-          prevPayload: null,
-        }, e.detail.userId);
-        break;
-      case (e instanceof TextUnformattedEvent):
-        operation = new Operation(OperationType.Modify, e.detail.index, {
-          prevPayload: e.detail.data,
-          payload: null,
-        }, e.detail.userId);
-        break;
-      case (e instanceof BlockAddedEvent):
-        operation = new Operation(OperationType.Insert, e.detail.index, {
-          payload: [e.detail.data],
-        }, e.detail.userId);
-        break;
-      case (e instanceof BlockRemovedEvent):
-        operation = new Operation(OperationType.Delete, e.detail.index, {
-          payload: [e.detail.data],
-        }, e.detail.userId);
-        break;
-      case (e instanceof PluginDataModifiedEvent):
-        operation = new Operation(OperationType.Modify, e.detail.index, {
-          payload: e.detail.data.value,
-          prevPayload: e.detail.data.previous,
-        }, e.detail.userId);
-        break;
-      // Stryker disable next-line ConditionalExpression
-      default:
-        // Stryker disable next-line StringLiteral
-        console.error('Unknown event type', e);
+    if (e instanceof DataNodeAddedEvent && e.detail.isInitialization) {
+      return;
     }
+
+    const isLocal = e.detail.userId === this.#config.userId;
+
+    if (!isLocal && this.#remoteOperation !== null && e.detail.userId === this.#remoteOperation.userId) {
+      return;
+    }
+
+    const operation = toOperation(e);
 
     if (operation === null) {
       return;
     }
 
     /**
-     * If operation is local, send it to the server
+     * The document can also be changed by someone else without applyOperation(), for example when it is rendered again or cleared
      */
-    if (operation.userId === this.#config.userId) {
-      void this.#client?.send(operation);
-    } else {
-      this.#putBatchToUndo();
-
-      /**
-       * If operation is remote, transform undo/redo stacks
-       */
+    if (!isLocal) {
       this.#undoRedoManager.transformStacks(operation);
 
       return;
     }
 
-    if (!this.#shouldHandleEvents) {
-      return;
-    }
-
-    /**
-     * If there is no current batch, create a new one with current operation
-     */
-    if (this.#currentBatch === null) {
-      this.#currentBatch = new BatchedOperation(operation);
-      this.#debounce();
-
-      return;
-    }
-
-    /**
-     * If current operation could not be added to the batch, then terminate current batch and create a new one with current operation
-     */
-    if (!this.#currentBatch.canAdd(operation)) {
-      this.#putBatchToUndo();
-
-      this.#currentBatch = new BatchedOperation(operation);
-      this.#debounce();
-
-      return;
-    }
-
-    this.#currentBatch.add(operation);
-    this.#debounce();
+    void this.#client?.send(operation);
+    this.#undoRedoManager.record(operation);
   }
 
   /**
@@ -333,32 +249,10 @@ export class CollaborationManager implements EditorjsPlugin {
   }
 
   /**
-   * Puts current batch to the undo stack and clears the batch
-   */
-  #putBatchToUndo(): void {
-    if (this.#currentBatch !== null) {
-      this.#undoRedoManager.put(this.#currentBatch);
-
-      this.#currentBatch = null;
-    }
-  }
-
-  /**
-   * Debouneces timer of #putBatchToUndo method
-   */
-  #debounce(): void {
-    clearTimeout(this.#debounceTimer);
-
-    this.#debounceTimer = setTimeout(() => {
-      this.#putBatchToUndo();
-    }, DEBOUNCE_TIMEOUT);
-  }
-
-  /**
-   * Destroys the plugin instance: clears the debounce timer, removes its listeners and closes the connection
+   * Destroys the plugin instance: drops the changes which aren't on the undo stack yet, removes its listeners and closes the connection
    */
   public destroy(): void {
-    clearTimeout(this.#debounceTimer);
+    this.#undoRedoManager.destroy();
     this.#controller.abort();
     this.#client?.close();
     this.#client = null;

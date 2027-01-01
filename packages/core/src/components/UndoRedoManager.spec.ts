@@ -39,6 +39,8 @@ jest.unstable_mockModule('@editorjs/sdk', () => ({
     Modified: 'modified',
   },
   TextIndex: class TextIndex {},
+  BlockIndex: class BlockIndex {},
+  DataNodeAddedEvent: class DataNodeAddedEvent {},
 }));
 
 const { EditorJSModel } = await import('@editorjs/model');

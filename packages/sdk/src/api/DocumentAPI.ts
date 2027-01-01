@@ -1,4 +1,4 @@
-import type { BlockData, DocumentData, Index, ModelEvents, ModifiedEventData } from '@editorjs/model-types';
+import type { BlockNodeDataSerializedValue, DocumentData, Index, ModelEvents, ModifiedEventData } from '@editorjs/model-types';
 
 /**
  * Parameters for insertData and removeData methods
@@ -8,8 +8,8 @@ export interface InsertRemoveDataParams {
   userId: string | number | undefined;
   /** Position in the document tree where data should be inserted or removed */
   index: Index;
-  /** Text or blocks to insert or remove */
-  data: string | BlockData[];
+  /** Text, blocks or a data node to insert or remove */
+  data: BlockNodeDataSerializedValue;
 }
 
 /**

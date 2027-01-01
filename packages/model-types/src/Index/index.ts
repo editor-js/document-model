@@ -10,7 +10,7 @@ export { PartialIndex } from './PartialIndex.js';
 import { IndexBase, IndexKind, type TextSegment } from './IndexBase.js';
 import type { DocumentId } from '../indexing.js';
 import type { PluginDataName } from '../PluginData.js';
-import type { DataKey } from '../DataKey.js';
+import { createDataKey, type DataKey } from '../DataKey.js';
 import type { TextRange } from '../Text.js';
 import { DocumentIndex } from './DocumentIndex.js';
 import { PropertyIndex } from './PropertyIndex.js';
@@ -43,13 +43,22 @@ interface ParsedIndex {
 }
 
 /**
+ * Checks a data key which comes from outside, for example from another user's operation
+ * @param key - serialized data key
+ * @throws {Error} if the key isn't valid
+ */
+function parseDataKey(key: DataKey): DataKey {
+  return createDataKey(key as string | number);
+}
+
+/**
  * Parses a single serialized text segment into a {@link TextSegment}
  * @param seg - serialized segment object
  */
 function parseSegmentObject(seg: SerializedTextSegment): TextSegment {
   return {
     blockIndex: seg.b,
-    dataKey: seg.data,
+    dataKey: parseDataKey(seg.data),
     textRange: seg.r,
     documentId: seg.id,
   };
@@ -183,7 +192,7 @@ export abstract class Index extends IndexBase {
       case 'data':
         return new DataIndex(
           obj.b as number,
-          obj.data as DataKey,
+          parseDataKey(obj.data as DataKey),
           obj.id as DocumentId | undefined
         );
 

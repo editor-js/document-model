@@ -700,10 +700,10 @@ describe('EditorDocument', () => {
       const dataKey = 'data-key-1a2b';
       const value = 'Some value';
 
-      document.createDataNode(blockIndexToUpdate, dataKey, value);
+      document.createDataNode(blockIndexToUpdate, dataKey, value, true);
 
       expect(document.getBlock(blockIndexToUpdate).createDataNode)
-        .toHaveBeenCalledWith(dataKey, value);
+        .toHaveBeenCalledWith(dataKey, value, true);
     });
 
     it('should not call .createDataNode() method of other BlockNodes', () => {
@@ -1335,8 +1335,8 @@ describe('EditorDocument', () => {
         .toHaveBeenCalledWith(blockIndex, dataKey, text, 0);
     });
 
-    it('should call .createDatNode() if data key index is provided', () => {
-      const spy = jest.spyOn(document, 'createDataNode');
+    it('should call .putDataNode() of the block if data key index is provided', () => {
+      const spy = jest.spyOn(document.getBlock(blockIndex), 'putDataNode');
       const index = Index.data(blockIndex, dataKey);
       const value = {
         value: text,
@@ -1346,7 +1346,7 @@ describe('EditorDocument', () => {
       document.insertData(index, value);
 
       expect(spy)
-        .toHaveBeenCalledWith(blockIndex, dataKey, value);
+        .toHaveBeenCalledWith(dataKey, value);
     });
 
     it('should call .addBlock() if block index is provided', () => {

@@ -14,6 +14,7 @@ import {
   type Index,
   type BlockId,
   type BlockIndexOrId,
+  type BlockNodeDataSerializedValue,
   type BlockNodeInit,
   type BlockNodeSerialized,
   EventAction,
@@ -268,10 +269,10 @@ export class EditorJSModel extends EventBus {
    * Inserts data to the specified index
    * @param _userId - user identifier which is being set to the context
    * @param index - index to insert data
-   * @param data - data to insert (text or blocks)
+   * @param data - data to insert (text, blocks or a data node)
    */
   @WithContext
-  public insertData(_userId: string | number | undefined, index: Index, data: string | BlockNodeInit[]): void {
+  public insertData(_userId: string | number | undefined, index: Index, data: string | BlockNodeInit[] | BlockNodeDataSerializedValue): void {
     this.#document.insertData(index, data);
   }
 
@@ -279,10 +280,10 @@ export class EditorJSModel extends EventBus {
    * Removes data from the specified index
    * @param _userId - user identifier which is being set to the context
    * @param index - index to remove data from
-   * @param data - text or blocks to remove
+   * @param data - text, blocks or a data node to remove
    */
   @WithContext
-  public removeData(_userId: string | number | undefined, index: Index, data: string | BlockNodeInit[]): void {
+  public removeData(_userId: string | number | undefined, index: Index, data: string | BlockNodeInit[] | BlockNodeDataSerializedValue): void {
     this.#document.removeData(index, data);
   }
 
@@ -304,6 +305,7 @@ export class EditorJSModel extends EventBus {
    * @param parameters.blockIndex - The index of the BlockNode to update
    * @param parameters.dataKey - The key of the data node to create
    * @param parameters.value - The initial value of the data node
+   * @param parameters.isInitialization - True if the value is a default every client creates on its own
    * @throws Error if the index is out of bounds
    */
   @WithContext
@@ -491,13 +493,7 @@ export class EditorJSModel extends EventBus {
          * Here could be any logic to filter EditorDocument events;
          */
 
-        this.dispatchEvent(
-          new (event.constructor as Constructor<ModelEvents>)(
-            index,
-            event.detail.data,
-            userId
-          )
-        );
+        this.dispatchEvent(event.withIndex(index, userId) as ModelEvents);
       }
     );
   }

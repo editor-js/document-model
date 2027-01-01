@@ -3,7 +3,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import type { CoreConfig } from './Config.js';
 import type { EditorAPI } from '../api/index.js';
-import type { BlockId, EventBus, ModelEvents } from '@editorjs/model-types';
+import type { BlockId, EventBus, ModelEvents, ValueSerialized } from '@editorjs/model-types';
 import { BlockToolAdapter } from './BlockToolAdapter.js';
 
 const MODEL_EVENT = 'model:update';
@@ -35,6 +35,7 @@ interface Harness {
   adapter: ProbeAdapter;
   model: EventTarget;
   eventBus: EventTarget;
+  createData: jest.Mock;
 }
 
 /**
@@ -44,6 +45,7 @@ function createAdapter(): Harness {
   const model = new EventTarget();
   const eventBus = new EventTarget();
   const blockId = 'block' as BlockId;
+  const createData = jest.fn();
 
   const api = {
     document: {
@@ -57,6 +59,8 @@ function createAdapter(): Harness {
     },
     blocks: {
       getIdByIndex: () => blockId,
+      getData: () => undefined,
+      createData,
     },
   } as unknown as EditorAPI;
 
@@ -68,6 +72,7 @@ function createAdapter(): Harness {
     adapter,
     model,
     eventBus,
+    createData,
   };
 }
 
@@ -85,6 +90,25 @@ describe('BlockToolAdapter', () => {
     model.dispatchEvent(modelEvent());
 
     expect(adapter.modelUpdates).toHaveBeenCalledTimes(1);
+  });
+
+  it('should create registered keys as defaults', () => {
+    const { adapter, createData } = createAdapter();
+
+    adapter.registerTextInputKey('text');
+    adapter.registerValueKey('checked', false as unknown as ValueSerialized<boolean>);
+
+    expect(createData.mock.calls).toEqual([
+      [expect.objectContaining({
+        key: 'text',
+        isInitialization: true,
+      })],
+      [expect.objectContaining({
+        key: 'checked',
+        initialData: false,
+        isInitialization: true,
+      })],
+    ]);
   });
 
   it('should stop handling model updates after destroy', () => {

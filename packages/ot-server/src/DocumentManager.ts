@@ -1,6 +1,6 @@
-import { type ModifyOperationData, type Operation, OperationType } from '@editorjs/collaboration-manager';
+import { type ModifyOperationData, type Operation, OperationType, toModelData } from '@editorjs/collaboration-manager';
 import { EditorJSModel } from '@editorjs/model';
-import type { BlockNodeSerialized, EditorDocumentSerialized } from '@editorjs/sdk';
+import type { EditorDocumentSerialized } from '@editorjs/sdk';
 
 /**
  * Class to process operations and aplly them to the document state
@@ -141,10 +141,10 @@ export class DocumentManager {
   #applyOperationToModel(operation: Operation): void {
     switch (operation.type) {
       case OperationType.Insert:
-        this.#model.insertData(operation.userId, operation.index, operation.data.payload as string | BlockNodeSerialized[]);
+        this.#model.insertData(operation.userId, operation.index, toModelData(operation));
         break;
       case OperationType.Delete:
-        this.#model.removeData(operation.userId, operation.index, operation.data.payload as string | BlockNodeSerialized[]);
+        this.#model.removeData(operation.userId, operation.index, toModelData(operation));
         break;
       case OperationType.Modify:
         this.#model.modifyData(operation.userId, operation.index, {

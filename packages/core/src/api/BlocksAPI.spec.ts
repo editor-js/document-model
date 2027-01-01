@@ -116,6 +116,29 @@ describe('BlocksAPI', () => {
     });
   });
 
+  describe('.createData()', () => {
+    it.each([true, undefined])('should tell the model whether the data is a default: %s', (isInitialization) => {
+      const model = new EditorJSModel('userId', { identifier: 'docId' });
+      const api = new BlocksAPI(
+        blocksManager,
+        {
+          defaultBlock,
+          userId: 'userId',
+        } as CoreConfigValidated,
+        model
+      );
+
+      model.createDataNode = jest.fn();
+      api.createData({
+        block: 0,
+        key: 'text',
+        isInitialization,
+      });
+
+      expect(model.createDataNode).toHaveBeenCalledWith('userId', 0, 'text', undefined, isInitialization);
+    });
+  });
+
   describe('.getBlocksCount()', () => {
     it('should return blocksManager.blocksCount', () => {
       const api = new BlocksAPI(

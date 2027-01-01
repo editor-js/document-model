@@ -57,7 +57,7 @@ export type { Caret } from './Caret.js';
 // domain; it lives here only so both `model` and `sdk` (which must not depend
 // on each other) can share one implementation. Extract to a standalone
 // `@editorjs/utils` package and depend on that from here, `model`, and `sdk`.
-export { get, set, has, insert, remove, renumberKeys } from './keypath.js';
+export { get, set, has, insert, remove, renumberKeys, isArrayPosition, isAtOrInside, hasPositions } from './keypath.js';
 export {
   EventBus,
   type ModifiedEventData
@@ -69,6 +69,7 @@ export type {
   PluginDataEvents,
   DocumentEvents,
   ModelEvents,
+  DataNodeEvents,
   CaretManagerEvents
 } from './EventMap.js';
 
