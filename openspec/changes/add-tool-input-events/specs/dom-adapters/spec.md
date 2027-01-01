@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Tool-facing keyboard events
-The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editorjs:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. Each `key` SHALL be the data key the input is registered under in `InputsRegistry` at the time the event is dispatched. The event SHALL NOT be forwarded when `nativeEvent.key` is `Shift`, `Control`, `Alt` or `Meta`, and SHALL be forwarded on every auto-repeat of a held key. The event SHALL NOT be forwarded while an IME composition is in progress, that is when `isComposing` is `true` or `keyCode` is 229. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Cancelling `editorjs:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editorjs:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
+The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editorjs:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. Each `key` SHALL be the data key the input is registered under in `InputsRegistry` at the time the event is dispatched. The event SHALL NOT be forwarded when `nativeEvent.key` is `Shift`, `Control`, `Alt` or `Meta`, and SHALL be forwarded on every auto-repeat of a held key. The event SHALL NOT be forwarded while an IME composition is in progress, that is when `isComposing` is `true` or `keyCode` is 229. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Before that is decided, and before `inputs` is built, a last segment that only touches the start of the next input SHALL be dropped: one that is collapsed at offset 0 of its input, when the selection starts at offset 0 of an input, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's. Cancelling `editorjs:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editorjs:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
 
 #### Scenario: A tool listens on its wrapper
 - **GIVEN** a block tool added an `editorjs:keydown` listener to the wrapper element containing its inputs
@@ -37,6 +37,21 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 - **GIVEN** a non-collapsed selection that starts in one input of a block and ends in another input of the same block
 - **WHEN** a key is pressed
 - **THEN** `editorjs:keydown` is dispatched once, on the input holding the selection start, with `inputs` listing every touched input of the block and its range in document order, regardless of the order the inputs were registered in
+
+#### Scenario: Triple-click on an input followed by another input of the block
+- **GIVEN** a list block with items "One", "Two" and "Three", and a selection from offset 0 of "Two" to offset 0 of "Three", as a triple-click on "Two" produces in Chromium and WebKit
+- **WHEN** a key is pressed
+- **THEN** `editorjs:keydown` is dispatched on the input of "Two", and `inputs` lists only that input, with the range `[0, 3]`
+
+#### Scenario: Triple-click on the last input of a block
+- **GIVEN** the same list followed by a paragraph, and a selection from offset 0 of "Three" to offset 0 of the paragraph, as a triple-click on "Three" produces in Chromium and WebKit
+- **WHEN** a key is pressed
+- **THEN** `editorjs:keydown` is dispatched on the input of "Three", and `inputs` lists only that input, with the range `[0, 5]`
+
+#### Scenario: Selection from the middle of an input to the start of the next one
+- **GIVEN** a selection from offset 1 of the list item "Two" to offset 0 of "Three"
+- **WHEN** a key is pressed
+- **THEN** `editorjs:keydown` is dispatched on the input of "Two", and `inputs` lists "Two" with the range `[1, 3]` and "Three" with the range `[0, 0]`, so the tool can tell that the selection reaches the next item
 
 #### Scenario: Selection spanning blocks
 - **GIVEN** a selection that starts in one block and ends in another
