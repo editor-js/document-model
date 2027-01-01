@@ -2637,16 +2637,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0":
-  version: 1.2.1
-  resolution: "@editorjs/dom@npm:1.2.1"
-  dependencies:
-    "@editorjs/helpers": "npm:^1.2.3"
-  checksum: 10/4e0846784054b79abec3fe30a90bb794299e7288cdf82c3926564b85615d3ea053e250ff1c0955e759bb0d60901ce5cb683d7dd7aeaa17cc32511d2bbf803a41
-  languageName: node
-  linkType: hard
-
-"@editorjs/dom@npm:^1.2.2":
+"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0, @editorjs/dom@npm:^1.2.2":
   version: 1.2.2
   resolution: "@editorjs/dom@npm:1.2.2"
   dependencies:
