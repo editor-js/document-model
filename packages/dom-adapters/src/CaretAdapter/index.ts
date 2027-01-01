@@ -284,7 +284,8 @@ export class CaretAdapter {
   /**
    * Returns the current document selection if it lies within the inputs of one block.
    * Reads the selection itself rather than the saved caret: `selectionchange` is asynchronous,
-   * so the caret can lag behind a key press
+   * so the caret can lag behind a key press.
+   * A selection that only touches the start of the next input, as a triple-click can, doesn't include that input
    * @returns null when nothing is selected, or an end of the selection is outside the block's inputs
    */
   public getSelectionInBlock(): BlockSelection | null {
@@ -301,23 +302,23 @@ export class CaretAdapter {
       return null;
     }
 
-    const { segments } = index;
-    const first = segments[0];
-    const last = segments[segments.length - 1];
-    const blockId = this.#api.blocks.getIdByIndex(first.blockIndex);
+    /**
+     * The index lists only the inputs the range touches. A range that ends in a block without inputs
+     * looks the same as one that ends in the last listed input, so both ends are checked
+     */
+    const start = index.segments[0];
+    const end = index.segments[index.segments.length - 1];
+    const isStartInside = this.findInput(start.blockIndex, String(start.dataKey))?.contains(range.startContainer);
+    const isEndInside = this.findInput(end.blockIndex, String(end.dataKey))?.contains(range.endContainer);
 
-    if (blockId === undefined || first.blockIndex !== last.blockIndex) {
+    if (isStartInside !== true || isEndInside !== true) {
       return null;
     }
 
-    /**
-     * The index lists only the inputs the range touches. A range that ends in a block without inputs
-     * looks the same as one that ends in this block, so both ends are checked
-     */
-    const isStartInside = this.findInput(first.blockIndex, String(first.dataKey))?.contains(range.startContainer);
-    const isEndInside = this.findInput(last.blockIndex, String(last.dataKey))?.contains(range.endContainer);
+    const { segments } = this.dropNextInputStart(index);
+    const blockId = this.#api.blocks.getIdByIndex(start.blockIndex);
 
-    if (isStartInside !== true || isEndInside !== true) {
+    if (blockId === undefined || segments[segments.length - 1].blockIndex !== start.blockIndex) {
       return null;
     }
 

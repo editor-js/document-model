@@ -243,6 +243,7 @@ test.describe('editorjs:keydown', () => {
       key: 'x',
       dataKey: 'text',
       range: [2, 2],
+      inputs: ['text'],
     }]);
     await expectBlocks(page, ['Alxpha']);
   });
@@ -299,6 +300,43 @@ test.describe('editorjs:keydown', () => {
       await claimKeys(page, []);
       await page.keyboard.press(key);
       await expectBlocks(page, merged);
+    });
+  }
+
+  for (const { name, box, left } of [
+    {
+      name: 'two',
+      box: 1,
+      left: ['One', '', 'Three', 'After'],
+    },
+    {
+      name: 'three',
+      box: 2,
+      left: ['One', 'Two', '', 'After'],
+    },
+  ]) {
+    test(`a triple-click on input "${name}" of a block selects only that input`, async ({ page }) => {
+      await mount(page, [
+        {
+          type: 'testThreeInputs',
+          data: {
+            one: 'One',
+            two: 'Two',
+            three: 'Three',
+          },
+        },
+        paragraph('After'),
+      ]);
+      await claimKeys(page, []);
+      await page.getByRole('textbox').nth(box)
+        .click({ clickCount: 3 });
+      await page.keyboard.press('Backspace');
+
+      const keydowns = await readForwardedKeydowns(page, 'Backspace');
+
+      expect(keydowns).toHaveLength(1);
+      expect(keydowns[0].inputs).toEqual([name]);
+      await expectBlocks(page, left);
     });
   }
 

@@ -72,6 +72,7 @@ function setup(blocks: FakeBlock[]): Harness {
     blocks: {
       getIndexById: jest.fn((id: string) => blocks.findIndex(block => block.id === id)),
       getIdByIndex: jest.fn((index: number) => blocks[index]?.id),
+      getTextKeys: jest.fn(({ block }: { block: number }) => Object.keys(blocks[block].inputs)),
     },
     text: {
       get: jest.fn(({ block, key }: {
@@ -283,6 +284,104 @@ describe('keydown forwarding', () => {
 
       expect(onA).not.toHaveBeenCalled();
       expect(onB).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('when the selection ends at the start of the next input', () => {
+    const list: FakeBlock = {
+      id: 'list',
+      inputs: {
+        one: 'One',
+        two: 'Two',
+        three: 'Three',
+      },
+    };
+    const next: FakeBlock = {
+      id: 'next',
+      inputs: { text: 'Next' },
+    };
+
+    it.each([
+      ['one', 'two'],
+      ['two', 'three'],
+    ])('should list only the input "%s" when it is selected from its start', (selected, following) => {
+      const { holder, inputs, forwarded } = setup([list, next]);
+
+      select([inputs.list[selected], 0], [inputs.list[following], 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded).toHaveLength(1);
+      expect(forwarded[0].target).toBe(inputs.list[selected]);
+      expect(forwarded[0].detail.inputs).toEqual([{
+        key: selected,
+        range: [0, 3],
+      }]);
+    });
+
+    it('should forward to the block when its last input is selected from its start', () => {
+      const { holder, inputs, forwarded } = setup([list, next]);
+
+      select([inputs.list.three, 0], [inputs.next.text, 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded).toHaveLength(1);
+      expect(forwarded[0].target).toBe(inputs.list.three);
+      expect(forwarded[0].detail.inputs).toEqual([{
+        key: 'three',
+        range: [0, 5],
+      }]);
+    });
+
+    it('should list the next input when the selection starts in the middle of one', () => {
+      const { holder, inputs, forwarded } = setup([list, next]);
+
+      select([inputs.list.two, 1], [inputs.list.three, 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded[0].detail.inputs).toEqual([
+        {
+          key: 'two',
+          range: [1, 3],
+        },
+        {
+          key: 'three',
+          range: [0, 0],
+        },
+      ]);
+    });
+
+    it('should not forward when the selection starts in the middle of the last input and ends in the next block', () => {
+      const { holder, inputs, forwarded } = setup([list, next]);
+
+      select([inputs.list.three, 1], [inputs.next.text, 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded).toHaveLength(0);
+    });
+
+    it('should not forward when only the boundary between two blocks is selected', () => {
+      const { holder, inputs, forwarded } = setup([list, next]);
+
+      select([inputs.list.three, 5], [inputs.next.text, 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded).toHaveLength(0);
+    });
+
+    it('should not forward when a block without inputs lies in between', () => {
+      const { holder, inputs, forwarded } = setup([
+        list,
+        {
+          id: 'delimiter',
+          inputs: {},
+        },
+        next,
+      ]);
+
+      select([inputs.list.three, 0], [inputs.next.text, 0]);
+      press(holder, { key: 'Backspace' });
+
+      expect(forwarded).toHaveLength(0);
     });
   });
 

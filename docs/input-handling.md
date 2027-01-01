@@ -40,6 +40,8 @@ The event is typed once `@editorjs/dom-adapters` is imported. Its `detail` holds
 | `range` | Selection offsets in that input; `[n, n]` for a caret. |
 | `inputs` | `{ key, range }` of every input of the block the selection touches, in document order. |
 
+A triple-click in Chrome and Safari selects up to the start of the next input. That input isn't listed, and the key is still forwarded when it belongs to the next block. A selection that starts in the middle of an input and ends at the start of the next one does list it, as `[0, 0]`, so a tool can join the two.
+
 **Cancelling the event claims the key.** The native `keydown` is cancelled too, so on desktop no `beforeinput` follows and the editor's default (a split, a merge, a deletion) doesn't run. The browser's default, such as Tab moving focus, doesn't run either. Tools get the key before plugins, and plugins [skip claimed keys](plugins.md#keyboard-input).
 
 **Cancel only what you handle.** A tool that cancels every key blocks typing in its block, and one that always cancels Tab traps keyboard users in the editor.

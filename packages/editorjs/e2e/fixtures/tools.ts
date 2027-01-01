@@ -21,6 +21,11 @@ type HeaderData = BlockToolData<Record<'text', TextNodeSerialized>>;
 type TwoInputsData = BlockToolData<Record<'title' | 'body', TextNodeSerialized>>;
 
 /**
+ * Data of the three-input tool
+ */
+type ThreeInputsData = BlockToolData<Record<'one' | 'two' | 'three', TextNodeSerialized>>;
+
+/**
  * Exposes the editor API of the last created block to the tests, so they can read the model
  * and call API methods the UI doesn't offer
  * @param api - editor API a tool was constructed with
@@ -144,7 +149,7 @@ export class TestFixedExport extends TestHeader {
 }
 
 /**
- * Forwarded keydown as recorded by {@link TestKeydown}
+ * Forwarded keydown as recorded by {@link recordKeydowns}
  */
 export interface ForwardedKeydown {
   /** Value of the native event's `key` */
@@ -153,11 +158,41 @@ export interface ForwardedKeydown {
   dataKey: string;
   /** Selection offsets in that input */
   range: readonly [number, number];
+  /** Data keys of every input the selection touches */
+  inputs: string[];
 }
 
 /**
- * Header-like tool that listens to `editorjs:keydown` on its wrapper. It records every event in
- * `window.forwardedKeydowns` and cancels those whose key is in `window.claimedKeys`
+ * Listens to `editorjs:keydown` on a block's wrapper. Records every event in `window.forwardedKeydowns`
+ * and cancels those whose key is in `window.claimedKeys`
+ * @param wrapper - block element
+ */
+function recordKeydowns(wrapper: HTMLElement): void {
+  const page = window as unknown as {
+    /** Keydowns the tool received */
+    forwardedKeydowns?: ForwardedKeydown[];
+    /** Keys the tool handles */
+    claimedKeys?: string[];
+  };
+
+  wrapper.addEventListener('editorjs:keydown', (event) => {
+    const { nativeEvent, key, range, inputs } = event.detail;
+
+    page.forwardedKeydowns = [...page.forwardedKeydowns ?? [], {
+      key: nativeEvent.key,
+      dataKey: key as string,
+      range,
+      inputs: inputs.map(input => input.key as string),
+    }];
+
+    if (page.claimedKeys?.includes(nativeEvent.key) === true) {
+      event.preventDefault();
+    }
+  });
+}
+
+/**
+ * Header-like tool that listens to `editorjs:keydown` on its wrapper. See {@link recordKeydowns}
  */
 export class TestKeydown extends TestHeader {
   public static override name = 'testKeydown';
@@ -167,26 +202,8 @@ export class TestKeydown extends TestHeader {
    */
   public override render(): HTMLElement {
     const wrapper = super.render();
-    const page = window as unknown as {
-      /** Keydowns the tool received */
-      forwardedKeydowns?: ForwardedKeydown[];
-      /** Keys the tool handles */
-      claimedKeys?: string[];
-    };
 
-    wrapper.addEventListener('editorjs:keydown', (event) => {
-      const { nativeEvent, key, range } = event.detail;
-
-      page.forwardedKeydowns = [...page.forwardedKeydowns ?? [], {
-        key: nativeEvent.key,
-        dataKey: key as string,
-        range,
-      }];
-
-      if (page.claimedKeys?.includes(nativeEvent.key) === true) {
-        event.preventDefault();
-      }
-    });
+    recordKeydowns(wrapper);
 
     return wrapper;
   }
@@ -225,6 +242,51 @@ export class TestTwoInputs implements BlockTool {
 
     adapter.registerTextInputKey('title');
     adapter.registerTextInputKey('body');
+  }
+
+  /**
+   * Returns the block element
+   */
+  public render(): HTMLElement {
+    return this.#wrapper;
+  }
+}
+
+/**
+ * List-like tool with three text inputs that listens to `editorjs:keydown` on its wrapper. See {@link recordKeydowns}
+ */
+export class TestThreeInputs implements BlockTool {
+  public static type = ToolType.Block as const;
+
+  public static name = 'testThreeInputs';
+
+  public static readonly options = {
+    toolbox: {
+      title: 'Test three inputs',
+      icon: '<svg></svg>',
+    },
+  };
+
+  #wrapper = document.createElement('div');
+
+  /**
+   * @param options - tool constructor options
+   */
+  constructor({ adapter, api }: BlockToolConstructorOptions<ThreeInputsData, object, DOMBlockToolAdapter>) {
+    exposeApi(api);
+    recordKeydowns(this.#wrapper);
+
+    adapter.addEventListener('adapter:updated', ((event: KeyAddedEvent) => {
+      const { key } = event.detail;
+      const input = createTextInput(key);
+
+      this.#wrapper.append(input);
+      adapter.setInput(key, input);
+    }) as EventListener);
+
+    adapter.registerTextInputKey('one');
+    adapter.registerTextInputKey('two');
+    adapter.registerTextInputKey('three');
   }
 
   /**

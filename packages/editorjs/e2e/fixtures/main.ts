@@ -1,6 +1,6 @@
 import EditorJS from '../../src/index.js';
 import { DEFAULT_BLOCK_TEXT, DEFAULT_PLACEHOLDER } from './constants.js';
-import { FixtureParagraph, TestButton, TestDelimiter, TestFixedExport, TestHeader, TestKeydown, TestSlowHeader, TestTwoInputs } from './tools.js';
+import { FixtureParagraph, TestButton, TestDelimiter, TestFixedExport, TestHeader, TestKeydown, TestSlowHeader, TestThreeInputs, TestTwoInputs } from './tools.js';
 
 /**
  * Block texts to mount. `?text=Alpha&text=Beta` gives a multi-block document; with no
@@ -79,6 +79,7 @@ const editors = holders.map(holder => new EditorJS({
     testFixedExport: TestFixedExport,
     testSlowHeader: TestSlowHeader,
     testTwoInputs: TestTwoInputs,
+    testThreeInputs: TestThreeInputs,
     testDelimiter: TestDelimiter,
     testButton: TestButton,
     testKeydown: TestKeydown,
