@@ -96,7 +96,7 @@ At `keydown` time the adapter first checks the native event's target, then reads
   The check is an identity check, `nativeEvent.target === nativeEvent.currentTarget`, not a list of excluded controls: a list (`button`, `input`, `select`, `textarea`, `[role=button]`, …) would always miss something — other ARIA roles, arbitrary `tabindex` elements, custom elements. `isContentEditable` is not usable either, because it is inherited from the holder (see Context). No reference to the holder element is needed: `BlocksUI` dispatches `ui:key-down` synchronously from the holder's own `keydown` listener, so during dispatch `nativeEvent.currentTarget` is the holder, and `target === currentTarget` holds exactly when the key went to the holder itself rather than to a focusable element nested in it (confirmed in Chromium, WebKit and Firefox, which this change adds to the e2e matrix). Getting the holder from `BlocksHolderRenderedUIEvent` instead would couple `@editorjs/dom-adapters`, which depends only on `@editorjs/sdk` and `@editorjs/dom`, to `@editorjs/ui`, where that event lives. If a different UI ever dispatched `ui:key-down` from another listener (on `document`, say), `currentTarget` would not be the key's target and nothing would be forwarded, so the check fails safe. A side effect: a separate editing host a tool nests inside a `contenteditable="false"` island gets no forwarded keys, which is acceptable because it is outside the holder's editing model;
 - the native event is already default-prevented → nothing is forwarded. Something claimed the key before it reached the holder, such as an open ui-kit popover that handles arrow keys in the capture phase, and the claimed-key rule (decision 4) applies to this listener too;
 - a collapsed caret, or a selection whose start and end are both in inputs of the same block → that block's adapter dispatches, on the input holding the selection start;
-- a selection spanning blocks, or one outside any registered input → nothing is forwarded.
+- a selection spanning blocks, or one outside any registered input → nothing is forwarded. A selection that only touches the start of the next block doesn't span blocks (decision 6).
 
 ### 4. Cancelling cancels the native event
 
@@ -121,6 +121,19 @@ Shipping `keydown` first keeps this change small. An `editorjs:beforeinput` with
 Per-block adapters are created when blocks are added, after every plugin is initialized, so a per-adapter `ui:key-down` listener would run *after* plugin listeners such as shortcuts. Instead the `DOMAdapters` plugin subscribes once in its constructor — before `#initializePlugins()` — resolves the selection to a block, and asks that block's adapter to dispatch. A tool that cancels a key therefore wins over a plugin shortcut bound to the same key, and a tool that doesn't cancel leaves the key to plugins.
 
 The selection is resolved with the `Range` → `Index` logic that [#208](https://github.com/editor-js/document-model/pull/208) (task 6.1) extracts from `CaretAdapter`, called with the current selection's range, so there is one implementation of clipping and document order. The saved caret is not used, because `selectionchange` is asynchronous and can lag behind a key press. The adapter then looks up the input elements and forwards only if all segments belong to one block and both ends of the range are inside its inputs: the `Index` lists only touched inputs, so a selection ending in a block without inputs would otherwise look like a single-block one. If #208 doesn't land first, this change does the extraction.
+
+**A selection ending at the start of the next input.** In Chromium and WebKit, a triple-click on an input selects up to offset 0 of the next one, in the same block or in the next block; in Firefox it stays inside the input. Taken as it is, a triple-click on the last item of a List would count as a selection across blocks and not be forwarded, and one on any other item would list the next item in `inputs` as `[0, 0]`. So the last segment is dropped before routing when all of these hold:
+
+- it is collapsed at offset 0 of its input;
+- the selection starts at offset 0 of an input;
+- at least one of the remaining segments is not collapsed;
+- no block without text inputs lies between that segment's block and the one before it.
+
+When a segment is dropped, the end of the range has to be inside that segment's input instead of the block's inputs.
+
+A selection starting in the middle of an input is not shortened. From "Hel|lo" to the start of the next item, the user has selected the boundary between the items, and a List may want to join them, as the editor does for blocks.
+
+The rule is `CaretAdapter.dropNextInputStart`, added by [#220](https://github.com/editor-js/document-model/pull/220), which uses it for `beforeinput` target ranges too. So the tool and the editor's default always agree on what is selected.
 
 ### 7. Keys during IME composition are not forwarded
 
