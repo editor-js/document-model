@@ -331,6 +331,39 @@ export class CaretAdapter {
   }
 
   /**
+   * Drops the last segment of a range that only touches the start of the next input, in the same block or a later one.
+   * Chromium and WebKit select such a range on a triple-click, though the user sees one input selected.
+   *
+   * The segment is dropped when it is collapsed at offset 0 of its input, the range starts at offset 0 of an input,
+   * another segment is not collapsed, and no block without text inputs lies in between: dropping the segment
+   * would leave such a block behind.
+   * @param index - text index of a range, as {@link getIndexForRange} returns it
+   * @returns the index without the last segment, or the same index when the segment has to stay
+   */
+  public dropNextInputStart(index: TextIndex): TextIndex {
+    const { segments } = index;
+    const rest = segments.slice(0, -1);
+
+    if (
+      segments[segments.length - 1].textRange[1] !== 0
+      || segments[0].textRange[0] !== 0
+      || rest.every(({ textRange: [start, end] }) => start === end)
+    ) {
+      return index;
+    }
+
+    const lastBlockIndex = segments[segments.length - 1].blockIndex;
+
+    for (let blockIndex = rest[rest.length - 1].blockIndex + 1; blockIndex < lastBlockIndex; blockIndex++) {
+      if (this.#api.blocks.getTextKeys({ block: blockIndex }).length === 0) {
+        return index;
+      }
+    }
+
+    return Index.text(rest);
+  }
+
+  /**
    * Orders text index segments by model position: {@link #blocks} order can lag after moves, but
    * composite indices and DOM restore assume {@link Index.compositeSegments}[0] is the start anchor
    * block and the last segment is the end anchor block. Within one block, inputs are ordered by

@@ -226,7 +226,7 @@ describe('ToolbarUI', () => {
       instance.eventBus.dispatchEvent(new BlockSettingsClosedUIEvent({}));
 
       expect(moveTo).toHaveBeenCalledTimes(1);
-      expect(moveTo).toHaveBeenCalledWith(block);
+      expect<unknown>(moveTo).toHaveBeenCalledWith(block);
     });
 
     it('should make the move it skipped once the toolbox closes', () => {
@@ -238,7 +238,7 @@ describe('ToolbarUI', () => {
 
       instance.eventBus.dispatchEvent(new ToolboxClosedUIEvent({}));
 
-      expect(moveTo).toHaveBeenCalledWith(block);
+      expect<unknown>(moveTo).toHaveBeenCalledWith(block);
     });
 
     /**
@@ -258,7 +258,7 @@ describe('ToolbarUI', () => {
 
       instance.eventBus.dispatchEvent(new BlockSettingsClosedUIEvent({}));
 
-      expect(moveTo).toHaveBeenCalledWith(block);
+      expect<unknown>(moveTo).toHaveBeenCalledWith(block);
     });
 
     it('should not move when nothing was reported while it was held', () => {

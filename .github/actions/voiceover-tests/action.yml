@@ -21,12 +21,12 @@ runs:
     # `--ci` skips the prompts for manual steps a local machine would need.
     - name: Configure the runner for screen reader automation
       shell: bash
-      run: npx --yes @guidepup/setup setup --ci
+      run: npx --yes @guidepup/setup@0.30.0 setup --ci
 
     # Separate from `setup` and also required: it installs the preferences disk image.
     - name: Install screen reader assets
       shell: bash
-      run: npx --yes @guidepup/setup install
+      run: npx --yes @guidepup/setup@0.30.0 install
 
     - name: Resolve Playwright version
       id: playwright-version

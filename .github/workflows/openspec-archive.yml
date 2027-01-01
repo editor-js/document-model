@@ -80,7 +80,7 @@ jobs:
         with:
           node-version-file: '.nvmrc'
 
-      - run: corepack enable
+      - run: npm install -g corepack@0.37.0 && corepack enable
         if: steps.pr.outputs.cross != 'true'
 
       - name: Setup environment

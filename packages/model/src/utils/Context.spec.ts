@@ -18,10 +18,8 @@ describe('Context util', () => {
   });
 
   it('should run method in context', () => {
-    // eslint-disable-next-line jsdoc/require-jsdoc
     class Test {
       @WithContext
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars,no-unused-vars,jsdoc/require-jsdoc
       public method(_context: string): string | undefined {
         return getContext<string>();
       }

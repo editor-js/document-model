@@ -318,12 +318,11 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
       }
     }
 
-    const trimmed = this.#dropNextBlockStart(segments);
-
-    if (trimmed.length === 0) {
+    if (!(index instanceof TextIndex)) {
       return null;
     }
 
+    const trimmed = [...this.#caretAdapter.dropNextInputStart(index).segments];
     const actor = this.#api.blocks.getIdByIndex(trimmed[0].blockIndex);
 
     if (actor === undefined) {
@@ -640,42 +639,6 @@ export class DOMBlockToolAdapter extends BlockToolAdapter {
     this.#setCaret(this.#api.blocks.merge({ block: isBackward ? this.blockId : neighbourId }));
 
     return true;
-  }
-
-  /**
-   * Drops a last segment that only touches the start of the next block, as a triple-click selection does:
-   * one collapsed at offset 0 of its block's first text input, when the range starts at offset 0 of its block's
-   * first text input, another segment is not collapsed, and no block without text inputs lies in between
-   * @param segments - target range segments
-   */
-  #dropNextBlockStart(segments: TextSegment[]): TextSegment[] {
-    if (segments.length === 0) {
-      return segments;
-    }
-
-    const first = segments[0];
-    const last = segments[segments.length - 1];
-    const previous = segments[segments.length - 2];
-    const rest = segments.slice(0, -1);
-    const firstKeyOf = (blockIndex: number): string | undefined => this.#api.blocks.getTextKeys({ block: blockIndex })[0];
-
-    if (
-      last.textRange[1] !== 0
-      || firstKeyOf(last.blockIndex) !== last.dataKey
-      || first.textRange[0] !== 0
-      || firstKeyOf(first.blockIndex) !== first.dataKey
-      || rest.every(segment => segment.textRange[0] === segment.textRange[1])
-    ) {
-      return segments;
-    }
-
-    for (let blockIndex = previous.blockIndex + 1; blockIndex < last.blockIndex; blockIndex++) {
-      if (this.#api.blocks.getTextKeys({ block: blockIndex }).length === 0) {
-        return segments;
-      }
-    }
-
-    return rest;
   }
 
   /**

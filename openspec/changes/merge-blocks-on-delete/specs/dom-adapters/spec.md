@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Block-level DOM binding and input translation
-The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contenteditable element for a model data key, which intercepts `beforeinput` events and applies model text-add/remove events back into the DOM. A target range SHALL be treated as crossing blocks when its model `Index` has segments in more than one block, after dropping a last segment that only touches the start of the next block: one that is collapsed at offset 0 of its block's first text input, when the range starts at offset 0 of the first text input of its block, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's.
+The system SHALL provide `DOMBlockToolAdapter`, attached by tools to a contenteditable element for a model data key, which intercepts `beforeinput` events and applies model text-add/remove events back into the DOM. A target range SHALL be treated as crossing blocks when its model `Index` has segments in more than one block, after dropping a last segment that only touches the start of the next input: one that is collapsed at offset 0 of its input, when the range starts at offset 0 of any text input, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's.
 
 For a backward or forward delete type with a collapsed DOM selection, the adapter whose input holds the caret SHALL act, whether or not the reported target range includes that input, and the event SHALL NOT be treated as crossing blocks. When that caret is not at an edge of its input, only the part of the target range inside that input SHALL be removed. A caret anchored on the input element itself, not on a text node, SHALL be read as the offset of the text before it. A range across several inputs of one block SHALL have its text removed from each of them without removing the block, and the caret placed at the start of the range. For every non-formatting input type, removing a selected range SHALL be followed by the type's usual action, if it has one, at the place where the range started. A block's first, last, previous and next text input SHALL be determined with `api.blocks.getTextKeys()`.
 
@@ -12,7 +12,7 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **WHEN** it fires on a bound input
 - **THEN** the adapter computes the absolute offset and calls `api.text.insert(...)`, letting the model — not the browser — own the DOM mutation
 
-#### Scenario: Deleting across a cross-block selection
+#### Scenario: Deleting across a cross-input selection
 - **GIVEN** a `beforeinput` event of a delete type whose target range starts in one block and ends in another
 - **WHEN** it fires
 - **THEN** only the adapter whose input contains the range start acts, converting the target range to an `Index` and calling `api.blocks.merge({ index })` once; no adapter calls `api.blocks.delete` or `api.text.remove` for that event, and the caret is placed at the returned junction
@@ -36,6 +36,11 @@ Deletions that cross a block boundary — a target range spanning blocks, or a c
 - **GIVEN** a paragraph "Hello" followed by a header "Title", and a target range from offset 0 of the paragraph to offset 0 of the header, as a triple-click can produce
 - **WHEN** an `insertText` `beforeinput` event with "x" fires
 - **THEN** the paragraph's text becomes "x", the header is unchanged, and `api.blocks.merge()` is not called
+
+#### Scenario: Deleting the last input of a block selected up to the start of the next block
+- **GIVEN** a block with the text inputs "Title" and "Body" followed by a paragraph "After", and a target range from offset 0 of "Body" to offset 0 of the paragraph, as a triple-click on "Body" produces in Chromium and WebKit
+- **WHEN** a delete `beforeinput` event fires
+- **THEN** "Body" is emptied, both blocks stay, and `api.blocks.merge()` is not called
 
 #### Scenario: Deleting from the middle of a block to the start of the next one
 - **GIVEN** a paragraph "Hello" followed by a paragraph "World", and a target range from offset 3 of the first to offset 0 of the second

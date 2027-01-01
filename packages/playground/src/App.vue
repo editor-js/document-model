@@ -66,10 +66,17 @@ onMounted(() => {
     },
 
     tools: {
-      header: { class: Header, config: { levels: [1, 2, 3, 4, 5, 6], defaultLevel: 2 } },
+      header: {
+        class: Header,
+        config: {
+          levels: [1, 2, 3, 4, 5, 6],
+          defaultLevel: 2,
+        },
+      },
     },
   });
 
+  // eslint-disable-next-line no-console -- the playground has no other way to report a failed start
   editor.isReady.catch((error: unknown) => console.error('Editor.js failed to initialize', error));
 });
 

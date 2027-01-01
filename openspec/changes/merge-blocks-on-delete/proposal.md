@@ -32,7 +32,7 @@ Today none of these join anything. Backspace/Delete at a boundary is a no-op, an
 - **Undo grouping is out of scope.** A merge emits several model events, which today's `UndoRedoManager` records as several undo steps. The open `undo-group-by-task` change ([#201](https://github.com/editor-js/document-model/pull/201)) records all events of one browser task as one undo step, which makes a merge — and a merge plus its follow-up insert — a single step without anything in this change. It also fixes undo of block insertion/removal, which currently throws, so undoing a merge depends on it.
 - **`DOMBlockToolAdapter` only maps events to calls; the merge rules live in core:**
   - whether a range crosses blocks is decided from its model `Index` (segments in different blocks), not from the `isCrossInputSelection` flag, which is also true inside one formatted input;
-  - a range that covers a block from its start and ends at offset 0 of the next block, as a triple-click can produce, doesn't reach into that next block;
+  - a range that covers an input from its start and ends at offset 0 of the next block, as a triple-click can produce, doesn't reach into that next block;
   - with a collapsed selection, a delete at a block boundary always uses the boundary rules below, even if the browser reports a target range crossing blocks;
   - delete input type over a cross-block range → the adapter owning the range start calls `merge({ index })` once and puts the caret at the junction;
   - insert types or Enter over a cross-block range → the same, followed by `text.insert` or `blocks.split` at the junction; every other non-formatting type also merges first;

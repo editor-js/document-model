@@ -352,6 +352,27 @@ test.describe('merging blocks', () => {
     ]);
   });
 
+  for (const [key, title, expected] of [
+    ['Backspace', 'Backspace', [['Title', ''], ['After']]],
+    ['x', 'typing', [['Title', 'x'], ['After']]],
+    ['Enter', 'Enter', [['Title', ''], [''], ['After']]],
+  ] as [string, string, string[][]][]) {
+    test(`${title} after a triple-click on the last input of a block leaves the next block unchanged`, async ({ page }) => {
+      await mount(page, [{
+        type: 'testTwoInputs',
+        data: {
+          title: 'Title',
+          body: 'Body',
+        },
+      }, paragraph('After')]);
+      await page.getByRole('textbox', { name: 'Body' }).click({ clickCount: 3 });
+
+      await page.keyboard.press(key);
+
+      await expect.poll(async () => (await readBlocks(page)).map(({ text }) => Object.values(text))).toEqual(expected);
+    });
+  }
+
   /**
    * While text is selected the inline toolbar is open; its keyboard navigation only takes Enter
    * over once one of its items is focused, so here Enter reaches the editor
