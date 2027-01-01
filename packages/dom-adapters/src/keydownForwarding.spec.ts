@@ -28,6 +28,14 @@ interface FakeBlock {
 }
 
 /**
+ * Block adapter as tools use it
+ */
+type InputAdapter = ReturnType<InstanceType<typeof DOMAdapters>['createBlockToolAdapter']> & {
+  /** Registers an input */
+  setInput(key: string, input: HTMLElement): void;
+};
+
+/**
  * Plugin under test with a blocks holder that delegates keydown the way `BlocksUI` does
  */
 interface Harness {
@@ -41,6 +49,8 @@ interface Harness {
   wrappers: Record<string, HTMLElement>;
   /** Input elements by block id and data key */
   inputs: Record<string, Record<string, HTMLElement>>;
+  /** Registers an element as the input of a data key */
+  setInput: (blockId: string, key: string, input: HTMLElement) => void;
   /** Forwarded events that reached the holder, in order */
   forwarded: EditorKeydownEvent[];
 }
@@ -92,12 +102,14 @@ function setup(blocks: FakeBlock[]): Harness {
     eventBus: eventBus as EventBus,
   } as unknown as EditorjsPluginParams);
 
+  const adapters: Record<string, InputAdapter> = {};
   const harness: Harness = {
     plugin,
     eventBus,
     holder,
     wrappers: {},
     inputs: {},
+    setInput: (blockId, key, input) => adapters[blockId].setInput(key, input),
     forwarded: [],
   };
 
@@ -108,10 +120,7 @@ function setup(blocks: FakeBlock[]): Harness {
 
   blocks.forEach(({ id, inputs, attachOrder }) => {
     const wrapper = document.createElement('div');
-    const adapter = plugin.createBlockToolAdapter(id as BlockId, 'tool') as ReturnType<typeof plugin.createBlockToolAdapter> & {
-      /** Registers an input */
-      setInput(key: string, input: HTMLElement): void;
-    };
+    const adapter = plugin.createBlockToolAdapter(id as BlockId, 'tool') as InputAdapter;
     const elements: Record<string, HTMLElement> = {};
 
     Object.keys(inputs).forEach((key) => {
@@ -120,6 +129,7 @@ function setup(blocks: FakeBlock[]): Harness {
     });
     (attachOrder ?? Object.keys(inputs)).forEach(key => adapter.setInput(key, elements[key]));
 
+    adapters[id] = adapter;
     harness.wrappers[id] = wrapper;
     harness.inputs[id] = elements;
     holder.append(wrapper);
@@ -262,6 +272,25 @@ describe('keydown forwarding', () => {
       expect(forwarded[0].detail.range).toEqual([4, 4]);
     });
 
+    it('should dispatch on the element registered last for a data key', () => {
+      const { holder, wrappers, inputs, setInput, forwarded } = setup([{
+        id: 'a',
+        inputs: { text: 'Text' },
+      }]);
+      const replacement = document.createElement('div');
+
+      inputs.a.text.remove();
+      wrappers.a.append(replacement);
+      setInput('a', 'text', replacement);
+
+      select([replacement, 2]);
+      press(holder, { key: 'Enter' });
+
+      expect(forwarded).toHaveLength(1);
+      expect(forwarded[0].target).toBe(replacement);
+      expect(forwarded[0].detail.key).toBe('text');
+    });
+
     it('should reach a listener on the block\'s wrapper and not the wrappers of other blocks', () => {
       const { holder, inputs, wrappers } = setup([
         {
@@ -383,6 +412,28 @@ describe('keydown forwarding', () => {
 
       expect(forwarded).toHaveLength(0);
     });
+  });
+
+  it('should not forward when the selection runs past an empty next input into a block without inputs', () => {
+    const { holder, inputs, wrappers, forwarded } = setup([
+      {
+        id: 'a',
+        inputs: { text: 'Text' },
+      },
+      {
+        id: 'empty',
+        inputs: { text: '' },
+      },
+      {
+        id: 'delimiter',
+        inputs: {},
+      },
+    ]);
+
+    document.getSelection()!.setBaseAndExtent(inputs.a.text.firstChild!, 0, wrappers.delimiter, 0);
+    press(holder, { key: 'Backspace' });
+
+    expect(forwarded).toHaveLength(0);
   });
 
   describe('when the selection is not inside inputs of one block', () => {

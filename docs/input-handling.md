@@ -42,6 +42,8 @@ The event is typed once `@editorjs/dom-adapters` is imported. Its `detail` holds
 
 A triple-click in Chrome and Safari selects up to the start of the next input. That input isn't listed, and the key is still forwarded when it belongs to the next block. A selection that starts in the middle of an input and ends at the start of the next one does list it, as `[0, 0]`, so a tool can join the two.
 
+In Chrome, a triple-click or Select All can first put an end of the selection outside the inputs, for example when a list marker or a block without inputs comes next. The editor then moves the selection back onto the inputs. A key pressed before that isn't forwarded, so the editor's default runs.
+
 **Cancelling the event claims the key.** The native `keydown` is cancelled too, so on desktop no `beforeinput` follows and the editor's default (a split, a merge, a deletion) doesn't run. The browser's default, such as Tab moving focus, doesn't run either. Tools get the key before plugins, and plugins [skip claimed keys](plugins.md#keyboard-input).
 
 **Cancel only what you handle.** A tool that cancels every key blocks typing in its block, and one that always cancels Tab traps keyboard users in the editor.

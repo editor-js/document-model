@@ -169,6 +169,70 @@ describe('BlocksUI', () => {
     });
   });
 
+  describe('undo and redo keys', () => {
+    /**
+     * Presses Cmd+Z in the blocks holder
+     * @param options - modifier state, and whether a listener of the delegated event claims the key
+     * @param options.shiftKey - whether Shift is held
+     * @param options.isClaimed - whether the key is claimed
+     */
+    function pressUndo({ shiftKey, isClaimed }: {
+      shiftKey: boolean;
+      isClaimed: boolean;
+    }): {
+        undo: jest.Mock;
+        redo: jest.Mock;
+      } {
+      const { params, dispatchEvent } = createParams();
+      const undo = jest.fn();
+      const redo = jest.fn();
+
+      Object.assign(params.api, {
+        document: {
+          undo,
+          redo,
+        },
+      });
+      new BlocksUI(params);
+      const holder = getBlocksHolder(dispatchEvent);
+
+      dispatchEvent.mockImplementation((event) => {
+        if (isClaimed && event instanceof KeydownUIEvent) {
+          (event.detail as { nativeEvent: Event }).nativeEvent.preventDefault();
+        }
+      });
+      holder.dispatchEvent(Object.assign(new Event('keydown', { cancelable: true }), {
+        code: 'KeyZ',
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey,
+      }));
+
+      return {
+        undo,
+        redo,
+      };
+    }
+
+    it.each([
+      ['undo', false],
+      ['redo', true],
+    ] as const)('should %s unless the key is claimed', (action, shiftKey) => {
+      expect(pressUndo({
+        shiftKey,
+        isClaimed: false,
+      })[action]).toHaveBeenCalledTimes(1);
+
+      const claimed = pressUndo({
+        shiftKey,
+        isClaimed: true,
+      });
+
+      expect(claimed.undo).not.toHaveBeenCalled();
+      expect(claimed.redo).not.toHaveBeenCalled();
+    });
+  });
+
   describe('.destroy()', () => {
     it('should stop delegating keydown events from the blocks holder', () => {
       const { params, dispatchEvent } = createParams();
