@@ -403,6 +403,39 @@ describe('DOMBlockToolAdapter', () => {
     });
   });
 
+  describe('CaretAdapter.dropNextInputStart', () => {
+    it.each([
+      ['should drop a segment touching the next input of the same block', 0, ['title']],
+      ['should keep it when the range starts in the middle of an input', 2, ['title', 'body']],
+      ['should keep it when only the boundary is covered', 5, ['title', 'body']],
+    ])('%s', (_, start, keys) => {
+      harness = setup([{
+        id: 'a',
+        inputs: {
+          title: 'Title',
+          body: 'Body',
+        },
+      }]);
+
+      const { title, body } = harness.inputs.a;
+      const index = harness.caretAdapter.getIndexForRange(range([title, start], [body, 0])) as TextIndex;
+
+      expect(index.segments).toHaveLength(2);
+      expect(harness.caretAdapter.dropNextInputStart(index).segments.map(({ dataKey }) => dataKey)).toEqual(keys);
+    });
+
+    it('should return a range within one input as it is', () => {
+      harness = setup([{
+        id: 'a',
+        inputs: { text: 'Hello' },
+      }]);
+
+      const index = harness.caretAdapter.getIndexForRange(range([harness.inputs.a.text, 0])) as TextIndex;
+
+      expect(harness.caretAdapter.dropNextInputStart(index)).toBe(index);
+    });
+  });
+
   describe('a range inside one formatted input', () => {
     it('should remove the text once, without merging', () => {
       harness = setup([{
@@ -1755,7 +1788,7 @@ describe('DOMBlockToolAdapter', () => {
     });
   });
 
-  describe('next-block rule edge cases', () => {
+  describe('next-input rule edge cases', () => {
     it('should keep a last segment that is not collapsed', () => {
       harness = setup([
         {
@@ -1778,7 +1811,7 @@ describe('DOMBlockToolAdapter', () => {
       expect(harness.api.blocks.merge).toHaveBeenCalledTimes(1);
     });
 
-    it('should keep a last segment at the start of a later input of the next block', () => {
+    it('should drop a last segment at the start of a later input of the next block', () => {
       harness = setup([
         {
           id: 'a',
@@ -1802,10 +1835,42 @@ describe('DOMBlockToolAdapter', () => {
 
       const { index } = harness.api.blocks.merge.mock.calls[0][0] as { index: TextIndex };
 
-      expect(index.segments.map(({ dataKey }) => dataKey)).toEqual(['text', 'title', 'body']);
+      expect(index.segments.map(({ dataKey }) => dataKey)).toEqual(['text', 'title']);
     });
 
-    it('should keep the last segment when the range starts at offset 0 of a later input of its block', () => {
+    it('should drop the last segment when the range starts at offset 0 of a later input of its block', () => {
+      harness = setup([
+        {
+          id: 'a',
+          inputs: {
+            title: 'Title',
+            body: 'Body',
+          },
+        },
+        {
+          id: 'b',
+          inputs: { text: 'World' },
+        },
+      ]);
+
+      harness.fire('deleteContent', range([harness.inputs.a.body, 0], [harness.inputs.b.text, 0]));
+
+      expect(harness.api.blocks.merge).not.toHaveBeenCalled();
+      expect(harness.api.text.remove).toHaveBeenCalledTimes(1);
+      expect(harness.api.text.remove).toHaveBeenCalledWith({
+        block: 'a',
+        key: 'body',
+        start: 0,
+        end: 4,
+      });
+      expect(harness.lastCaret()).toEqual({
+        blockIndex: 0,
+        dataKey: 'body',
+        textRange: [0, 0],
+      });
+    });
+
+    it('should keep the last segment when the range starts in the middle of a later input of its block', () => {
       harness = setup([
         {
           id: 'a',
@@ -1821,11 +1886,11 @@ describe('DOMBlockToolAdapter', () => {
       ], {
         block: 'a',
         key: 'body',
-        offset: 0,
+        offset: 1,
         removes: ['b'],
       });
 
-      harness.fire('deleteContent', range([harness.inputs.a.body, 0], [harness.inputs.b.text, 0]));
+      harness.fire('deleteContent', range([harness.inputs.a.body, 1], [harness.inputs.b.text, 0]));
 
       expect(harness.api.blocks.merge).toHaveBeenCalledTimes(1);
     });

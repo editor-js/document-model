@@ -166,22 +166,22 @@ Fragments of inline tools A's tool does not enable are kept, consistent with `sp
 
 `DOMBlockToolAdapter` decides only *which call* an event maps to, from the DOM selection and target range and, for text inputs and neighbours, from the model through the API; every document rule is in `merge`.
 
-**Classifying the target range.** The adapter converts the target range to a model `Index` (`CaretAdapter`'s selection-to-`Index` logic, refactored into a public `CaretAdapter` method that takes any DOM `Range` and returns its `Index` without moving the caret — a `beforeinput` target range is not always the current selection, e.g. drag-and-drop). [#209](https://github.com/editor-js/document-model/pull/209) and [#213](https://github.com/editor-js/document-model/pull/213) build on the same method, so it returns the range as it is; the next-block rule below is applied by the adapter afterwards. The range **crosses blocks** when its segments belong to more than one block. The `isCrossInputSelection` flag on `BeforeInputUIEvent` is not used for this: `BlocksUI` computes it as `startContainer !== endContainer`, which is also true inside a single input with formatting, because start and end land in different text nodes. The existing `insertParagraph` check on that flag moves to the same `Index`-based test.
+**Classifying the target range.** The adapter converts the target range to a model `Index` (`CaretAdapter`'s selection-to-`Index` logic, refactored into a public `CaretAdapter` method that takes any DOM `Range` and returns its `Index` without moving the caret — a `beforeinput` target range is not always the current selection, e.g. drag-and-drop). [#209](https://github.com/editor-js/document-model/pull/209) and [#213](https://github.com/editor-js/document-model/pull/213) build on the same method, so it returns the range as it is; the next-input rule below is a separate `CaretAdapter` method, which the block adapter applies afterwards. The range **crosses blocks** when its segments belong to more than one block. The `isCrossInputSelection` flag on `BeforeInputUIEvent` is not used for this: `BlocksUI` computes it as `startContainer !== endContainer`, which is also true inside a single input with formatting, because start and end land in different text nodes. The existing `insertParagraph` check on that flag moves to the same `Index`-based test.
 
-**A range ending at the start of the next block.** A triple-click, or a drag down to the next line, can end at offset 0 of the block *after* the selected text. The user sees one selected paragraph, but the range reaches into the next block, and merging would pull that block in: typing over a triple-clicked paragraph would append the header below it. So the adapter drops the last segment when all of these hold:
+**A range ending at the start of the next input.** A triple-click (in Chromium and WebKit), or a drag down to the next line, can end at offset 0 of the input *after* the selected text, in the same block or in the next one. The user sees one selected paragraph, but the range can reach into the next block, and merging would pull that block in: typing over a triple-clicked paragraph would append the header below it. So the last segment is dropped when all of these hold:
 
-- it is collapsed at offset 0 of the first text input of its block;
-- the range starts at offset 0 of the first text input of its block;
+- it is collapsed at offset 0 of its input;
+- the range starts at offset 0 of any text input, not only its block's first: a triple-click on the last input of a block reaches into the next block too;
 - at least one of the remaining segments is not collapsed;
 - no block without text inputs lies between that segment's block and the one before it in the `Index` (dropping it would leave such a block behind).
 
-What remains is handled like any other range: within one block, or across blocks when several blocks were selected. A range that starts in the middle of a block is never shortened, so deleting from "Hel|lo" to the start of the next block still joins the two, and neither is a range that covers only a block boundary.
+What remains is handled like any other range: within one block, or across blocks when several blocks were selected. A range that starts in the middle of an input is never shortened, so deleting from "Hel|lo" to the start of the next block still joins the two, and neither is a range that covers only a boundary between inputs. The rule is a public method, `CaretAdapter.dropNextInputStart`, because [#209](https://github.com/editor-js/document-model/pull/209) needs the same one for key events.
 
 **Order of the checks.** The first one that matches decides:
 
 1. Formatting types (`format*`) are not affected by this change.
 2. A backward or forward delete type while the **DOM selection is collapsed**: the boundary rows if the caret is at such an edge; otherwise the target range, limited to the caret's input. The cross-block row is never used, even if the reported target range crosses blocks.
-3. Otherwise the target range decides, after the next-block rule.
+3. Otherwise the target range decides, after the next-input rule.
 
 | `beforeinput` | Call |
 |---|---|
@@ -268,7 +268,7 @@ Merging is implemented in a new core component, `BlockMerger` (`packages/core/sr
 - **Undo depends on `undo-group-by-task`.** Until [#201](https://github.com/editor-js/document-model/pull/201) lands (after #210 and #211), a merge is several undo steps and undoing its block removal throws. Undo tests for merging belong in that change or after it lands; this change only asserts that all of a merge's events are emitted before `merge` returns.
 - **Undo brings removed text back without its formatting.** #201 (its R7) re-inserts removed text as plain text, so undoing a delete over a cross-block range restores the selected part of the edge blocks unformatted. The same is true for any text removal today; fixing it is a follow-up of #201.
 - **Input order is the order of the saved data.** In a block with several inputs, first and last mean first and last in `getTextKeys`. If that differs from the order on screen (a tool rendering its inputs in another order, or storage that reorders keys), Backspace/Delete at an edge can move the caret to an unexpected input, or not merge. `split` already relies on the same order. → Tools should save text inputs in the order they render them; documented in `docs/input-handling.md`. Tools with one input, such as `Paragraph` and `@editorjs/header`, aren't affected.
-- **Paste trims selections slightly differently.** The clipboard plugin ([#214](https://github.com/editor-js/document-model/pull/214)) also drops a collapsed segment at the start of a selection, and one at the end wherever the selection starts, so pasting and typing over such a selection can differ. → Align #214 with the next-block rule (Decision 7).
+- **Paste trims selections slightly differently.** The clipboard plugin ([#214](https://github.com/editor-js/document-model/pull/214)) also drops a collapsed segment at the start of a selection, and one at the end wherever the selection starts, so pasting and typing over such a selection can differ. → Align #214 with the next-input rule (Decision 7).
 - **Removing non-text neighbours is immediate.** Backspace after an image deletes the image with no intermediate "selected" state. Accepted until block selection exists; the adapter mapping is the only place to change then.
 
 ## Open Questions
