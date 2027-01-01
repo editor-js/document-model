@@ -7,7 +7,7 @@ import {
   createDataKey,
   createBlockId
 } from '@editorjs/sdk';
-import type { CoreConfig, EditorAPI } from '@editorjs/sdk';
+import type { BlockId, CoreConfig, EditorAPI } from '@editorjs/sdk';
 import {
   getAbsoluteRangeOffset,
   getBoundaryPointByAbsoluteOffset,
@@ -17,6 +17,22 @@ import {
 import { inject, injectable } from 'inversify';
 import { TOKENS } from '../tokens.js';
 import { InputsRegistry } from '../InputsRegistry/index.js';
+import type { InputSelection } from '../events/index.js';
+
+/**
+ * Selection that lies within the inputs of one block
+ */
+export interface BlockSelection {
+  /**
+   * Block holding the selection
+   */
+  blockId: BlockId;
+
+  /**
+   * Every input the selection touches, in document order. Never empty
+   */
+  inputs: InputSelection[];
+}
 
 /**
  * Caret adapter watches selection change and saves it to the model
@@ -263,6 +279,56 @@ export class CaretAdapter {
     }
 
     return Index.fromCompositeSegments(segments);
+  }
+
+  /**
+   * Returns the current document selection if it lies within the inputs of one block.
+   * Reads the selection itself rather than the saved caret: `selectionchange` is asynchronous,
+   * so the caret can lag behind a key press.
+   * A selection that only touches the start of the next input, as a triple-click can, doesn't include that input
+   * @returns null when nothing is selected, or an end of the selection is outside the block's inputs
+   */
+  public getSelectionInBlock(): BlockSelection | null {
+    const selection = document.getSelection();
+
+    if (selection === null || selection.rangeCount === 0) {
+      return null;
+    }
+
+    const range = selection.getRangeAt(0);
+    const index = this.getIndexForRange(range);
+
+    if (!(index instanceof TextIndex)) {
+      return null;
+    }
+
+    /**
+     * The index lists only the inputs the range touches. A range that ends in a block without inputs
+     * looks the same as one that ends in the last listed input, so both ends are checked
+     */
+    const start = index.segments[0];
+    const end = index.segments[index.segments.length - 1];
+    const isStartInside = this.findInput(start.blockIndex, String(start.dataKey))?.contains(range.startContainer);
+    const isEndInside = this.findInput(end.blockIndex, String(end.dataKey))?.contains(range.endContainer);
+
+    if (isStartInside !== true || isEndInside !== true) {
+      return null;
+    }
+
+    const { segments } = this.dropNextInputStart(index);
+    const blockId = this.#api.blocks.getIdByIndex(start.blockIndex);
+
+    if (blockId === undefined || segments[segments.length - 1].blockIndex !== start.blockIndex) {
+      return null;
+    }
+
+    return {
+      blockId,
+      inputs: segments.map(({ dataKey, textRange }) => ({
+        key: dataKey,
+        range: textRange,
+      })),
+    };
   }
 
   /**

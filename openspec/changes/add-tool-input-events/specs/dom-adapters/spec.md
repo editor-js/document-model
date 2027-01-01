@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Tool-facing keyboard events
-The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editorjs:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. Each `key` SHALL be the data key the input is registered under in `InputsRegistry` at the time the event is dispatched. The event SHALL NOT be forwarded when `nativeEvent.key` is `Shift`, `Control`, `Alt` or `Meta`, and SHALL be forwarded on every auto-repeat of a held key. The event SHALL NOT be forwarded while an IME composition is in progress, that is when `isComposing` is `true` or `keyCode` is 229. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Before that is decided, and before `inputs` is built, a last segment that only touches the start of the next input SHALL be dropped: one that is collapsed at offset 0 of its input, when the selection starts at offset 0 of an input, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's. Cancelling `editorjs:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editorjs:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
+The system SHALL forward native `keydown` events to the block tool owning the selection as a cancelable, bubbling DOM `CustomEvent` named `editorjs:keydown`, dispatched on the input element registered for the data key holding the selection start. The event's `detail` SHALL carry the native `KeyboardEvent` as `nativeEvent`, the data `key` and the `range` of the selection inside that input, and `inputs`, every input of the block the selection touches in document order with its range. Each `key` SHALL be the data key the input is registered under in `InputsRegistry` at the time the event is dispatched. The event SHALL NOT be forwarded when `nativeEvent.key` is `Shift`, `Control`, `Alt` or `Meta`, and SHALL be forwarded on every auto-repeat of a held key. The event SHALL NOT be forwarded while an IME composition is in progress, that is when `isComposing` is `true` or `keyCode` is 229, or when the native event is already default-prevented, because an earlier listener has claimed the key. The event SHALL be forwarded only when the native event's target is its current target — the blocks holder, whose `keydown` listener dispatches the `KeydownUIEvent` synchronously — meaning focus is in editable content rather than on a focusable element inside a block, and the selection lies within registered inputs of a single block. Before that is decided, and before `inputs` is built, a last segment that only touches the start of the next input SHALL be dropped: one that is collapsed at offset 0 of its input, when the selection starts at offset 0 of an input, at least one remaining segment is not collapsed, and no block without text inputs lies between that segment's block and the previous segment's. Cancelling `editorjs:keydown` SHALL call `preventDefault()` on the native `KeyboardEvent`. `editorjs:keydown` SHALL be dispatched before any plugin other than the rendering adapter receives the `KeydownUIEvent`.
 
 #### Scenario: A tool listens on its wrapper
 - **GIVEN** a block tool added an `editorjs:keydown` listener to the wrapper element containing its inputs
@@ -61,7 +61,14 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 #### Scenario: Key pressed on a button inside a block
 - **GIVEN** the caret was placed in an input of block A and keyboard focus then moved to a plain `<button>` inside block B (no `contenteditable="false"`, so it inherits `isContentEditable === true`), leaving the document selection in block A
 - **WHEN** the user presses Enter
-- **THEN** no `editorjs:keydown` event is dispatched, block A is not edited, and the button activates
+- **THEN** no `editorjs:keydown` event is dispatched and the adapter leaves the native event alone, so the key goes to the button as usual
+
+In Firefox, Enter on such a button goes to the editing host as `beforeinput` instead of activating the button, as in any `contenteditable`. A button under `contenteditable="false"` is activated in every browser.
+
+#### Scenario: Key already claimed before it reaches the holder
+- **GIVEN** the caret is inside a tool's input and an open popover handles arrow keys in the capture phase by calling `preventDefault()`
+- **WHEN** the user presses ArrowDown
+- **THEN** no `editorjs:keydown` event is dispatched
 
 #### Scenario: Key pressed in a native input inside a block
 - **GIVEN** a block tool renders a native `<input>` and keyboard focus is in it while the document selection is still in an input of another block
@@ -93,4 +100,4 @@ The system SHALL forward native `keydown` events to the block tool owning the se
 - **WHEN** it fires inside a tool's input
 - **THEN** no `editorjs:keydown` event is dispatched
 
-Implemented in `src/index.ts`, `src/BlockToolAdapter/index.ts`, `src/events/*`.
+Implemented in `src/index.ts`, `src/CaretAdapter/index.ts`, `src/BlockToolAdapter/index.ts`, `src/events/*`.

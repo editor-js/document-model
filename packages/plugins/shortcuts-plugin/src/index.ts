@@ -166,6 +166,13 @@ export class ShortcutsPlugin implements EditorjsPlugin<'shortcuts'> {
         return;
       }
 
+      /**
+       * A block tool or another plugin has already handled the key
+       */
+      if (nativeEvent.defaultPrevented === true) {
+        return;
+      }
+
       for (const [shortcut, handler] of this.#handlers) {
         if (matchKeyboardShortcut(nativeEvent, shortcut) === true) {
           nativeEvent.preventDefault();

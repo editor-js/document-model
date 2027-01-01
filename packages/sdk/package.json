@@ -31,7 +31,7 @@
   "dependencies": {
     "@editorjs/helpers": "^1.2.2",
     "@editorjs/model-types": "workspace:^",
-    "@editorjs/ui-kit": "^2.0.1",
+    "@editorjs/ui-kit": "^2.0.3",
     "editorjs-v2": "npm:@editorjs/editorjs@^2.30.8"
   }
 }

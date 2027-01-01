@@ -2637,12 +2637,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0, @editorjs/dom@npm:^1.2.1":
-  version: 1.2.1
-  resolution: "@editorjs/dom@npm:1.2.1"
+"@editorjs/dom@npm:^1.1.0, @editorjs/dom@npm:^1.2.0, @editorjs/dom@npm:^1.2.2":
+  version: 1.2.2
+  resolution: "@editorjs/dom@npm:1.2.2"
   dependencies:
     "@editorjs/helpers": "npm:^1.2.3"
-  checksum: 10/4e0846784054b79abec3fe30a90bb794299e7288cdf82c3926564b85615d3ea053e250ff1c0955e759bb0d60901ce5cb683d7dd7aeaa17cc32511d2bbf803a41
+  checksum: 10/a0cd6748f4c0ed9af5b495111e1c4cc7492b934c713a1af0f193a02b2c19795b127815e5f587eee2ddb020d02ef82c936cd309934494f032caa7b64ed49bd5b0
   languageName: node
   linkType: hard
 
@@ -2845,7 +2845,7 @@ __metadata:
     "@babel/preset-env": "npm:^8.1.5"
     "@editorjs/helpers": "npm:^1.2.2"
     "@editorjs/model-types": "workspace:^"
-    "@editorjs/ui-kit": "npm:^2.0.1"
+    "@editorjs/ui-kit": "npm:^2.0.3"
     "@jest/globals": "npm:^30.5.2"
     "@types/jest": "npm:^30.0.0"
     "@types/node": "npm:^26.6.12"
@@ -2885,15 +2885,15 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@editorjs/ui-kit@npm:^2.0.1":
-  version: 2.0.2
-  resolution: "@editorjs/ui-kit@npm:2.0.2"
+"@editorjs/ui-kit@npm:^2.0.3":
+  version: 2.0.3
+  resolution: "@editorjs/ui-kit@npm:2.0.3"
   dependencies:
     "@codexteam/icons": "npm:^0.3.3"
     "@editorjs/caret": "npm:^1.1.0"
-    "@editorjs/dom": "npm:^1.2.1"
+    "@editorjs/dom": "npm:^1.2.2"
     "@editorjs/helpers": "npm:^1.2.3"
-  checksum: 10/110aaa429a975fa52f86a29e25bde2808e3b72f530e536281b1394038998df29e5466265c93b8fa8de16c58bcded4fa8802d8d918d2782f951f76ccf1d549e1c
+  checksum: 10/5f01b439c89ea8babb09b4afba95dcb8ad15817a46445ef1959e26494d08644d587711244037ae090187174326a0e33d9eaab71ca21d2e228c656d1d81ccd87f
   languageName: node
   linkType: hard
 
@@ -2911,7 +2911,7 @@ __metadata:
     "@editorjs/helpers": "npm:^1.2.2"
     "@editorjs/paragraph": "workspace:^"
     "@editorjs/sdk": "workspace:^"
-    "@editorjs/ui-kit": "npm:^2.0.1"
+    "@editorjs/ui-kit": "npm:^2.0.3"
     "@jest/globals": "npm:^30.5.2"
     "@types/jest": "npm:^30.0.0"
     babel-jest: "npm:^30.5.2"
