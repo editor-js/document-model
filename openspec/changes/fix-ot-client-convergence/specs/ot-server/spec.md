@@ -44,3 +44,23 @@ The system SHALL apply incoming operations to the per-document `EditorJSModel` v
 - **THEN** it is transformed and applied normally, and the `Neutral` operation does not change it, even if both address the same key
 
 Implemented in `src/DocumentManager.ts`, validated by `src/DocumentManager.spec.ts`.
+
+### Requirement: Protocol error handling
+The system SHALL close the client socket with code `4400` (`BAD_REQUEST_CODE`) and a descriptive reason when a handshake or operation message is missing a `documentId`, references an unknown document, or is rejected by the `DocumentManager`. It SHALL do the same for a message that can't be parsed or handled. An operation that can't be applied to the document SHALL be rejected without taking a revision, being added to the history or leaving a part of it in the document, and SHALL NOT affect other connections or later operations. A document SHALL be registered only after the data of its first client has been loaded.
+
+#### Scenario: Missing documentId
+- **GIVEN** a client sends a `Handshake` or `Operation` message with no `documentId`
+- **WHEN** the server processes the message
+- **THEN** it closes the socket with code `4400` and a reason describing the missing field
+
+#### Scenario: An operation that can't be applied
+- **GIVEN** two clients are connected to a document
+- **WHEN** one of them sends an operation on a missing block
+- **THEN** only its connection is closed, the document and its revision don't change, and the next operation of the other client is processed
+
+#### Scenario: The first client brings an invalid document
+- **GIVEN** no client has yet connected for a given document id
+- **WHEN** the first client sends a `Handshake` with a document that can't be loaded
+- **THEN** its connection is closed, and the next client is handled as the first one
+
+Implemented in `src/OTServer.ts`, `src/DocumentManager.ts`, validated by their co-located `.spec.ts` files.

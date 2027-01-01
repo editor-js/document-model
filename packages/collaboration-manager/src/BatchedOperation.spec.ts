@@ -121,6 +121,58 @@ describe('BatchedOperation', () => {
     });
   });
 
+  describe('transform() operation by operation', () => {
+    /* eslint-disable @typescript-eslint/no-magic-numbers */
+    const batchOf = (...operations: Operation[]): BatchedOperation => {
+      const batch = new BatchedOperation(operations[0]);
+
+      operations.slice(1).forEach(op => batch.add(op));
+
+      return batch;
+    };
+    const insert = (position: number, payload: string): Operation =>
+      new Operation(OperationType.Insert, createIndexByRange([position, position]), { payload }, userId);
+    const format = (range: TextRange, tool = 'link'): Operation => new Operation(OperationType.Modify, createIndexByRange(range), {
+      payload: { tool },
+      prevPayload: null,
+    }, userId);
+    const ranges = (operation: Operation): unknown => (operation as BatchedOperation).operations
+      .map(op => (op.index as TextIndex).textRange);
+
+    it('should express the other operation in the document each operation applies to', () => {
+      /**
+       * `abc` is typed at 0 character by character, `X` was inserted at 1 of the text before that, so it is after all of them
+       */
+      const batch = batchOf(insert(0, 'a'), insert(1, 'b'), insert(2, 'c'));
+
+      expect(ranges(batch.transform(insert(1, 'X')))).toEqual([[0, 0], [1, 1], [2, 2]]);
+    });
+
+    it('should flatten an operation that is split', () => {
+      const batch = batchOf(format([0, 8]), format([0, 8], 'bold'));
+      const result = batch.transform(format([2, 5]), true);
+
+      expect(ranges(result)).toEqual([[0, 2], [5, 8], [0, 8]]);
+    });
+
+    it('should be Neutral only when all of its operations are', () => {
+      const remote = new Operation(OperationType.Delete, createIndexByRange([0, 4]), { payload: 'abcd' }, 'other-user');
+      const partly = batchOf(insert(2, 'x'), insert(8, 'y')).transform(remote);
+      const fully = batchOf(insert(2, 'x'), insert(3, 'y')).transform(remote);
+
+      expect(partly.operations.map(op => op.type)).toEqual([OperationType.Neutral, OperationType.Insert]);
+      expect(partly.isNeutral).toBe(false);
+      expect(fully.isNeutral).toBe(true);
+    });
+
+    it('should transform an operation against each operation of a batch', () => {
+      const result = insert(2, 'x').transform(batchOf(insert(0, 'a'), insert(1, 'b')));
+
+      expect((result.index as TextIndex).textRange).toEqual([4, 4]);
+    });
+    /* eslint-enable @typescript-eslint/no-magic-numbers */
+  });
+
   describe('canAdd()', () => {
     it('should return true for consecutive text operations of same type', () => {
       const op1 = new Operation(OperationType.Insert, templateIndex, { payload: 'a' }, userId);

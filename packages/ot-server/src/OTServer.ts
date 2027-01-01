@@ -47,8 +47,23 @@ export class OTServer {
    */
   #onConnection(ws: WebSocket): void {
     // eslint-disable-next-line @typescript-eslint/no-base-to-string
-    ws.on('message', message => this.#onMessage(ws, JSON.parse(message.toString()) as Message));
+    ws.on('message', message => void this.#handleMessage(ws, message.toString()));
     ws.on('close', () => this.#onClose(ws));
+  }
+
+  /**
+   * Parses and handles a client message. A message which can't be handled closes only the connection it came from
+   * @param ws - client websocket
+   * @param message - serialized message
+   */
+  async #handleMessage(ws: WebSocket, message: string): Promise<void> {
+    try {
+      await this.#onMessage(ws, JSON.parse(message) as Message);
+    } catch (error) {
+      console.error('Message couldn\'t be handled %o', error);
+
+      ws.close(BAD_REQUEST_CODE, 'Message couldn\'t be handled');
+    }
   }
 
   /**
@@ -56,14 +71,14 @@ export class OTServer {
    * @param ws - client websocket
    * @param message - client message
    */
-  #onMessage(ws: WebSocket, message: Message): void {
+  async #onMessage(ws: WebSocket, message: Message): Promise<void> {
     switch (message.type) {
       case MessageType.Handshake:
         this.#onHandshake(ws, message.payload as HandshakePayload);
 
         return;
       case MessageType.Operation:
-        void this.#onOperation(ws, message.payload as SerializedOperation);
+        await this.#onOperation(ws, message.payload as SerializedOperation);
 
         return;
     }
@@ -103,21 +118,23 @@ export class OTServer {
       return;
     }
 
-    let firstConnection = false;
+    const existingManager = this.#managers.get(documentId);
+    const firstConnection = existingManager === undefined;
+    const manager = existingManager ?? new DocumentManager(documentId);
 
-    if (!this.#managers.has(documentId)) {
-      firstConnection = true;
+    if (firstConnection) {
+      /**
+       * The data can be invalid, so the document is registered only after it has been initialized
+       */
+      if (payload.data) {
+        manager.initializeDocument(payload.data);
+      }
 
-      this.#managers.set(documentId, new DocumentManager(documentId));
+      this.#managers.set(documentId, manager);
       this.#clients.set(documentId, new Set());
     }
 
     this.#clients.get(documentId)!.add(ws);
-    const manager = this.#managers.get(documentId)!;
-
-    if (firstConnection && payload.data) {
-      manager.initializeDocument(payload.data);
-    }
 
     ws.send(JSON.stringify({
       type: MessageType.Handshake,
@@ -146,6 +163,8 @@ export class OTServer {
 
     if (!this.#managers.has(documentId)) {
       ws.close(BAD_REQUEST_CODE, 'No document found for the operation');
+
+      return;
     }
 
     const manager = this.#managers.get(documentId)!;

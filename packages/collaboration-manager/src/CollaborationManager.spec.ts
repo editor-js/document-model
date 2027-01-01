@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers */
-import { createDataKey, createPluginDataName, EventType, Index } from '@editorjs/sdk';
+import { createDataKey, createInlineToolData, createInlineToolName, createPluginDataName, EventType, Index } from '@editorjs/sdk';
 import { EditorJSModel } from '@editorjs/model';
 import { CoreEventType, type CoreConfig } from '@editorjs/sdk';
 import { beforeAll, jest } from '@jest/globals';
@@ -1427,6 +1427,143 @@ describe('CollaborationManager', () => {
         })],
         properties: {},
       });
+    });
+  });
+
+  describe('undo and redo after remote edits', () => {
+    const dataKey = createDataKey('text');
+
+    /**
+     * Creates an editor with one paragraph
+     * @param value - initial text of the paragraph
+     */
+    const createEditor = (value: string): {
+      model: EditorJSModel;
+      manager: ReturnType<typeof createManager>['manager'];
+      step: (edit: () => void) => void;
+      type: (text: string, start: number) => void;
+      text: () => string;
+    } => {
+      const model = new EditorJSModel(userId, { identifier: documentId });
+
+      model.initializeDocument({
+        blocks: [{
+          name: 'paragraph',
+          data: {
+            text: {
+              value,
+              $t: 't',
+            },
+          },
+        }],
+      });
+
+      return {
+        model,
+        manager: createManager(config as Required<CoreConfig>, model).manager,
+        /**
+         * Makes a local edit that ends up in its own undo step
+         * @param edit - changes to make
+         */
+        step: (edit) => {
+          edit();
+          jest.advanceTimersByTime(500);
+        },
+        type: (text, start) => [...text].forEach((char, i) => model.insertText(userId, 0, dataKey, char, start + i)),
+        text: () => model.getText(0, dataKey),
+      };
+    };
+
+    it('should rebase older entries in the document they were recorded in, and redo them after another remote edit', () => {
+      const { model, manager, step, text } = createEditor('');
+
+      step(() => model.insertText(userId, 0, dataKey, 'a', 0));
+      step(() => model.insertText(userId, 0, dataKey, 'b', 0));
+      model.insertText(remoteUserId, 0, dataKey, 'R', 1);
+
+      expect(text()).toBe('bRa');
+
+      manager.undo();
+      expect(text()).toBe('Ra');
+      manager.undo();
+      expect(text()).toBe('R');
+
+      model.insertText(remoteUserId, 0, dataKey, 'S', 1);
+
+      manager.redo();
+      manager.redo();
+      expect(text()).toBe('bRaS');
+    });
+
+    it('should keep characters restored by undoing a run of backspaces together', () => {
+      const { model, manager, step, text } = createEditor('abcd');
+
+      step(() => [2, 1, 0].forEach(start => model.removeText(userId, 0, dataKey, start, start + 1)));
+      model.insertText(remoteUserId, 0, dataKey, 'Y', 0);
+
+      manager.undo();
+
+      expect(text()).toBe('abcYd');
+    });
+
+    it('should leave older entries unchanged when a remote edit is entirely inside of a newer one', () => {
+      const { model, manager, step, text } = createEditor('abc');
+
+      step(() => model.insertText(userId, 0, dataKey, 'x', 3));
+      step(() => model.insertText(userId, 0, dataKey, 'hello', 0));
+      model.removeText(remoteUserId, 0, dataKey, 1, 4);
+
+      expect(text()).toBe('hoabcx');
+
+      manager.undo();
+      expect(text()).toBe('abcx');
+      manager.undo();
+      expect(text()).toBe('abc');
+    });
+
+    it.each([0, 1])('should undo the rest of a batch when a collaborator removed its character %i', (removed) => {
+      const { model, manager, step, type, text } = createEditor('');
+
+      step(() => type('ab', 0));
+      model.removeText(remoteUserId, 0, dataKey, removed, removed + 1);
+
+      manager.undo();
+
+      expect(text()).toBe('');
+    });
+
+    it('should not undo formatting a collaborator has replaced', () => {
+      const { model, manager, step } = createEditor('hello');
+      const link = createInlineToolName('link');
+
+      step(() => model.format(userId, 0, dataKey, link, 0, 5, createInlineToolData({ href: 'a.com' })));
+      model.format(remoteUserId, 0, dataKey, link, 0, 5, createInlineToolData({ href: 'b.com' }));
+
+      manager.undo();
+
+      expect(model.getFragments(0, dataKey)).toEqual([
+        expect.objectContaining({
+          range: [0, 5],
+          data: { href: 'b.com' },
+        }),
+      ]);
+    });
+
+    it('should undo only the part of formatting a collaborator has not replaced', () => {
+      const { model, manager, step } = createEditor('hello world');
+      const link = createInlineToolName('link');
+
+      step(() => model.format(userId, 0, dataKey, link, 0, 8, createInlineToolData({ href: 'a.com' })));
+      model.format(remoteUserId, 0, dataKey, link, 2, 5, createInlineToolData({ href: 'b.com' }));
+
+      manager.undo();
+
+      expect(model.getFragments(0, dataKey)).toEqual([
+        expect.objectContaining({
+          range: [2, 5],
+          data: { href: 'b.com' },
+        }),
+      ]);
     });
   });
 

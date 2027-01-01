@@ -1,7 +1,6 @@
 import type { BlockIndex, DocumentId, TextIndex } from '@editorjs/sdk';
 import { createDataKey, createPluginDataName, Index } from '@editorjs/sdk';
 import { describe } from '@jest/globals';
-import { jest } from '@jest/globals';
 import { Operation, OperationType } from './Operation.js';
 import { UndoRedoManager } from './UndoRedoManager.js';
 
@@ -125,22 +124,14 @@ describe('UndoRedoManager', () => {
   describe('transform operations', () => {
     it('should transform undo stack operations', () => {
       const manager = new UndoRedoManager();
-      const op1 = createOperation(0, 'first');
-      const op2 = createOperation(1, 'second');
 
-      // Put operations in undo stack
-      manager.put(op1);
-      manager.put(op2);
+      manager.put(createOperation(0, 'first'));
+      manager.put(createOperation(1, 'second'));
 
-      // Create operation that will affect the stack
-      const transformingOp = createOperation(0, 'transform');
+      manager.transformStacks(createOperation(0, 'transform'));
 
-      // Mock transform method
-      const transformSpy = jest.spyOn(op2, 'transform').mockReturnValue(createOperation(2, 'transformed'));
-
-      manager.transformStacks(transformingOp);
-
-      expect(transformSpy).toHaveBeenCalledWith(transformingOp);
+      expect((manager.undo()?.index as BlockIndex | undefined)?.blockIndex).toBe(2);
+      expect((manager.undo()?.index as BlockIndex | undefined)?.blockIndex).toBe(1);
     });
 
     it('should handle empty stacks during transformation', () => {
@@ -170,12 +161,6 @@ describe('UndoRedoManager', () => {
 
       const transformingOp = createOperation(0, 'transform');
 
-      // Mock transforms to return operations with shifted indices
-      /* eslint-disable @typescript-eslint/no-magic-numbers */
-      jest.spyOn(op1, 'transform').mockReturnValue(createOperation(1, 'transformed-1'));
-      jest.spyOn(op2, 'transform').mockReturnValue(createOperation(2, 'transformed-2'));
-      jest.spyOn(op3, 'transform').mockReturnValue(createOperation(3, 'transformed-3'));
-      /* eslint-enable @typescript-eslint/no-magic-numbers */
       manager.transformStacks(transformingOp);
 
       // Verify operations can be redone in correct order
@@ -284,6 +269,29 @@ describe('UndoRedoManager', () => {
       ));
 
       expect(manager.undo()?.type).toBe(OperationType.Modify);
+    });
+
+    it.each([
+      ['plugin data', Index.pluginData(0, createPluginDataName('anchors'), 'color', 'doc' as DocumentId)],
+      ['data', Index.data(0, createDataKey('color'), 'doc' as DocumentId)],
+    ])('should drop every entry of a %s value a collaborator has overwritten', (_, index) => {
+      const manager = new UndoRedoManager();
+      const write = (payload: string, prevPayload: string | undefined, author: string): Operation => new Operation(
+        OperationType.Modify,
+        index,
+        {
+          payload,
+          prevPayload,
+        },
+        author
+      );
+
+      manager.put(write('red', undefined, userId));
+      manager.put(write('green', 'red', userId));
+
+      manager.transformStacks(write('blue', 'green', 'remote'));
+
+      expect(manager.undo()).toBeUndefined();
     });
   });
 });

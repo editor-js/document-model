@@ -10,6 +10,16 @@ type WsListener = (event: { data: string }) => void;
 export class MockWebSocket {
   public static lastInstance: MockWebSocket | null = null;
 
+  /**
+   * Revision the server replies to a handshake with
+   */
+  public static handshakeRev = 0;
+
+  /**
+   * Whether the handshake reply brings the document. It doesn't for the first client of a document
+   */
+  public static hasDocument = true;
+
   public readonly url: string;
 
   public readyState: number = 0;
@@ -101,8 +111,8 @@ export class MockWebSocket {
             payload: {
               document: handshakePayload.document,
               userId: handshakePayload.userId,
-              rev: 0,
-              data: handshakePayload.data,
+              rev: MockWebSocket.handshakeRev,
+              data: MockWebSocket.hasDocument ? handshakePayload.data : undefined,
             },
           }),
         });

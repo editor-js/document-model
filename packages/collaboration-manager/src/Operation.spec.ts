@@ -263,7 +263,7 @@ describe('Operation', () => {
       });
 
       it('should return Neutral operation if local op is a Block operation at the same index as a received one', () => {
-        const receivedOp = createOperation(OperationType.Insert, 1, [{
+        const receivedOp = createOperation(OperationType.Modify, 1, [{
           name: 'paragraph',
           data: { text: 'abc' },
         }]);
@@ -302,10 +302,18 @@ describe('Operation', () => {
     });
 
     it('should not change index', () => {
-      const op = createOperation(OperationType.Insert, 0, 'abc');
+      const op = createOperation(OperationType.Delete, 0, 'abc');
       const inverted = op.inverse();
 
       expect(inverted.index).toEqual(op.index);
+    });
+
+    it('should cover the whole inserted text when inverting a text Insert', () => {
+      const op = createOperation(OperationType.Insert, 2, 'abc');
+      const inverted = op.inverse();
+
+      expect((inverted.index as TextIndex).textRange).toEqual([2, 5]);
+      expect((op.index as TextIndex).textRange).toEqual([2, 2]);
     });
 
     it('should not change the data', () => {
@@ -371,6 +379,16 @@ describe('Operation', () => {
       expect(parsed.blockIndex).toBe(2);
       expect(parsed.pluginName).toBe('anchors');
       expect(parsed.pluginKey).toBe('visible');
+    });
+  });
+
+  describe('.from()', () => {
+    it('should not share data with the original operation', () => {
+      const op = createOperation(OperationType.Insert, 0, 'abc');
+      const copy = Operation.from(op);
+
+      expect(copy.data).toEqual(op.data);
+      expect(copy.data).not.toBe(op.data);
     });
   });
 });
